@@ -326,25 +326,29 @@ function renderMaterial() {
     `<div class="mat-net">${netText}</div>`;
 }
 
+// The new look puts the game-over card under the board instead of over it,
+// so the final position (the mate) stays in view.
+const gameoverCardEl = document.getElementById('gameover-card');
+const goEl = UI_NEW && gameoverCardEl ? gameoverCardEl : gameoverEl;
 function renderGameOver() {
   if (!game.isGameOver() || preview) {
-    gameoverEl.classList.add('hidden');
-    gameoverEl.innerHTML = '';
+    goEl.classList.add('hidden');
+    goEl.innerHTML = '';
     return;
   }
   let title;
   if (game.isCheckmate()) title = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
   else if (game.isStalemate()) title = 'Stalemate. It is a draw.';
   else title = 'Game over. It is a draw.';
-  gameoverEl.innerHTML = `
+  goEl.innerHTML = `
     <div class="go-card">
       <div class="go-title">${title}</div>
       <button id="go-analyze">Review my game</button>
       <button id="go-review" class="primary">Copy for Claude</button>
       <button id="go-new">New game</button>
     </div>`;
-  gameoverEl.classList.remove('hidden');
-  document.getElementById('go-analyze').addEventListener('click', () => { gameoverEl.classList.add('hidden'); analyzeGame(); });
+  goEl.classList.remove('hidden');
+  document.getElementById('go-analyze').addEventListener('click', () => { goEl.classList.add('hidden'); analyzeGame(); });
   document.getElementById('go-review').addEventListener('click', copyForReview);
   document.getElementById('go-new').addEventListener('click', newGame);
 }

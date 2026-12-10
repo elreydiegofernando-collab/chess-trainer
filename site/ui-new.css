@@ -77,6 +77,27 @@
 /* ==== end 3 ==== */
 
 /* ==== 4. Game over under the board ==== */
+/* The card covered the board with a dark layer and had no close, so the
+   final position (the checkmate a beginner should study) could not be seen. */
+.gameover-card { display: none; }
+.ui-new .gameover-card { display: block; margin-top: 10px; }
+.ui-new .gameover-card .go-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: none;
+  padding: 12px;
+  text-align: left;
+  border-left: 4px solid var(--warn);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--panel), #161d2a);
+  box-shadow: none;
+}
+.ui-new .gameover-card .go-title { flex: 1 0 100%; margin: 0 0 2px; font-size: 18px; }
+.ui-new .gameover-card .go-card button { flex: 1 1 auto; margin: 0; }
+@media (min-width: 900px) {
+  .ui-new .gameover-card { margin-left: 26px; width: var(--board-max); }
+}
 /* ==== end 4 ==== */
 
 /* ==== 5. Remembered settings ==== */
