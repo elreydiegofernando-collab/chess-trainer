@@ -216,6 +216,32 @@
 /* ==== end 7 ==== */
 
 /* ==== 8. Board marks ==== */
+/* Contrast against the square (the 3:1 rule for marks and icons):
+   - legal-move dots were 30% black: about 1.6:1 on dark squares and 2:1 on
+     light ones. Now 65% on dark squares (3.0:1) and 45% on light (4.0:1),
+     and a little bigger. Capture rings the same.
+   - the picked piece's yellow ring was 1.3:1 on a light square. Now a dark
+     edge plus a wider yellow band, which shows on both square colors.
+   - the a-h and 1-8 labels were 9px at 75% opacity. Now at least 10px, full
+     strength, darker on light squares (5.6:1). */
+.ui-new .sq.target::after { width: 34%; height: 34%; background: rgba(11, 15, 26, 0.45); }
+.ui-new .sq.dark.target::after { background: rgba(11, 15, 26, 0.65); }
+.ui-new .sq.capture::after { border-color: rgba(11, 15, 26, 0.45); }
+.ui-new .sq.dark.capture::after { border-color: rgba(11, 15, 26, 0.65); }
+.ui-new .sq.sel {
+  box-shadow:
+    inset 0 0 0 calc(var(--sq) * 0.03) rgba(11, 15, 26, 0.7),
+    inset 0 0 0 calc(var(--sq) * 0.09) var(--sel);
+}
+.ui-new .sq.sel.check {
+  box-shadow:
+    inset 0 0 0 calc(var(--sq) * 0.03) rgba(11, 15, 26, 0.7),
+    inset 0 0 0 calc(var(--sq) * 0.09) var(--sel),
+    inset 0 0 0 9999px var(--check);
+}
+.ui-new .coord { font-size: max(10px, calc(var(--sq) * 0.2)); opacity: 1; }
+.ui-new .sq.light .coord { color: #4d5d7a; }
+.ui-new .sq.dark .coord { color: #f6f8fb; }
 /* ==== end 8 ==== */
 
 /* ==== 9. Navigation ==== */
