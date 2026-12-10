@@ -1278,6 +1278,38 @@ if (chkCoach) {
 }
 if (chkCct) chkCct.addEventListener('change', () => { cctOn = chkCct.checked; renderStatus(); });
 
+// New look: remember the game settings (opponent, side, difficulty, Coach
+// mode, the Checks/Captures/Threats reminder) on this device, so Coach mode
+// does not have to be found and ticked again each time the app opens. A
+// practice position is not remembered. First visit: the same defaults.
+const SETTINGS_KEY = 'chessTrainer.settings';
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ mode, side: playerColor, diff: diffIndex, coach: coachMode, cct: cctOn }));
+  } catch (_) {}
+}
+function restoreSettings() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (_) {}
+  if (!s || typeof s !== 'object') return;
+  if (s.mode === 'passplay' || (s.mode === 'computer' && hasEngine)) mode = s.mode;
+  if (s.side === 'w' || s.side === 'b') playerColor = s.side;
+  if (Number.isInteger(s.diff) && DIFFICULTY[s.diff]) diffIndex = s.diff;
+  if (hasEngine && typeof s.coach === 'boolean') coachMode = s.coach;
+  if (typeof s.cct === 'boolean') cctOn = s.cct;
+  selMode.value = mode;
+  selSide.value = playerColor;
+  selDiff.value = String(diffIndex);
+  if (chkCoach) chkCoach.checked = coachMode;
+  if (chkCct) chkCct.checked = cctOn;
+  orientation = mode === 'computer' && playerColor === 'b' ? 'black' : 'white';
+}
+if (UI_NEW) {
+  restoreSettings();
+  // Runs after each control's own handler, so it saves what was applied.
+  document.querySelector('.setup').addEventListener('change', (e) => { if (e.target !== selPractice) saveSettings(); });
+}
+
 // ---------- wiring ----------
 boardEl.addEventListener('click', (e) => {
   const cell = e.target.closest('[data-square]');
@@ -1427,3 +1459,5 @@ updateSetupVisibility();
 showTip(startTip());
 render();
 updateEval();
+// A remembered "You play: Black" means the computer opens the game.
+if (UI_NEW && mode === 'computer' && engineColor() === game.turn()) maybeEngineMove();
