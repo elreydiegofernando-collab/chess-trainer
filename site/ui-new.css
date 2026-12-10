@@ -69,6 +69,11 @@
 /* ==== end 2 ==== */
 
 /* ==== 3. Game review in view ==== */
+/* After "Review my game", the count ran in the message line at the bottom of
+   the page and the result appeared below the move list, both off screen. */
+.ui-new .review { scroll-margin-top: 12px; }
+.ui-new .rv-bar { height: 8px; border-radius: 4px; background: #10141d; overflow: hidden; }
+.ui-new .rv-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s ease; }
 /* ==== end 3 ==== */
 
 /* ==== 4. Game over under the board ==== */

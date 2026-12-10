@@ -882,10 +882,10 @@ async function analyzeGame() {
 
   let next = engine.analyze(fens[0], EVAL_SEARCH);
   for (let i = 0; i < fens.length; i++) {
-    flashHint(`Reviewing… ${i}/${N}`);
+    reviewProgress(i, N);
     let r;
-    try { r = await next; } catch (_) { analyzing = false; return flashHint('Review failed.'); }
-    if (reviewId !== engineReqId) { analyzing = false; return; }
+    try { r = await next; } catch (_) { analyzing = false; if (UI_NEW) clearReview(); return flashHint('Review failed.'); }
+    if (reviewId !== engineReqId) { analyzing = false; if (UI_NEW) clearReview(); return; }
     if (i + 1 < fens.length) {
       next = engine.analyze(fens[i + 1], EVAL_SEARCH);
       next.catch(() => {});
@@ -910,6 +910,22 @@ async function analyzeGame() {
     if (card && !shownRepeats.has(card.category)) { shownRepeats.add(card.category); showTip(card); }
   }
   flashHint(items.length ? 'Review done. Tap a flagged move to see why.' : 'Review done.');
+}
+
+// The review's progress. The old look counts in the message line at the
+// bottom of the page; the new look shows a bar where the review will appear
+// and scrolls it into view, so a phone shows it working and then the result.
+function reviewProgress(i, n) {
+  if (!UI_NEW) return flashHint(`Reviewing… ${i}/${n}`);
+  const pct = n ? Math.round((i / n) * 100) : 0;
+  reviewEl.innerHTML =
+    '<div class="review-head">Reviewing your game…</div>' +
+    `<div class="rv-bar" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${pct}%"></span></div>` +
+    `<div class="review-tip">Move ${i} of ${n}</div>`;
+  if (reviewEl.classList.contains('hidden')) {
+    reviewEl.classList.remove('hidden');
+    reviewEl.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
 }
 
 function renderReview() {
