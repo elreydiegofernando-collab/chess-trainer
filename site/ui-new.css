@@ -120,6 +120,99 @@
 /* ==== end 6 ==== */
 
 /* ==== 7. One type scale ==== */
+/* Before: 17 font sizes (11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5,
+   16, 17, 18, 19, 20, 22, 24), five of them fractional, and four weights
+   (600, 650, 700, 800). The coach's explanation was 14.5px and its grade
+   label 11.5px. Now: 12 for labels, 14 for secondary text, 16 for anything
+   read (the coach, tips, lessons, the review), 18 and 24 for titles; weights
+   400, 600 and 700. */
+.ui-new { --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-2xl: 24px; }
+
+/* Read: the coach card, tip card, lessons, review, move list. */
+.ui-new .why-card,
+.ui-new .why-head,
+.ui-new .linkish,
+.ui-new .tip-card,
+.ui-new .movelist,
+.ui-new .review-list,
+.ui-new .lesson-content,
+.ui-new .roadmap-intro,
+.ui-new .bl-def,
+.ui-new .rv-feedback,
+.ui-new .lc-title,
+.ui-new .back { font-size: var(--fs-md); }
+
+/* Secondary. */
+.ui-new .why-cat,
+.ui-new .why-note,
+.ui-new .eval-line,
+.ui-new .opening,
+.ui-new .thinking,
+.ui-new .cct,
+.ui-new .material,
+.ui-new .mat-net,
+.ui-new .review-counts,
+.ui-new .review-tip,
+.ui-new .review-empty,
+.ui-new #review .rv-actions button,
+.ui-new .step-tabs button,
+.ui-new .step-count,
+.ui-new .ls-sum,
+.ui-new .lc-band,
+.ui-new .lc-prog,
+.ui-new .lv-band,
+.ui-new .bl-ex,
+.ui-new .bl-fix,
+.ui-new .ref-sub,
+.ui-new .copy-sub,
+.ui-new .tag,
+.ui-new .hint-line,
+.ui-new .learn-body h3,
+.ui-new .tip-card.repeat .tip-label { font-size: var(--fs-sm); }
+
+/* Labels. All caps get a little letter spacing. */
+.ui-new .field label,
+.ui-new .grade,
+.ui-new .tip-label,
+.ui-new .lc-top,
+.ui-new .bl-lv,
+.ui-new .pill,
+.ui-new .mat-label,
+.ui-new .rv-progress,
+.ui-new .rv-kind,
+.ui-new .credits { font-size: var(--fs-xs); }
+.ui-new .field label,
+.ui-new .grade,
+.ui-new .tip-label,
+.ui-new .lc-top,
+.ui-new .rv-kind,
+.ui-new .learn-body h3 { letter-spacing: 0.05em; }
+.ui-new .tip-card.repeat .tip-label { letter-spacing: 0; }
+.ui-new .grade { padding: 3px 8px; }
+
+/* Titles. */
+.ui-new .rv-q,
+.ui-new .copy-title { font-size: var(--fs-lg); }
+.ui-new .lv-h { font-size: var(--fs-2xl); }
+
+/* Two heavy weights only: 600 and 700. */
+.ui-new .why-title,
+.ui-new .why-lead,
+.ui-new .linkish { font-weight: 600; }
+.ui-new .grade,
+.ui-new .pill,
+.ui-new .tip-label,
+.ui-new .better-move,
+.ui-new .why-title b,
+.ui-new .ls-check,
+.ui-new .rv-item summary .rq { font-weight: 700; }
+
+/* Phones: buttons at 16. :where() keeps this below every button that sets
+   its own size (the promotion pieces, the tip close, compact rows). */
+@media (max-width: 899px) {
+  :where(.ui-new) button { font-size: var(--fs-md); }
+  .ui-new .learn-nav button { font-size: var(--fs-sm); }
+}
 /* ==== end 7 ==== */
 
 /* ==== 8. Board marks ==== */
