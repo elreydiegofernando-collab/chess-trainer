@@ -133,7 +133,12 @@ function buildBoard(boardEl, chess, opts) {
         if (t) cls.push(t);
         const p = pos[sq];
         const glyph = p ? `<span class="piece ${p.color}">${GLYPH[p.type]}</span>` : '';
-        html += `<div class="${cls.join(' ')}" data-square="${sq}">${glyph}</div>`;
+        // New look: a-h and 1-8 on the edge squares, as on the game board, so a
+        // solution like "Best was Nxe5" can be found on the board.
+        let coords = '';
+        if (UI_NEW && f === 0) coords += `<span class="coord rank">${ranks[r]}</span>`;
+        if (UI_NEW && r === 7) coords += `<span class="coord file">${files[f]}</span>`;
+        html += `<div class="${cls.join(' ')}" data-square="${sq}">${glyph}${coords}</div>`;
       }
     }
     boardEl.innerHTML = html;
@@ -198,6 +203,7 @@ function renderLearn() {
     return;
   }
   scrollToTopOnNewScreen();
+  if (view === 'caughtup') return renderCaughtUp();
   if (view === 'review') return renderReview();
   if (view === 'lesson') return renderLesson();
   if (view === 'level') return renderLevelView();
@@ -337,13 +343,41 @@ function startReview() {
   ensureSrsItems();
   const items = dueItems(Date.now());
   if (!items.length) {
-    view = 'roadmap';
+    // The old look quietly showed the Roadmap; the new look says why.
+    view = UI_NEW ? 'caughtup' : 'roadmap';
     renderLearn();
     return;
   }
   session = { queue: shuffle(items), index: 0, results: [] };
   view = 'review';
   renderLearn();
+}
+
+// New look: Daily review with nothing due says so, and when the next review is.
+function renderCaughtUp() {
+  const s = getStore();
+  const now = Date.now();
+  let next = Infinity;
+  for (const k in s.srs) {
+    const due = s.srs[k] && s.srs[k].due;
+    if (due > now && due < next) next = due;
+  }
+  let when = '';
+  if (next !== Infinity) {
+    const d = new Date(next);
+    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    when = d.toDateString() === new Date(now).toDateString()
+      ? `today at ${time}`
+      : `${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at ${time}`;
+  }
+  rootEl.innerHTML = nav('review') +
+    `<div class="learn-body review-done">
+      <h2 class="lv-h">All caught up</h2>
+      <p>Nothing is due for review right now.${when ? ` The next review is ${esc(when)}.` : ''}</p>
+      <p>Lessons you mark as learned, and puzzles you save from your games, are added to the review.</p>
+      <button class="primary" data-go="roadmap">Back to roadmap</button>
+    </div>`;
+  wireNav();
 }
 
 function gradeItem(item, correct) {

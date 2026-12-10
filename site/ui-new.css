@@ -266,4 +266,7 @@
 /* ==== end 9 ==== */
 
 /* ==== 10. Learn fixes ==== */
+/* Puzzle boards get the a-h and 1-8 labels (learn.js; styled by the game
+   board's .coord rules). Daily review with nothing due gets its own screen. */
+.ui-new .review-done p { margin: 0 0 12px; }
 /* ==== end 10 ==== */
