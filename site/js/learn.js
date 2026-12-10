@@ -208,11 +208,13 @@ function renderLearn() {
 
 function nav(active) {
   const due = dueNow();
+  // aria-current tells a screen reader which page is open.
+  const on = (k) => (active === k ? 'class="on" aria-current="page"' : 'class=""');
   return `<nav class="learn-nav">
-    <button data-go="roadmap" class="${active === 'roadmap' ? 'on' : ''}">Roadmap</button>
-    <button data-go="review" class="${active === 'review' ? 'on' : ''}">Daily review${due ? ` <span class="pill">${due}</span>` : ''}</button>
-    <button data-go="reference" class="${active === 'reference' ? 'on' : ''}">Blunders</button>
-    <button data-go="plan" class="${active === 'plan' ? 'on' : ''}">Plan</button>
+    <button data-go="roadmap" ${on('roadmap')}>Roadmap</button>
+    <button data-go="review" ${on('review')}>Daily review${due ? ` <span class="pill">${due}</span>` : ''}</button>
+    <button data-go="reference" ${on('reference')}>Blunders</button>
+    <button data-go="plan" ${on('plan')}>Plan</button>
   </nav>`;
 }
 

@@ -245,6 +245,24 @@
 /* ==== end 8 ==== */
 
 /* ==== 9. Navigation ==== */
+/* Three tab sets marked "you are here" three different ways: Play/Learn by a
+   faint fill (border 7.5% white), the Learn menu by a blue border, the Show me
+   tabs by a blue border and bold. Now one look for all three: white text, the
+   raised fill and a blue bar under the label. On a phone the four Learn
+   buttons did not fit one row ("Plan" fell to a second line on its own), so
+   they become a 2 x 2 grid. */
+.ui-new .tab.on,
+.ui-new .learn-nav button.on,
+.ui-new .step-tabs button.on {
+  color: var(--text);
+  background: var(--panel-2);
+  border-color: var(--line);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+@media (max-width: 899px) {
+  .ui-new .learn-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ui-new .learn-nav button { font-size: 16px; }
+}
 /* ==== end 9 ==== */
 
 /* ==== 10. Learn fixes ==== */

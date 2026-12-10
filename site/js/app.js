@@ -1431,6 +1431,8 @@ function showTab(which, lessonKey) {
   learnViewEl.classList.toggle('hidden', !learn);
   tabPlay.classList.toggle('on', !learn);
   tabLearn.classList.toggle('on', learn);
+  tabPlay.setAttribute('aria-selected', String(!learn));
+  tabLearn.setAttribute('aria-selected', String(learn));
   if (learn && window.learnView) {
     if (lessonKey) window.learnView.openLesson(lessonKey);
     else window.learnView.refresh();
