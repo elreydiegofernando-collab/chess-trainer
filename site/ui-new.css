@@ -105,6 +105,18 @@
 /* ==== end 5 ==== */
 
 /* ==== 6. Touch targets of 44px ==== */
+/* Apple's minimum is 44 x 44 points. Before: buttons 40, dropdowns about 40,
+   Play/Learn tabs 38, coach header and lesson links 34, tip close 36 x 36,
+   check boxes 18 (row 36), review rows 36, Show-me tabs 38. */
+@media (max-width: 899px), (pointer: coarse) {
+  .ui-new button,
+  .ui-new select { min-height: 44px; }
+  .ui-new .tip-x { min-width: 44px; }
+  .ui-new .chk { min-height: 44px; }
+  .ui-new .chk input { width: 22px; height: 22px; }
+  .ui-new .rv-item summary { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+  .ui-new .rv-item summary::before { top: 9px; }
+}
 /* ==== end 6 ==== */
 
 /* ==== 7. One type scale ==== */
