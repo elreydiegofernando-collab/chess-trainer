@@ -39,6 +39,13 @@
       <div id="play-view">
         <main class="layout">
           <section class="board-area">
+            <!-- New look, phones: whose move, check, the computer thinking and the eval, right above the board. -->
+            <div id="strip" class="strip">
+              <span id="strip-text" class="strip-text"></span>
+              <span id="strip-sub" class="strip-sub"></span>
+              <span id="strip-eval" class="strip-eval"></span>
+            </div>
+            <div id="strip-cct" class="strip-cct hidden">Look for <b>Checks</b> · <b>Captures</b> · <b>Threats</b>, for both sides.</div>
             <div class="board-row">
               <div class="evalbar" id="evalbar" aria-hidden="true"><div class="eval-fill" id="eval-fill"></div></div>
               <div class="board-wrap">

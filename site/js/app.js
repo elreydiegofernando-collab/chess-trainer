@@ -1311,6 +1311,43 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') undo();
 });
 
+// ---------- status strip (new look, phones) ----------
+// Repeats the status card (whose move, check, the computer thinking, the
+// opening, the eval, the Checks/Captures/Threats reminder) in one line right
+// above the board. It only watches the card, so no game logic changes.
+const stripEl = document.getElementById('strip');
+if (UI_NEW && stripEl) {
+  const stripTextEl = document.getElementById('strip-text');
+  const stripSubEl = document.getElementById('strip-sub');
+  const stripEvalEl = document.getElementById('strip-eval');
+  const stripCctEl = document.getElementById('strip-cct');
+  const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  const renderStrip = () => {
+    const busy = !thinkingEl.classList.contains('hidden');
+    const over = game.isGameOver();
+    let state = 'you';
+    if (busy) state = 'busy';
+    else if (over) state = 'over';
+    else if (game.inCheck()) state = 'check';
+    else if (mode === 'computer' && game.turn() !== playerColor) state = 'wait';
+    stripEl.dataset.state = state;
+    const text = busy ? thinkingTextEl.textContent : statusEl.textContent;
+    setText(stripTextEl, text);
+    // The eval line also carries engine messages ("Loading the engine…").
+    const ev = evalLineEl.textContent;
+    const isEval = ev.startsWith('Eval:');
+    const note = !isEval && ev && ev !== text ? ev : '';
+    setText(stripSubEl, note || openingEl.textContent.replace(/^Opening: /, ''));
+    stripSubEl.classList.toggle('note', !!note);
+    setText(stripEvalEl, isEval && !over ? ev.slice(5).trim() : '');
+    stripCctEl.classList.toggle('hidden', cctEl.classList.contains('hidden'));
+  };
+  const watch = new MutationObserver(renderStrip);
+  for (const el of [statusEl, openingEl, evalLineEl, thinkingTextEl]) watch.observe(el, { childList: true, characterData: true, subtree: true });
+  for (const el of [thinkingEl, cctEl]) watch.observe(el, { attributes: true, attributeFilter: ['class'] });
+  renderStrip();
+}
+
 // Play / Learn tabs
 const tabPlay = document.getElementById('tab-play');
 const tabLearn = document.getElementById('tab-learn');

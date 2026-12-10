@@ -6,6 +6,37 @@
    two-column desktop layout. */
 
 /* ==== 1. Status strip at the board ==== */
+/* On a phone the status card sits below the board, the coach card and the tip
+   card, so "Computer is thinking", "Check!" and "Loading the engine" were off
+   screen. The strip repeats them right above the board; the card is hidden. */
+.strip, .strip-cct { display: none; }
+@media (max-width: 899px) {
+  .ui-new .strip {
+    --dot: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 4px 10px;
+    min-height: 32px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .ui-new .strip-text { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 16px; font-weight: 600; }
+  .ui-new .strip-text::before { content: ""; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); }
+  .ui-new .strip[data-state="you"] { --dot: var(--good); }
+  .ui-new .strip[data-state="busy"] { --dot: var(--accent); }
+  .ui-new .strip[data-state="busy"] .strip-text { color: var(--accent); }
+  .ui-new .strip[data-state="busy"] .strip-text::before { animation: blink 1s infinite; }
+  .ui-new .strip[data-state="check"] { --dot: var(--bad); }
+  .ui-new .strip[data-state="check"] .strip-text { color: var(--bad); }
+  .ui-new .strip[data-state="over"] { --dot: var(--warn); }
+  .ui-new .strip-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-new .strip-sub.note { color: var(--warn); white-space: normal; }
+  .ui-new .strip-eval { flex: 0 0 auto; margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+  .ui-new .strip-cct { display: block; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--panel-2); font-size: 14px; color: var(--muted); }
+  .ui-new .strip-cct b { color: var(--text); }
+  .ui-new .status-card { display: none; }
+}
 /* ==== end 1 ==== */
 
 /* ==== 2. Messages as a toast ==== */
