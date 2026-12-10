@@ -1183,6 +1183,26 @@ function flashHint(msg) {
   copyHintEl.textContent = msg;
   if (hintTimer) clearTimeout(hintTimer);
   if (msg) hintTimer = setTimeout(() => { copyHintEl.textContent = ''; }, 4500);
+  if (UI_NEW) showToast(msg);
+}
+// New look: messages ("Game copied", "Saved to your puzzle deck", engine
+// errors) show as a toast at the bottom of the screen. The message line in
+// the panel is at the bottom of the page, off screen on a phone.
+let toastEl = null;
+let toastTimer = null;
+function showToast(msg) {
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'toast';
+    toastEl.setAttribute('role', 'status');
+    toastEl.setAttribute('aria-live', 'polite');
+    toastEl.addEventListener('click', () => toastEl.classList.remove('show'));
+    document.body.appendChild(toastEl);
+  }
+  if (toastTimer) clearTimeout(toastTimer);
+  toastEl.textContent = msg;
+  toastEl.classList.toggle('show', !!msg);
+  if (msg) toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4500);
 }
 
 // ---------- setup controls ----------
