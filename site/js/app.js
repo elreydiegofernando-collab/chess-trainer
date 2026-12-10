@@ -68,6 +68,8 @@ let whyFolded = readFolded();
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hasEngine = engine.supported;
+// The new look (default) or the old one (?ui=old); index.html sets the class.
+const UI_NEW = document.documentElement.classList.contains('ui-new');
 
 const boardEl = document.getElementById('board');
 const boardAreaEl = document.querySelector('.board-area');

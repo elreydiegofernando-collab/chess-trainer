@@ -1,0 +1,36 @@
+/* UI review, 2026-12-10: the new look.
+   Rules here apply only under html.ui-new, which is the default. Add ?ui=old
+   to the address to see the app exactly as it was (index.html sets the class).
+   Each numbered section below belongs to one commit, so any one change can be
+   dropped on its own. Phones are below 900px wide; wider screens keep the
+   two-column desktop layout. */
+
+/* ==== 1. Status strip at the board ==== */
+/* ==== end 1 ==== */
+
+/* ==== 2. Messages as a toast ==== */
+/* ==== end 2 ==== */
+
+/* ==== 3. Game review in view ==== */
+/* ==== end 3 ==== */
+
+/* ==== 4. Game over under the board ==== */
+/* ==== end 4 ==== */
+
+/* ==== 5. Remembered settings ==== */
+/* ==== end 5 ==== */
+
+/* ==== 6. Touch targets of 44px ==== */
+/* ==== end 6 ==== */
+
+/* ==== 7. One type scale ==== */
+/* ==== end 7 ==== */
+
+/* ==== 8. Board marks ==== */
+/* ==== end 8 ==== */
+
+/* ==== 9. Navigation ==== */
+/* ==== end 9 ==== */
+
+/* ==== 10. Learn fixes ==== */
+/* ==== end 10 ==== */

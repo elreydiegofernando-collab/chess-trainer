@@ -17,7 +17,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
     <link rel="preload" href="vendor/fonts/noto-sans-symbols-2-chess.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Look switch for comparing the UI review (2026-12-10): the new look by
+      // default, the look before it with ?ui=old in the address.
+      document.documentElement.classList.add(/[?&]ui=old(&|$)/.test(location.search) ? 'ui-old' : 'ui-new');
+    </script>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="ui-new.css" />
   </head>
   <body>
     <div id="app">

@@ -15,6 +15,8 @@ ensure({ learned: {}, srs: {}, puzzles: [], stats: { reviews: 0, correct: 0 } })
 
 const rootEl = document.getElementById('learn-view');
 const badgeEl = document.getElementById('learn-due');
+// The new look (default) or the old one (?ui=old); index.html sets the class.
+const UI_NEW = document.documentElement.classList.contains('ui-new');
 
 let view = 'roadmap'; // 'roadmap' | 'level' | 'lesson' | 'review' | 'reference' | 'plan'
 let activeLevel = null;

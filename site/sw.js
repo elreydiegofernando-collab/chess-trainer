@@ -12,6 +12,7 @@ const FILES = [
   './',
   'index.html',
   'styles.css',
+  'ui-new.css',
   'manifest.webmanifest',
   'js/app.js',
   'js/curriculum.js',
