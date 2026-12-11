@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeStorage } from './lib/fake-storage.mjs';
 import { hashString as coreHash } from '../site/js/core/schema.js';
-import { V1_KEY as CORE_V1, WHY_KEY as CORE_WHY } from '../site/js/core/storage.js';
+import { V1_KEY as CORE_V1, WHY_KEY } from '../site/js/core/storage.js';
 import * as seedMod from '../tools/seed-v1/seed.js';
 
-const { SEED_V1, SEED_WHY, V1_KEY, WHY_KEY, hostRefused, seed, removeSeed, readBack, hashString } = seedMod;
+const { SEED_V1, V1_KEY, hostRefused, seed, removeSeed, readBack, hashString } = seedMod;
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const OK_HOST = 'localhost';
 const OTHER = '{"other":"app"}';
@@ -25,11 +25,12 @@ function test(name, fn) {
     console.log('FAIL ' + name + '\n     ' + String(e && e.message).split('\n').slice(0, 6).join('\n     '));
   }
 }
+const WHY = 'chessTrainer.whyFolded';
 function phone(v1 = null, why = null) {
   const f = new FakeStorage();
   f.plant('someOtherApp.key', OTHER);
   if (v1 !== null) f.plant(V1_KEY, v1);
-  if (why !== null) f.plant(WHY_KEY, why);
+  if (why !== null) f.plant(WHY, why);
   f.resetOps();
   return f;
 }
@@ -37,8 +38,19 @@ function phone(v1 = null, why = null) {
 test('the seed is a self-contained copy of the made-up fixture', () => {
   assert.equal(SEED_V1, read('../test/fixtures/v1-full.json'));
   assert.equal(V1_KEY, CORE_V1);
-  assert.equal(WHY_KEY, CORE_WHY);
+  assert.equal(WHY, WHY_KEY);
+  assert.equal(seedMod.WHY_KEY, undefined); // the page does not know the fold flag at all
+  assert.equal(Object.keys(JSON.parse(SEED_V1).srs).filter((k) => k.startsWith('spz:')).length, 6);
   assert.ok(JSON.parse(SEED_V1).mistakes.length > 30);
+});
+
+test('seed puzzles: each side matches the side to move on its board, and the prompt says the same', () => {
+  const puzzles = JSON.parse(SEED_V1).puzzles;
+  assert.ok(puzzles.length >= 4);
+  for (const q of puzzles) {
+    assert.equal(q.side, q.fen.split(' ')[1], q.id);
+    assert.ok(q.prompt.startsWith(q.side === 'w' ? 'White' : 'Black'), q.id);
+  }
 });
 
 test('the seed page loads nothing from site/ and imports nothing', () => {
@@ -76,12 +88,13 @@ test('guard 1: on a refused host no action touches storage at all', () => {
 });
 
 // ---- guard 2: write only when no v1 ----
-test('guard 2: writes v1 (and the fold flag) on a phone with none', () => {
+test('guard 2: writes v1 only, never the fold flag, on a phone with none', () => {
   const f = phone();
   const r = seed(f, OK_HOST);
   assert.equal(r.ok, true);
   assert.equal(f.getItem(V1_KEY), SEED_V1);
-  assert.equal(f.getItem(WHY_KEY), SEED_WHY);
+  assert.equal(f.getItem(WHY_KEY), null);
+  assert.deepEqual(f.keysTouched(), [V1_KEY]);
   assert.equal(f.getItem('someOtherApp.key'), OTHER);
 });
 
@@ -96,26 +109,30 @@ test('guard 2: never writes when a v1 exists, whatever it holds', () => {
   }
 });
 
-test('guard 2: an existing fold flag is not overwritten when seeding', () => {
+test('guard 2: an existing fold flag is not touched when seeding', () => {
   const f = phone(null, '0');
   assert.equal(seed(f, OK_HOST).ok, true);
   assert.equal(f.getItem(WHY_KEY), '0');
+  assert.ok(!f.keysTouched().includes(WHY_KEY));
 });
 
-test('guard 2: a full storage is reported, not thrown', () => {
+test('guard 2: a full storage is reported truthfully, not thrown', () => {
   const f = new FakeStorage({ quota: 100 });
   const r = seed(f, OK_HOST);
   assert.equal(r.ok, false);
+  assert.equal(r.text, 'Storage refused the write, so nothing was written.');
+  assert.equal(f.getItem(V1_KEY), null);
 });
 
 // ---- guard 3: remove only the exact seed ----
 test('guard 3: removes v1 only when it matches the seed byte for byte', () => {
-  const f = phone();
+  const f = phone(null, '1');
   seed(f, OK_HOST);
   f.resetOps();
   assert.equal(removeSeed(f, OK_HOST).ok, true);
   assert.equal(f.getItem(V1_KEY), null);
-  assert.equal(f.getItem(WHY_KEY), null);
+  assert.equal(f.getItem(WHY_KEY), '1'); // the fold flag is never deleted
+  assert.deepEqual(f.keysTouched(), [V1_KEY]);
   assert.equal(f.getItem('someOtherApp.key'), OTHER);
   assert.equal(f.clearCalled, false);
 });

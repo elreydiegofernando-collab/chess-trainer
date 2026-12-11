@@ -13,7 +13,7 @@ export const FORMAT = 2;
 
 // ---- Caps (frozen) ----
 export const CAPS = Object.freeze({
-  puzzles: 300,
+  puzzles: 1000,
   mistakes: 500,
   srsEntries: 1000,
   lessons: 200,
@@ -41,25 +41,45 @@ export const MISTAKE_TAGS = Object.freeze([
   'twice', 'undeveloped', 'center', 'castleLost', 'kingCenter', 'shield', 'passer', 'passerAllowed',
   'activeKing', 'opposition',
 ]);
-export const MISTAKE_CATEGORIES = Object.freeze([
-  'Hanging a Piece (One-Move Blunder)',
-  "Missing the Opponent's Immediate Threat",
-  'Losing Material in a Simple Exchange (Miscounting Captures)',
-  'Falling for Basic Tactics (Forks, Pins, Skewers, Discovered Attacks)',
-  'Allowing or Missing Double Attacks and Loose-Piece Tactics',
-  'Failing to Recognize Checkmate Threats (Back-Rank, Smothered, etc.)',
-  'Endgame Technique Errors (Conversion and Defense)',
-  'Neglecting Development in the Opening',
-  'Delaying Castling / King-Safety Neglect',
-  "Weakening the King's Pawn Shield",
-  'Mishandling Opposition, Zugzwang, and King Activity in Pawn Endings',
-]);
+// The category of each mistake tag. A stored mistake row holds only the tag;
+// its category is looked up here (a test keeps this equal to TAG_INFO in why.js).
+const C = {
+  hang: 'Hanging a Piece (One-Move Blunder)',
+  threat: "Missing the Opponent's Immediate Threat",
+  trade: 'Losing Material in a Simple Exchange (Miscounting Captures)',
+  tactic: 'Falling for Basic Tactics (Forks, Pins, Skewers, Discovered Attacks)',
+  loose: 'Allowing or Missing Double Attacks and Loose-Piece Tactics',
+  mate: 'Failing to Recognize Checkmate Threats (Back-Rank, Smothered, etc.)',
+  endgame: 'Endgame Technique Errors (Conversion and Defense)',
+  develop: 'Neglecting Development in the Opening',
+  castle: 'Delaying Castling / King-Safety Neglect',
+  shield: "Weakening the King's Pawn Shield",
+  kingEnd: 'Mishandling Opposition, Zugzwang, and King Activity in Pawn Endings',
+};
+export const TAG_CATEGORY = Object.freeze({
+  hang: C.hang, threat: C.threat, exchange: C.trade, trade: C.trade, fork: C.tactic, pin: C.tactic,
+  skewer: C.tactic, discovered: C.tactic, removeDefender: C.loose, allowMate: C.mate, backRank: C.mate,
+  mateThreat: C.threat, missedMate: C.mate, missedFree: C.loose, missedFork: C.loose, missedPin: C.tactic,
+  missedSkewer: C.tactic, missedDiscovered: C.tactic, missedRemove: C.loose, missedExchange: C.trade,
+  stalemate: C.endgame, earlyQueen: C.develop, twice: C.develop, undeveloped: C.develop, center: C.develop,
+  castleLost: C.castle, kingCenter: C.castle, shield: C.shield, passer: C.endgame, passerAllowed: C.endgame,
+  activeKing: C.kingEnd, opposition: C.kingEnd,
+});
+export const categoryOf = (tag) => (Object.prototype.hasOwnProperty.call(TAG_CATEGORY, tag) ? TAG_CATEGORY[tag] : null);
 export const GRADES = Object.freeze(['book', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']);
+// A finished game keeps its grades as one character per ply (a string, not a list).
+// '.' is a ply with no grade (a bot move); 'N' is one of his moves that was not graded.
+export const GRADE_CODES = Object.freeze({
+  B: 'best', E: 'excellent', G: 'good', I: 'inaccuracy', M: 'mistake', X: 'blunder', K: 'book', N: 'notGraded', '.': null,
+});
+const GRADE_STRING = /^[BEGIMXKN.]*$/;
 
 // ---- Id patterns (frozen) ----
 export const RESTORE_ID = /^[a-z]{2,8}:[A-Za-z0-9_-]{1,64}$/;
 export const REVIEW_PREFIXES = Object.freeze(['lp', 'lt', 'ppz']);
 export const BOT_ID = /^b(0[1-9]|1[0-9]|2[0-8])00$/; // b0100 to b2800
+// Capped at 56 so `lp:<id>-p1` and `lt:<id>-t07` still fit the 64-character review id.
+export const LESSON_ID_MAX = 56;
 export const LESSON_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLAIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FEN = /^[pnbrqkPNBRQK1-8/]{1,90} [wb] (-|[KQkq]{1,4}) (-|[a-h][36]) [0-9]{1,3} [0-9]{1,4}$/;
@@ -199,7 +219,6 @@ export const PUZZLE = obj({
 });
 export const MISTAKE = obj({
   t: oneOf(MISTAKE_TAGS),
-  c: oneOf(MISTAKE_CATEGORIES),
   g: str(64, PLAIN_ID),
   p: int(0, 1000),
   at: ts(false),
@@ -257,6 +276,27 @@ export const GAME = obj({
   updatedAt: ts(false),
   result: nullable(oneOf([1, 0.5, 0])),
 }, ['result']);
+// A finished game, compact: no events (they matter only while the game is in progress,
+// and v2.game keeps them). Everything Review and Copy for Claude need is here.
+export const GAME_DONE = obj({
+  id: str(64, PLAIN_ID),
+  mode: oneOf(['play', 'practice', 'drill']),
+  botId: str(5, BOT_ID),
+  botRating: int(100, 2800),
+  side: oneOf(['w', 'b']),
+  seed: int(0, 4294967295),
+  startFen: str(100, FEN),
+  moves: arr(str(5, UCI), CAPS.moves),
+  grades: str(CAPS.moves, GRADE_STRING),
+  replyMs: arr(int(0, 3600000), CAPS.moves),
+  capped: arr(int(0, CAPS.moves), CAPS.moves),
+  result: nullable(oneOf([1, 0.5, 0])),
+  rated: bool(),
+  placement: bool(),
+  openingId: nullable(str(64, PLAIN_ID)),
+  startedAt: ts(false),
+  endedAt: ts(false),
+});
 const TASK = obj({
   kind: oneOf(['lesson', 'practice', 'test', 'review']),
   ref: str(70, /^[A-Za-z0-9:_-]{1,70}$/),
@@ -281,11 +321,14 @@ const V2 = obj({
     upgradeNoteShown: bool(),
     v1Hash: nullable(str(30, /^[0-9]{1,9}-[0-9a-f]{14}$/)),
     v1Status: oneOf(['none', 'carried', 'unreadable']),
-    upgradeDropped: obj({ unknownTag: int(0, 1e9), invalid: int(0, 1e9), overCap: int(0, 1e9) }),
+    upgradeDropped: obj({
+      unknownTag: int(0, 1e9), invalid: int(0, 1e9), puzzlesOverCap: int(0, 1e9),
+      mistakesOverCap: int(0, 1e9), srsOverCap: int(0, 1e9), orphanSrs: int(0, 1e9),
+    }),
   }, ['v1Status', 'upgradeDropped']),
   progress: obj({
     rating: nullable(obj({ value: num(100, 2800), games: int(0, 1e6), history: arr(RATING_ROW, CAPS.ratingHistory) })),
-    lessons: map((k) => LESSON_ID.test(k) && k.length <= 64, LESSON, CAPS.lessons),
+    lessons: map((k) => k.length <= LESSON_ID_MAX && LESSON_ID.test(k), LESSON, CAPS.lessons),
     srs: map(srsKeyOk, SRS_ITEM, CAPS.srsEntries),
     puzzles: arr(PUZZLE, CAPS.puzzles),
     mistakes: arr(MISTAKE, CAPS.mistakes),
@@ -294,22 +337,26 @@ const V2 = obj({
     timing: obj({}),
   }),
 });
-const BEFORE_RESTORE = obj({
-  at: ts(false),
-  data: map((k) => /^v2(\.(settings|games|game|task))?$/.test(k), str(1500000), 5),
-});
 const CORRUPT_ENVELOPE = obj({
   from: str(30),
   at: ts(false),
   rule: str(30),
   truncated: bool(),
-  raw: str(262144),
+  raw: str(32768),
+});
+
+const GAMES = arr(GAME_DONE, CAPS.games);
+// The one-slot copy before a Restore: the parsed values of the keys it copies,
+// stored as one object (serialized once, no JSON text inside JSON).
+const BEFORE_RESTORE = obj({
+  at: ts(false),
+  data: obj({ v2: V2, 'v2.settings': SETTINGS, 'v2.games': GAMES, 'v2.game': GAME, 'v2.task': TASK }, ['v2', 'v2.settings', 'v2.games', 'v2.game', 'v2.task']),
 });
 
 const NODES = {
   v2: V2,
   'v2.settings': SETTINGS,
-  'v2.games': arr(GAME, CAPS.games),
+  'v2.games': GAMES,
   'v2.game': GAME,
   'v2.task': TASK,
   'v2.beforeRestore': BEFORE_RESTORE,
@@ -355,14 +402,10 @@ export function validateKey(name, value, ctx) {
   if (!node) return { ok: false, rule: 'unknownKeyName', path: '$' };
   const r = validateNode(node, value, ctx);
   if (!r.ok) return r;
-  if (name === 'v2.beforeRestore') {
-    // Each copied string must itself pass its own key's check.
-    for (const inner of Object.keys(r.value.data)) {
-      let parsed;
-      try { parsed = JSON.parse(r.value.data[inner]); } catch (_) { return { ok: false, rule: 'innerNotJson', path: '$.data' }; }
-      const rr = validateKey(inner, parsed, ctx);
-      if (!rr.ok) return { ok: false, rule: 'innerInvalid', path: '$.data' };
-    }
+  // A finished game has one grade character for each ply.
+  const lists = name === 'v2.games' ? [r.value] : name === 'v2.beforeRestore' && r.value.data['v2.games'] ? [r.value.data['v2.games']] : [];
+  for (const list of lists) {
+    for (const g of list) if (g.grades.length !== g.moves.length) return { ok: false, rule: 'gradesLength', path: '$.grades' };
   }
   if (name === 'v2.settings') r.value = Object.assign(defaultSettings(), r.value);
   return r;

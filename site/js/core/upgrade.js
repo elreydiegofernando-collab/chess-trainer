@@ -22,11 +22,15 @@ const pick = (o, names) => {
   return out;
 };
 
+export const newDropped = () => ({
+  unknownTag: 0, invalid: 0, puzzlesOverCap: 0, mistakesOverCap: 0, srsOverCap: 0, orphanSrs: 0,
+});
+
 // Build the carried progress from a parsed v1. Lenient per row (a bad row is
 // dropped and counted), strict in what it keeps.
 export function carryV1(parsed, now) {
   const ctx = { now, futureSlackMs: READ_FUTURE_SLACK_MS };
-  const dropped = { unknownTag: 0, invalid: 0, overCap: 0 };
+  const dropped = newDropped();
   const progress = emptyProgress();
   const keep = (node, row) => {
     const r = validateNode(node, row, ctx);
@@ -45,23 +49,25 @@ export function carryV1(parsed, now) {
         progress.puzzles.push(v);
       }
       if (progress.puzzles.length > CAPS.puzzles) {
-        dropped.overCap += progress.puzzles.length - CAPS.puzzles;
+        dropped.puzzlesOverCap += progress.puzzles.length - CAPS.puzzles;
         progress.puzzles = progress.puzzles.slice(-CAPS.puzzles);
       }
     }
   }
 
-  // srs: only the personal puzzle entries
+  // srs: only the personal puzzle entries whose puzzle was carried
   if (parsed.srs !== undefined) {
     if (!isObj(parsed.srs)) dropped.invalid++;
     else {
+      const have = new Set(progress.puzzles.map((p) => p.id));
       let n = 0;
       for (const key of Object.keys(parsed.srs)) {
         if (!key.startsWith('ppz:')) continue; // concept: and spz: and anything else are dropped
         const row = parsed.srs[key];
         const v = isObj(row) && /^ppz:[A-Za-z0-9_-]{1,64}$/.test(key) ? keep(SRS_ITEM, pick(row, Object.keys(SRS_ITEM.fields))) : null;
         if (!v) { dropped.invalid++; continue; }
-        if (n >= CAPS.srsEntries) { dropped.overCap++; continue; }
+        if (!have.has(key.slice(4))) { dropped.orphanSrs++; continue; }
+        if (n >= CAPS.srsEntries) { dropped.srsOverCap++; continue; }
         progress.srs[key] = v;
         n++;
       }
@@ -75,12 +81,12 @@ export function carryV1(parsed, now) {
       for (const row of parsed.mistakes) {
         if (!isObj(row)) { dropped.invalid++; continue; }
         if (typeof row.t === 'string' && !MISTAKE_TAGS.includes(row.t)) { dropped.unknownTag++; continue; }
-        const v = keep(MISTAKE, pick(row, Object.keys(MISTAKE.fields)));
+        const v = keep(MISTAKE, pick(row, Object.keys(MISTAKE.fields))); // the category is looked up from the tag, never stored
         if (!v) { dropped.invalid++; continue; }
         progress.mistakes.push(v);
       }
       if (progress.mistakes.length > CAPS.mistakes) {
-        dropped.overCap += progress.mistakes.length - CAPS.mistakes;
+        dropped.mistakesOverCap += progress.mistakes.length - CAPS.mistakes;
         progress.mistakes = progress.mistakes.slice(-CAPS.mistakes);
       }
     }
@@ -112,7 +118,7 @@ export function runUpgrade(store, { now = Date.now } = {}) {
   const at = now();
   let kind = 'fresh';
   let progress = emptyProgress();
-  let dropped = { unknownTag: 0, invalid: 0, overCap: 0 };
+  let dropped = newDropped();
   let v1Hash = null;
 
   if (typeof v1raw === 'string') {
