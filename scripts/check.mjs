@@ -53,6 +53,11 @@ for (const icon of manifest.icons || []) {
   if (!existsSync(join(SITE, icon.src))) problems.push(`manifest icon ${icon.src} does not exist`);
 }
 
+// The storage namespace of the live address must stay `chess-trainer` (PLAN 2.4).
+const { namespaceFor } = await import('../site/js/core/storage.js');
+if (namespaceFor('/chess-trainer/') !== 'chessTrainer:chess-trainer:') problems.push('storage: the live namespace is not chessTrainer:chess-trainer:');
+if (namespaceFor('/') !== 'chessTrainer:local:') problems.push('storage: the localhost namespace is not chessTrainer:local:');
+
 if (problems.length) {
   console.error('Problems found:\n- ' + problems.join('\n- '));
   process.exit(1);

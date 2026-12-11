@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test-why.mjs && node scripts/test-engine.mjs && node scripts/leak-check.mjs --self-test",
+    "test": "node scripts/test-why.mjs && node scripts/test-engine.mjs && node scripts/test-storage.mjs && node scripts/test-seed.mjs && node scripts/leak-check.mjs --self-test",
     "vendor": "node scripts/vendor.mjs",
     "leak-check": "node scripts/leak-check.mjs"
   },

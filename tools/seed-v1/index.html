@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Seed old data (test only)</title>
+</head>
+<body>
+<h1>Seed old data</h1>
+<p>Test only. This writes made-up old data so the upgrade can be tried. It never runs on a public pages host.</p>
+<p><button id="seed" type="button">Write seed</button></p>
+<p><button id="read" type="button">Read back (length and hash only)</button></p>
+<p><button id="remove" type="button">Remove seed</button></p>
+<p id="out" role="status"></p>
+<script type="module" src="seed.js"></script>
+</body>
+</html>
