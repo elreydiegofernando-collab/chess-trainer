@@ -153,7 +153,7 @@ check('the line for Tilly reads as the approved example', bots[5].how === 'Takes
 {
   const fools = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2';
   const mock = (lines) => ({ search: async () => ({ best: lines[0].pv[0], score: lines[0].score, lines, capped: false }) });
-  const lines = [{ depth: 8, score: { cp: 30 }, pv: ['e2e4'] }, { depth: 8, score: { cp: 20 }, pv: ['d2d4'] }, { depth: 8, score: { cp: 0 }, pv: ['g2g4'] }];
+  const lines = [{ depth: 8, score: { cp: 30 }, pv: ['e2e4'] }, { depth: 8, score: { cp: 20 }, pv: ['d2d4'] }, { depth: 8, score: { cp: -300 }, pv: ['g2g4'] }]; // g2g4 loses 330: not a sound candidate
   const base = { id: 'bT', rating: 500, kind: 'tuned', nodes: 1000, capMs: 2000, profile: { candidates: 6, mistakeChance: 0, mistakeKinds: { mate1: 1 }, temperature: 20, capturePull: 0, seesThreats: true, seesTwoMove: true } };
   const moveOf = async (bot, eng, seed = 's', ply = 0) => (await chooseMove(bot, { fen: fools, seed, ply, engine: eng })).uci;
   const seen = new Set();

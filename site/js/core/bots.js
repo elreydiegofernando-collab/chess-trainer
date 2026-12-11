@@ -22,7 +22,8 @@ import { rngFor, pickWeighted } from './rng.js';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const KINDS = ['random', 'tuned', 'engine'];
 export const MISTAKE_KINDS = ['hangs', 'mate1', 'fork', 'pin', 'pinNext', 'discovered'];
-const SCORE_CLAMP = 1500; // centipawns only; a mate always ranks above any of these (see clampScore)
+const SCORE_CLAMP = 3000; // centipawns only (a won game still shows its gaps); a mate always ranks above any of these (see clampScore)
+const SOUND_LOSS = 100; // a candidate that loses less than this (centipawns) is sound: never filtered out, never a mistake
 
 // ---- The roster ----
 
@@ -58,7 +59,11 @@ export function parseBots(data) {
       const p = b.profile;
       if (!(p.candidates >= 4 && p.candidates <= 8) || !(p.temperature > 0) || !(p.mistakeChance >= 0 && p.mistakeChance <= 1)) fail(b.id + ' profile out of range');
       if (typeof p.seesThreats !== 'boolean' || typeof p.seesTwoMove !== 'boolean') fail(b.id + ' seesThreats and seesTwoMove must be true or false');
-      for (const k of Object.keys(p.mistakeKinds || {})) if (!MISTAKE_KINDS.includes(k)) fail(b.id + ' unknown mistake kind ' + k);
+      if (!p.mistakeKinds || typeof p.mistakeKinds !== 'object' || Array.isArray(p.mistakeKinds)) fail(b.id + ' needs mistakeKinds');
+      for (const [k, w] of Object.entries(p.mistakeKinds)) {
+        if (!MISTAKE_KINDS.includes(k)) fail(b.id + ' unknown mistake kind ' + k);
+        if (typeof w !== 'number' || !Number.isFinite(w) || w < 0) fail(b.id + ' mistake weight for ' + k + ' must be a number, 0 or more');
+      }
     }
     byId[b.id] = b;
   });
@@ -82,7 +87,8 @@ const BISHOP_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const sq = (f, r) => 'abcdefgh'[f] + (r + 1);
 const onBoard = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
 
-// Pins against `us` by `opp` sliders: a set of "pinnedSquare>sliderSquare" keys.
+// Pins against `us` by `opp` sliders: a set of "pinnedSquare>behindSquare" keys (the pinned
+// piece and the piece it shields), so a pinner that slides along the same line is the same pin.
 // Absolute (the piece shields the king) or relative (it shields something worth more).
 // A slider that `us` can capture does not count.
 function pinsAgainst(c, us, opp) {
@@ -99,15 +105,16 @@ function pinsAgainst(c, us, opp) {
         let r = r0 + dr;
         let first = null;
         while (onBoard(f, r)) {
-          const p = c.get(sq(f, r));
+          const at = sq(f, r);
+          const p = c.get(at);
           if (p) {
             if (p.color !== us) break;
-            if (!first) first = { p, at: sq(f, r) };
+            if (!first) first = { p, at };
             else {
               const shield = first.p.type !== 'p' && first.p.type !== 'k';
               if (shield && (p.type === 'k' || VALUE[p.type] > VALUE[first.p.type])) {
                 if (attacked === null) attacked = c.attackers(s.square, us).length > 0;
-                if (!attacked) out.add(first.at + '>' + s.square);
+                if (!attacked) out.add(first.at + '>' + at);
               }
               break;
             }
@@ -123,16 +130,28 @@ function pinsAgainst(c, us, opp) {
 
 // After `us` moved (a move that itself won `ownGain` points: what it captured, plus a
 // promotion), can `opp` win a piece? A capture of a knight, bishop, rook or queen whose
-// net (the piece, less the capturer if we can recapture, less `ownGain`) is at least 2.
-// So an equal trade, a queen trade, or NxQ with a pawn recapture is not a hang.
+// net (the piece, less the capturer if we can recapture, less `ownGain`) is at least 3,
+// the same threshold the coach uses (why.js). So an equal trade, a queen trade, or NxQ
+// with a pawn recapture is not a hang.
 function hangsPiece(c, us, replies, ownGain) {
   for (const m of replies) {
     if (!m.captured || m.captured === 'p') continue;
-    const defended = c.attackers(m.to, us).length > 0;
+    const defended = canRecapture(c, m);
     const net = VALUE[m.captured] - (defended ? VALUE[m.piece] : 0) - ownGain;
-    if (net >= 2) return true;
+    if (net >= 3) return true;
   }
   return false;
+}
+
+// After `opp` plays the capture `m`, can `us` legally take back on that square? A guard that
+// is pinned (or would leave its king in check) cannot, so it does not count as defending.
+function canRecapture(c, m) {
+  c.move(m);
+  try {
+    return c.moves({ verbose: true }).some((x) => x.to === m.to && x.captured);
+  } finally {
+    c.undo();
+  }
 }
 
 // Pairs "slider>target" where an opp slider attacks the king, or a rook or queen that is
@@ -335,8 +354,8 @@ export function labelMoves(fen) {
 
 // ---- Picking ----
 
-// A score as one number for ranking. Centipawns are clamped to +-1500. A mate in N is
-// 10000 - 300 N (never below 1600), and the mirror when we are the ones mated, so any
+// A score as one number for ranking. Centipawns are clamped to +-3000. A mate in N is
+// 10000 - 300 N (never below 3100), and the mirror when we are the ones mated, so any
 // mate outranks any centipawn score and each move of speed is worth 300 points: the
 // pick plays the quickest mate it sees instead of drifting among winning moves.
 const clampScore = (s) => {
@@ -382,14 +401,20 @@ function pickTuned(bot, fen, moves, r, rng) {
     .map((l) => ({ uci: l.pv[0], loss: legalLines.length ? Math.max(0, best - clampScore(l.score)) : 0 }));
   const capped = !!r.capped;
   const engineBest = cands[0].uci;
+  // Candidates the engine says lose under SOUND_LOSS are sound whatever the labels say (a
+  // queen sacrifice that mates is labeled "hangs"). Without engine lines the losses are
+  // unknown, so nothing counts as sound.
+  const sound = new Set(legalLines.length ? cands.filter((x) => x.loss < SOUND_LOSS).map((x) => x.uci) : []);
 
-  // A deliberate mistake: a move with one of the bot's allowed mistake labels (never the engine's best move).
+  // A deliberate mistake: a move with one of the bot's allowed mistake labels (never the engine's best move,
+  // and never a sound candidate).
   const draw = rng();
   if (draw < p.mistakeChance) {
-    const kinds = Object.keys(p.mistakeKinds).filter((k) => Object.keys(labels).some((u) => u !== engineBest && labels[u][k]));
+    const isMistake = (u, k) => u !== engineBest && labels[u][k] && !sound.has(u);
+    const kinds = Object.keys(p.mistakeKinds).filter((k) => p.mistakeKinds[k] > 0 && Object.keys(labels).some((u) => isMistake(u, k)));
     if (kinds.length) {
       const kind = kinds[pickWeighted(kinds.map((k) => p.mistakeKinds[k]), rng)];
-      const pool = Object.keys(labels).filter((u) => u !== engineBest && labels[u][kind]);
+      const pool = Object.keys(labels).filter((u) => isMistake(u, kind));
       const i = pickWeighted(pool.map((u) => (labels[u].capture ? 1 + p.capturePull : 1)), rng);
       return result(byUci.get(pool[i]), 'mistake', { mistakeKind: kind, capped });
     }
@@ -397,7 +422,7 @@ function pickTuned(bot, fen, moves, r, rng) {
 
   // A normal pick among the engine's candidates, by how much each loses, with the labels the bot can see.
   let pool = cands;
-  const without = (bad) => { const f = pool.filter((x) => !bad(labels[x.uci])); if (f.length) pool = f; };
+  const without = (bad) => { const f = pool.filter((x) => sound.has(x.uci) || !bad(labels[x.uci])); if (f.length) pool = f; };
   if (p.seesThreats) without((l) => l.hangs || l.mate1);
   if (p.seesTwoMove) without((l) => l.fork);
   const i = pickWeighted(pool.map((x) => Math.exp(-x.loss / p.temperature) * (labels[x.uci].capture ? 1 + p.capturePull : 1)), rng);
