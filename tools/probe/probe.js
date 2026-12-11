@@ -1,12 +1,27 @@
 // Phone probe: how fast does the engine run on this device? Never deployed
-// (the deploy uploads site/ only). Serve the repository folder (not site/) and
-// open /tools/probe/ on the phone, for example with `python -m http.server`
-// from the repository root. It loads the same engine file the app uses.
+// (the deploy uploads site/ only). It loads the same engine file the app uses
+// and finds it in either layout (see engine-paths.js):
+//  - the gate A preview folder (PLAN 5.3 step 1): site/ contents with
+//    tools/probe beside them, opened at /chess-trainer/tools/probe/;
+//  - the repository root served (for example `python -m http.server` from the
+//    repository root), opened at /tools/probe/.
 //
 // Reports nodes per second at 10 set positions and the time for depth 10, 12
 // and 14, then the engine's own UCI_Elo range. Numbers only: it writes to the
 // page with textContent and never sends anything out.
-import { engine } from '../../site/js/engine.js';
+import { ENGINE_CANDIDATES } from './engine-paths.js';
+
+async function loadEngine() {
+  let lastError = null;
+  for (const path of ENGINE_CANDIDATES) {
+    try {
+      return (await import(path)).engine;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('The engine file was not found');
+}
 
 // The same 10 positions as scripts/engine-probe.mjs (keep the two lists equal).
 const POSITIONS = [
@@ -44,6 +59,7 @@ async function run() {
   outEl.textContent = '';
   try {
     statusEl.textContent = 'Loading the engine...';
+    const engine = await loadEngine();
     await engine.ready();
     const elo = engine.options().UCI_Elo;
     say('UCI_Elo min ' + (elo ? elo.min : '?') + ' max ' + (elo ? elo.max : '?'));
@@ -53,11 +69,11 @@ async function run() {
     for (let i = 0; i < POSITIONS.length; i++) {
       statusEl.textContent = 'Speed, position ' + (i + 1) + ' of ' + POSITIONS.length;
       const t0 = performance.now();
-      await engine.search(POSITIONS[i], { nodes: NODES, kind: 'grade', capMs: 60000 });
+      const r = await engine.search(POSITIONS[i], { nodes: NODES, kind: 'grade', capMs: 60000 });
       const ms = performance.now() - t0;
       const nps = Math.round(NODES / (ms / 1000));
-      rates.push(nps);
-      say('  position ' + (i + 1) + ': ' + nps + ' nps (' + Math.round(ms) + ' ms)');
+      if (!r.capped) rates.push(nps);
+      say('  position ' + (i + 1) + ': ' + (r.capped ? 'CAPPED, not counted' : nps + ' nps') + ' (' + Math.round(ms) + ' ms)');
     }
     say('  median: ' + median(rates) + ' nps');
     for (const d of DEPTHS) {
@@ -69,10 +85,23 @@ async function run() {
         const t0 = performance.now();
         const r = await engine.search(POSITIONS[i], { depth: d, kind: 'grade', capMs: 60000 });
         const ms = Math.round(performance.now() - t0);
-        times.push(ms);
-        say('  position ' + (i + 1) + ': ' + ms + ' ms' + (r.capped ? ' (capped)' : ''));
+        if (!r.capped) times.push(ms);
+        say('  position ' + (i + 1) + ': ' + ms + ' ms' + (r.capped ? ' (CAPPED, not counted)' : ''));
       }
-      say('  median: ' + median(times) + ' ms, slowest: ' + Math.max(...times) + ' ms');
+      say('  median: ' + (times.length ? median(times) + ' ms, slowest: ' + Math.max(...times) + ' ms' : 'none finished'));
+    }
+    // The safety stop: 2 billion nodes can never finish, so the cap must fire.
+    // Expect capped true and an elapsed time a little over 500 ms. A failure
+    // here means `stop` did not work on this device.
+    say('');
+    say('Safety stop (nodes 2000000000, cap 500 ms):');
+    statusEl.textContent = 'Safety stop test';
+    const c0 = performance.now();
+    try {
+      const r = await engine.search(POSITIONS[3], { nodes: 2e9, kind: 'grade', capMs: 500 });
+      say('  elapsed ' + Math.round(performance.now() - c0) + ' ms, capped: ' + r.capped + ', best move: ' + r.best);
+    } catch (e) {
+      say('  FAILED after ' + Math.round(performance.now() - c0) + ' ms: ' + (e && e.message ? e.message : 'error'));
     }
     statusEl.textContent = 'Done.';
   } catch (e) {

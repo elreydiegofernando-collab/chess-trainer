@@ -35,24 +35,27 @@ const rates = [];
 const rateRows = [];
 for (let i = 0; i < POSITIONS.length; i++) {
   const t0 = performance.now();
-  await eng.search(POSITIONS[i], { nodes: NODES, kind: 'grade', capMs: 60000 });
+  const r = await eng.search(POSITIONS[i], { nodes: NODES, kind: 'grade', capMs: 60000 });
   const ms = performance.now() - t0;
   const nps = Math.round(NODES / (ms / 1000));
-  rates.push(nps);
-  rateRows.push(`| ${i + 1} | ${nps} | ${Math.round(ms)} |`);
+  if (!r.capped) rates.push(nps);
+  rateRows.push(`| ${i + 1} | ${r.capped ? 'CAPPED (not counted)' : nps} | ${Math.round(ms)} |`);
 }
 
 const depthRows = [];
 const depthSummary = [];
 for (const d of DEPTHS) {
   const times = [];
+  const finished = [];
   for (let i = 0; i < POSITIONS.length; i++) {
     const t0 = performance.now();
-    await eng.search(POSITIONS[i], { depth: d, kind: 'grade', capMs: 60000 });
-    times.push(Math.round(performance.now() - t0));
+    const r = await eng.search(POSITIONS[i], { depth: d, kind: 'grade', capMs: 60000 });
+    const ms = Math.round(performance.now() - t0);
+    if (!r.capped) finished.push(ms);
+    times.push(r.capped ? ms + ' CAPPED' : ms);
   }
   depthRows.push(`| ${d} | ${times.join(' | ')} |`);
-  depthSummary.push(`| ${d} | ${median(times)} | ${Math.max(...times)} |`);
+  depthSummary.push(`| ${d} | ${finished.length ? median(finished) : 'none'} | ${finished.length ? Math.max(...finished) : 'none'} |`);
 }
 
 const cpus = os.cpus();

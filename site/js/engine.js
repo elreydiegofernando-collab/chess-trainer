@@ -230,8 +230,13 @@ export function createEngine(makeTransport, supported = browserSupported) {
       } else {
         timer = setTimeout(() => fail(new Error('The engine stopped responding')), watchdogMs);
       }
-      send('position fen ' + fen);
-      send(go);
+      try {
+        send('position fen ' + fen);
+        send(go);
+      } catch (e) {
+        done();
+        reject(e);
+      }
     });
   }
 
@@ -253,26 +258,39 @@ export function createEngine(makeTransport, supported = browserSupported) {
     //                             move so far comes back with capped: true. No answer
     //                             within 2 s of the stop: the engine restarts and the
     //                             search rejects.
-    //   opts.limitElo           : turn the strength limiter on at this rating
-    //                             (without it the engine runs at full strength)
-    //   opts.kind               : 'bot' or 'grade' clears the hash first; 'coach'
-    //                             (the default) does not
+    //   opts.kind               : 'bot', 'coach' (the default) or 'grade'. The hash is
+    //                             cleared before EVERY search; kind decides only
+    //                             strength: bot is limited at limitElo (if given),
+    //                             coach and grade run at full strength. Any other
+    //                             kind is refused.
+    //   opts.limitElo           : bot only (refused on other kinds): the rating to
+    //                             play at, held to the engine's own UCI_Elo range
+    //                             (1320 to 3190 if the option line is missing).
+    //                             Must be a positive number.
     // Resolves { best, score, lines, capped }.
     search(fen, opts) {
       const o = opts || {};
-      const nodes = num(o.nodes);
-      const depth = num(o.depth);
-      if (!(nodes > 0) && !(depth > 0)) return Promise.reject(new Error('search needs nodes or depth'));
-      const go = nodes > 0 ? 'go nodes ' + Math.floor(nodes) : 'go depth ' + Math.floor(depth);
+      const nodes = Math.floor(num(o.nodes));
+      const depth = Math.floor(num(o.depth));
+      if (!(nodes >= 1) && !(depth >= 1)) return Promise.reject(new Error('search needs nodes or depth'));
+      const kind = o.kind === undefined ? 'coach' : o.kind;
+      if (kind !== 'bot' && kind !== 'coach' && kind !== 'grade') return Promise.reject(new Error('unknown search kind'));
+      const wantsLimit = o.limitElo !== undefined && o.limitElo !== null;
+      if (wantsLimit && kind !== 'bot') return Promise.reject(new Error('limitElo is for bot searches only'));
+      if (wantsLimit && !(num(o.limitElo) > 0)) return Promise.reject(new Error('limitElo must be a positive number'));
+      const go = nodes >= 1 ? 'go nodes ' + nodes : 'go depth ' + depth;
       const multipv = Math.max(1, Math.min(8, Number(o.multipv) || 1));
       const capMs = num(o.capMs) > 0 ? o.capMs : 0;
       const diedBefore = deaths;
       return enqueue(async () => {
         if (deaths !== diedBefore) throw new Error('The engine was restarted before this search began');
         await load();
-        if (o.kind === 'bot' || o.kind === 'grade') send('setoption name Clear Hash');
+        send('setoption name Clear Hash');
         setSkill(20);
-        setLimit(o.limitElo);
+        const elo = options.UCI_Elo;
+        const lo = elo && elo.min > 0 ? elo.min : 1320;
+        const hi = elo && elo.max >= lo ? elo.max : 3190;
+        setLimit(wantsLimit ? Math.min(hi, Math.max(lo, Math.round(o.limitElo))) : false);
         setMultiPV(multipv);
         return runSearch(fen, go, capMs, WORK_WATCHDOG);
       });

@@ -61,15 +61,19 @@ export async function startEngine() {
 // single build in-process, so the Node tests exercise the browser engine code.
 // Each call starts a fresh engine instance; terminate() mutes the old one.
 // `track` (optional) is called with each instance so a test can quit them.
+// The engine file name comes from the package's own version, not a fixed number.
+const ENGINE_BUILD = 'lite-single';
+const ENGINE_FILE = require.resolve('stockfish/bin/stockfish-' + require('stockfish/package.json').buildVersion + '-lite-single.js');
+
 export function nodeTransport(track) {
   return function makeTransport(onLine, onError) {
     let dead = false;
     let sf = null;
     const pending = [];
     // The engine file keeps state in its module, so a restart needs a fresh copy.
-    delete require.cache[require.resolve('stockfish/bin/stockfish-18-lite-single.js')];
+    delete require.cache[ENGINE_FILE];
     const initEngine = require('stockfish');
-    initEngine('lite-single').then(
+    initEngine(ENGINE_BUILD).then(
       (inst) => {
         sf = inst;
         if (track) track(inst);
