@@ -141,14 +141,14 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.6,
+        "mistakeChance": 0.2,
         "mistakeKinds": {
           "hangs": 5,
           "mate1": 2,
           "fork": 2,
           "pin": 1
         },
-        "temperature": 300,
+        "temperature": 60,
         "capturePull": 0.6,
         "seesThreats": false,
         "seesTwoMove": false

@@ -1,0 +1,10 @@
+pair,games,score,wins,draws,cap_draws,losses,avg_plies,strong_avg_loss,weak_avg_loss,strong_hang_games,weak_hang_games
+b0400-v-b0200,40,0.9500,36,4,0,0,68.5,134.9,187.4,35,39
+b0200-v-b0100,40,0.5500,4,34,2,0,211.4,241.3,238.7,40,40
+b0300-v-b0200,40,0.5250,2,36,2,0,196.1,212.0,211.6,40,40
+
+bot,games,moves,avg_loss,hang_games,mate1_chances,mate1_missed,mate1_miss_rate
+b0100,40,4229,238.7,40,19,19,1.0000
+b0200,120,9510,221.3,119,48,44,0.9167
+b0300,40,3920,212.0,40,35,33,0.9429
+b0400,40,1377,134.9,35,42,6,0.1429

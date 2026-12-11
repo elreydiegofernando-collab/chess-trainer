@@ -1,0 +1,14 @@
+{
+  "name": "t04-round1",
+  "round": 1,
+  "started": "2026-12-11T21:31:05.480Z",
+  "seed": "t04",
+  "plyCap": 300,
+  "botsHash": "ecffefed2a803ff3dff52f0fa8a554ca85e7fc86d45081b511c46209b28e8b46",
+  "heldOut": false,
+  "pairs": [
+    "400:200",
+    "200:100",
+    "300:200"
+  ]
+}
