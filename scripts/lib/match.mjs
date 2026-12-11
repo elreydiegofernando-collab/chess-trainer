@@ -34,13 +34,16 @@ export function openEngine(hooks = {}) {
 // by chess.js (an illegal move throws). Ends at mate, stalemate, a draw rule, or at
 // `maxPlies` (then the result is a draw with reason 'ply cap').
 // `seed` is the game seed; the bot's choice at each ply comes from (seed, ply).
-// Returns { result, reason, plies, moves (uci), sans, fens (before each move), finalFen }.
+// Returns { result, reason, plies, moves (uci), sans, fens (before each move), finalFen,
+// cappedSearches }. cappedSearches counts bot searches that the safety cap cut short: such
+// a search does not repeat exactly, so T04 and T05 assert it is 0.
 export async function playGame({ white, black, engine, seed, fen = START_FEN, maxPlies = 300, onMove }) {
   const c = new Chess(fen);
   const moves = [];
   const sans = [];
   const fens = [];
   let reason = null;
+  let cappedSearches = 0;
   while (!reason) {
     if (c.isGameOver()) {
       reason = c.isCheckmate() ? 'checkmate' : c.isStalemate() ? 'stalemate' : c.isThreefoldRepetition() ? 'repetition' : c.isInsufficientMaterial() ? 'insufficient material' : 'fifty-move rule';
@@ -52,6 +55,7 @@ export async function playGame({ white, black, engine, seed, fen = START_FEN, ma
     const pick = await chooseMove(bot, { fen: before, seed, ply: moves.length, engine });
     if (!pick) throw new Error('bot ' + bot.id + ' found no move in a live position');
     const made = c.move({ from: pick.from, to: pick.to, promotion: pick.promotion || undefined }); // throws if illegal
+    if (pick.capped) cappedSearches++;
     fens.push(before);
     moves.push(pick.uci);
     sans.push(made.san);
@@ -59,5 +63,5 @@ export async function playGame({ white, black, engine, seed, fen = START_FEN, ma
   }
   let result = '1/2-1/2';
   if (reason === 'checkmate') result = c.turn() === 'w' ? '0-1' : '1-0';
-  return { result, reason, plies: moves.length, moves, sans, fens, finalFen: c.fen() };
+  return { result, reason, plies: moves.length, moves, sans, fens, finalFen: c.fen(), cappedSearches };
 }

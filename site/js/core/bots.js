@@ -11,14 +11,18 @@
 // same random and tuned choices. The engine's limiter above 1320 may not repeat
 // exactly (PRD 6.2).
 //
+// minReplyMs (in bots.json) is the MINIMUM TOTAL REPLY TIME from his move to the bot's
+// move: 700 ms for the bots up to 1900, 0 above. The page waits out whatever the
+// bot's own search did not already use (PLAN 2.7). It is not a pause added on top.
+//
 // The profile numbers in data/bots.json are STARTING values. T04 and T05 tune them.
 import { Chess } from '../../vendor/chess.js';
 import { rngFor, pickWeighted } from './rng.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const KINDS = ['random', 'tuned', 'engine'];
-export const MISTAKE_KINDS = ['hangs', 'mate1', 'fork', 'pin'];
-const SCORE_CLAMP = 1500; // centipawns; a mate and a huge lead count the same in a pick
+export const MISTAKE_KINDS = ['hangs', 'mate1', 'fork', 'pin', 'pinNext', 'discovered'];
+const SCORE_CLAMP = 1500; // centipawns only; a mate always ranks above any of these (see clampScore)
 
 // ---- The roster ----
 
@@ -45,12 +49,15 @@ export function parseBots(data) {
     if (b.how !== howItPlays(b.styles, words)) fail(b.id + ' how-it-plays line does not match its style words');
     const want = rating <= 300 ? 'random' : rating <= 1300 ? 'tuned' : 'engine';
     if (b.kind !== want || !KINDS.includes(b.kind)) fail(b.id + ' should be kind ' + want);
-    if (!(b.pauseMs >= 0)) fail(b.id + ' needs pauseMs');
+    if (!(b.minReplyMs >= 0)) fail(b.id + ' needs minReplyMs');
+    if (!data.tiers || !data.tiers.some((t) => t.id === b.tier && rating >= t.from && rating <= t.to)) fail(b.id + ' needs a tier that holds its rating');
+    if (!Array.isArray(b.openings)) fail(b.id + ' needs an openings list');
     if (b.kind !== 'random' && !(b.nodes >= 1 && b.capMs > 0)) fail(b.id + ' needs nodes and capMs');
     if (b.kind !== 'engine' && (!b.profile || !(b.profile.capturePull >= 0))) fail(b.id + ' needs a profile');
     if (b.kind === 'tuned') {
       const p = b.profile;
-      if (!(p.candidates >= 1 && p.candidates <= 8) || !(p.temperature > 0) || !(p.mistakeChance >= 0 && p.mistakeChance <= 1)) fail(b.id + ' profile out of range');
+      if (!(p.candidates >= 4 && p.candidates <= 8) || !(p.temperature > 0) || !(p.mistakeChance >= 0 && p.mistakeChance <= 1)) fail(b.id + ' profile out of range');
+      if (typeof p.seesThreats !== 'boolean' || typeof p.seesTwoMove !== 'boolean') fail(b.id + ' seesThreats and seesTwoMove must be true or false');
       for (const k of Object.keys(p.mistakeKinds || {})) if (!MISTAKE_KINDS.includes(k)) fail(b.id + ' unknown mistake kind ' + k);
     }
     byId[b.id] = b;
@@ -114,41 +121,96 @@ function pinsAgainst(c, us, opp) {
   return out;
 }
 
-// After `us` moved, can `opp` hang us a piece? A capture of a knight, bishop, rook or
-// queen that wins at least 2 points (the piece, less the capturer if we can recapture).
-function hangsPiece(c, us, replies) {
+// After `us` moved (a move that itself won `ownGain` points: what it captured, plus a
+// promotion), can `opp` win a piece? A capture of a knight, bishop, rook or queen whose
+// net (the piece, less the capturer if we can recapture, less `ownGain`) is at least 2.
+// So an equal trade, a queen trade, or NxQ with a pawn recapture is not a hang.
+function hangsPiece(c, us, replies, ownGain) {
   for (const m of replies) {
     if (!m.captured || m.captured === 'p') continue;
     const defended = c.attackers(m.to, us).length > 0;
-    const net = VALUE[m.captured] - (defended ? VALUE[m.piece] : 0);
+    const net = VALUE[m.captured] - (defended ? VALUE[m.piece] : 0) - ownGain;
     if (net >= 2) return true;
   }
   return false;
 }
 
-// After `us` moved, can `opp` fork with a knight or pawn move: a safe piece that attacks
-// two targets (the king, or a piece that is worth more than the forker or is undefended)?
-function allowsFork(c, us, opp, replies) {
+// Pairs "slider>target" where an opp slider attacks the king, or a rook or queen that is
+// worth more than the slider or is undefended. Used to see a discovered attack appear.
+function bigAttacks(c, us, opp) {
+  const out = new Set();
+  for (const row of c.board()) {
+    for (const s of row) {
+      if (!s || s.color !== opp || (s.type !== 'b' && s.type !== 'r' && s.type !== 'q')) continue;
+      const f0 = s.square.charCodeAt(0) - 97;
+      const r0 = parseInt(s.square[1], 10) - 1;
+      const dirs = s.type === 'b' ? BISHOP_DIRS : s.type === 'r' ? ROOK_DIRS : ROOK_DIRS.concat(BISHOP_DIRS);
+      for (const [df, dr] of dirs) {
+        let f = f0 + df;
+        let r = r0 + dr;
+        while (onBoard(f, r)) {
+          const at = sq(f, r);
+          const p = c.get(at);
+          if (p) {
+            if (p.color === us && (p.type === 'k' || (VALUE[p.type] >= 5 && (VALUE[p.type] > VALUE[s.type] || c.attackers(at, us).length === 0)))) out.add(s.square + '>' + at);
+            break;
+          }
+          f += df;
+          r += dr;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// Squares of opp pieces that stand alone between an opp slider and one of our big targets
+// (the king, or a rook or queen): only a move from one of these can discover an attack.
+function blockers(c, us, opp) {
+  const out = new Set();
+  for (const row of c.board()) {
+    for (const s of row) {
+      if (!s || s.color !== opp || (s.type !== 'b' && s.type !== 'r' && s.type !== 'q')) continue;
+      const f0 = s.square.charCodeAt(0) - 97;
+      const r0 = parseInt(s.square[1], 10) - 1;
+      const dirs = s.type === 'b' ? BISHOP_DIRS : s.type === 'r' ? ROOK_DIRS : ROOK_DIRS.concat(BISHOP_DIRS);
+      for (const [df, dr] of dirs) {
+        let f = f0 + df;
+        let r = r0 + dr;
+        let first = null;
+        while (onBoard(f, r)) {
+          const at = sq(f, r);
+          const p = c.get(at);
+          if (p) {
+            if (!first) {
+              if (p.color !== opp) break;
+              first = at;
+            } else {
+              if (p.color === us && (p.type === 'k' || VALUE[p.type] >= 5)) out.add(first);
+              break;
+            }
+          }
+          f += df;
+          r += dr;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// After `us` moved, can `opp` move a piece so that ANOTHER opp slider newly attacks our
+// king, or a rook or queen worth more than it (a discovered check or attack)?
+function allowsDiscovered(c, us, opp, replies) {
+  const gates = blockers(c, us, opp);
+  if (!gates.size) return false;
+  const before = bigAttacks(c, us, opp);
   for (const m of replies) {
-    if (m.piece !== 'n' && m.piece !== 'p') continue;
+    if (!gates.has(m.from)) continue;
     c.move(m);
     try {
-      const f = m.to.charCodeAt(0) - 97;
-      const r = parseInt(m.to[1], 10) - 1;
-      const steps = m.piece === 'n' ? KNIGHT_STEPS : opp === 'w' ? [[-1, 1], [1, 1]] : [[-1, -1], [1, -1]];
-      let hits = 0;
-      for (const [df, dr] of steps) {
-        if (!onBoard(f + df, r + dr)) continue;
-        const sqr = sq(f + df, r + dr);
-        const p = c.get(sqr);
-        if (!p || p.color !== us || p.type === 'p') continue;
-        if (p.type === 'k' || VALUE[p.type] > VALUE[m.piece] || c.attackers(sqr, us).length === 0) hits++;
-      }
-      if (hits >= 2) {
-        const guards = c.attackers(m.to, us);
-        const safe = guards.length === 0 ||
-          (guards.every((g) => VALUE[c.get(g).type] > VALUE[m.piece]) && c.attackers(m.to, opp).length > 0);
-        if (safe) return true;
+      for (const key of bigAttacks(c, us, opp)) {
+        if (!before.has(key) && key.slice(0, 2) !== m.to) return true;
       }
     } finally {
       c.undo();
@@ -157,10 +219,92 @@ function allowsFork(c, us, opp, replies) {
   return false;
 }
 
+// Squares where an opp slider would pin one of our pieces: in line with a piece of ours
+// that has the king (or something worth more) right behind it. 1 = a rook line, 2 = a
+// bishop line. Lets allowsPinNext skip the many slider moves that cannot make a pin.
+function pinLanes(c, us) {
+  const lanes = new Map();
+  for (const row of c.board()) {
+    for (const s of row) {
+      if (!s || s.color !== us || s.type === 'p' || s.type === 'k') continue;
+      const f0 = s.square.charCodeAt(0) - 97;
+      const r0 = parseInt(s.square[1], 10) - 1;
+      for (const [df, dr] of ROOK_DIRS.concat(BISHOP_DIRS)) {
+        let f = f0 - df;
+        let r = r0 - dr;
+        let behind = null;
+        while (onBoard(f, r)) {
+          const p = c.get(sq(f, r));
+          if (p) { behind = p; break; }
+          f -= df;
+          r -= dr;
+        }
+        if (!behind || behind.color !== us || !(behind.type === 'k' || VALUE[behind.type] > VALUE[s.type])) continue;
+        const bit = df === 0 || dr === 0 ? 1 : 2;
+        f = f0 + df;
+        r = r0 + dr;
+        while (onBoard(f, r)) {
+          const at = sq(f, r);
+          lanes.set(at, (lanes.get(at) || 0) | bit);
+          if (c.get(at)) break;
+          f += df;
+          r += dr;
+        }
+      }
+    }
+  }
+  return lanes;
+}
+
+// After `us` moved, can `opp` play a slider move that makes a NEW pin next (one not
+// there now)? `pinsNow` is the set of pins right after our move.
+function allowsPinNext(c, us, opp, replies, pinsNow) {
+  const lanes = pinLanes(c, us);
+  if (!lanes.size) return false;
+  for (const m of replies) {
+    const mask = m.piece === 'r' ? 1 : m.piece === 'b' ? 2 : m.piece === 'q' ? 3 : 0;
+    if (!(mask & (lanes.get(m.to) || 0))) continue;
+    c.move(m);
+    try {
+      for (const key of pinsAgainst(c, us, opp)) if (!pinsNow.has(key)) return true;
+    } finally {
+      c.undo();
+    }
+  }
+  return false;
+}
+
+// After `us` moved, can `opp` fork with a knight or pawn move: a safe piece that attacks
+// two targets (the king, or a piece that is worth more than the forker or is undefended)?
+// Read from the board as it stands (the move is not played), so it is quick.
+function allowsFork(c, us, opp, replies) {
+  for (const m of replies) {
+    if ((m.piece !== 'n' && m.piece !== 'p') || m.promotion) continue;
+    const f = m.to.charCodeAt(0) - 97;
+    const r = parseInt(m.to[1], 10) - 1;
+    const steps = m.piece === 'n' ? KNIGHT_STEPS : opp === 'w' ? [[-1, 1], [1, 1]] : [[-1, -1], [1, -1]];
+    let hits = 0;
+    for (const [df, dr] of steps) {
+      if (!onBoard(f + df, r + dr)) continue;
+      const sqr = sq(f + df, r + dr);
+      const p = c.get(sqr);
+      if (!p || p.color !== us || p.type === 'p') continue;
+      if (p.type === 'k' || VALUE[p.type] > VALUE[m.piece] || c.attackers(sqr, us).length === 0) hits++;
+    }
+    if (hits < 2) continue;
+    const guards = c.attackers(m.to, us);
+    const safe = guards.length === 0 ||
+      (guards.every((g) => VALUE[c.get(g).type] > VALUE[m.piece]) && c.attackers(m.to, opp).some((a) => a !== m.from));
+    if (safe) return true;
+  }
+  return false;
+}
+
 // Labels every legal move of the side to move in `fen`:
-// { [uci]: { san, capture, hangs, mate1, fork, pin } }. The labels describe the
-// position AFTER the move: it leaves a piece to be won, allows mate in 1, allows a
-// knight or pawn fork, or walks into a new pin.
+// { [uci]: { san, capture, hangs, mate1, fork, pin, pinNext, discovered } }. The labels
+// describe the position AFTER the move: it leaves a piece to be won (net of what the
+// move itself captured), allows mate in 1, allows a knight or pawn fork, walks into a
+// new pin, allows a slider move that pins next, or allows a discovered check or attack.
 export function labelMoves(fen) {
   const c = new Chess(fen);
   const us = c.turn();
@@ -169,15 +313,19 @@ export function labelMoves(fen) {
   const out = {};
   for (const m of c.moves({ verbose: true })) {
     c.move(m);
-    const label = { san: m.san, capture: !!m.captured, hangs: false, mate1: false, fork: false, pin: false };
+    const label = { san: m.san, capture: !!m.captured, hangs: false, mate1: false, fork: false, pin: false, pinNext: false, discovered: false };
+    const ownGain = (m.captured ? VALUE[m.captured] : 0) + (m.promotion ? VALUE[m.promotion] - 1 : 0);
     if (!c.isCheckmate() && !c.isDraw()) {
       const replies = c.moves({ verbose: true });
       label.mate1 = replies.some((r) => r.san.endsWith('#'));
-      label.hangs = hangsPiece(c, us, replies);
+      label.hangs = hangsPiece(c, us, replies, ownGain);
       label.fork = allowsFork(c, us, opp, replies);
-      for (const key of pinsAgainst(c, us, opp)) {
+      const pinsNow = pinsAgainst(c, us, opp);
+      for (const key of pinsNow) {
         if (!pinsBefore.has(key)) { label.pin = true; break; }
       }
+      label.pinNext = allowsPinNext(c, us, opp, replies, pinsNow);
+      label.discovered = allowsDiscovered(c, us, opp, replies);
     }
     c.undo();
     out[uciOf(m)] = label;
@@ -187,10 +335,17 @@ export function labelMoves(fen) {
 
 // ---- Picking ----
 
+// A score as one number for ranking. Centipawns are clamped to +-1500. A mate in N is
+// 10000 - 300 N (never below 1600), and the mirror when we are the ones mated, so any
+// mate outranks any centipawn score and each move of speed is worth 300 points: the
+// pick plays the quickest mate it sees instead of drifting among winning moves.
 const clampScore = (s) => {
   if (!s) return 0;
-  const v = s.mate !== undefined ? (s.mate > 0 ? 10000 : -10000) : s.cp;
-  return Math.max(-SCORE_CLAMP, Math.min(SCORE_CLAMP, v));
+  if (s.mate !== undefined) {
+    const v = Math.max(SCORE_CLAMP + 100, 10000 - 300 * Math.abs(s.mate));
+    return s.mate > 0 ? v : -v;
+  }
+  return Math.max(-SCORE_CLAMP, Math.min(SCORE_CLAMP, s.cp));
 };
 
 // The options for engine.search for this bot. Tuned bots carry NO limitElo; engine bots
@@ -201,8 +356,11 @@ export function searchOptions(bot) {
   return null;
 }
 
-function result(m, how) {
-  return { uci: uciOf(m), san: m.san, from: m.from, to: m.to, promotion: m.promotion || null, how };
+// `how` says why: 'random', 'normal', 'mistake' (then `mistakeKind` names the kind the
+// picker chose), 'engine' or 'only move'. `capped` is true when the engine's safety cap
+// ended the search early (such a search does not repeat exactly).
+function result(m, how, extra) {
+  return { uci: uciOf(m), san: m.san, from: m.from, to: m.to, promotion: m.promotion || null, how, mistakeKind: null, capped: false, ...extra };
 }
 
 function pickRandom(moves, bot, rng) {
@@ -211,14 +369,18 @@ function pickRandom(moves, bot, rng) {
   return result(moves[i], 'random');
 }
 
-function pickTuned(bot, fen, moves, lines, rng) {
+function pickTuned(bot, fen, moves, r, rng) {
+  const lines = r.lines || [];
   const p = bot.profile;
   const byUci = new Map(moves.map((m) => [uciOf(m), m]));
   const labels = labelMoves(fen);
   const best = lines.length ? clampScore(lines[0].score) : 0;
   const legalLines = lines.slice(0, p.candidates).filter((l) => l.pv.length && byUci.has(l.pv[0]));
-  const cands = (legalLines.length ? legalLines : moves.map((m) => ({ pv: [uciOf(m)], score: null })))
+  // No usable line (a search cut off before it reported): the engine's own best move, else every legal move.
+  const fallback = r.best && byUci.has(r.best) ? [{ pv: [r.best], score: null }] : moves.map((m) => ({ pv: [uciOf(m)], score: null }));
+  const cands = (legalLines.length ? legalLines : fallback)
     .map((l) => ({ uci: l.pv[0], loss: legalLines.length ? Math.max(0, best - clampScore(l.score)) : 0 }));
+  const capped = !!r.capped;
   const engineBest = cands[0].uci;
 
   // A deliberate mistake: a move with one of the bot's allowed mistake labels (never the engine's best move).
@@ -229,7 +391,7 @@ function pickTuned(bot, fen, moves, lines, rng) {
       const kind = kinds[pickWeighted(kinds.map((k) => p.mistakeKinds[k]), rng)];
       const pool = Object.keys(labels).filter((u) => u !== engineBest && labels[u][kind]);
       const i = pickWeighted(pool.map((u) => (labels[u].capture ? 1 + p.capturePull : 1)), rng);
-      return result(byUci.get(pool[i]), 'mistake');
+      return result(byUci.get(pool[i]), 'mistake', { mistakeKind: kind, capped });
     }
   }
 
@@ -239,11 +401,11 @@ function pickTuned(bot, fen, moves, lines, rng) {
   if (p.seesThreats) without((l) => l.hangs || l.mate1);
   if (p.seesTwoMove) without((l) => l.fork);
   const i = pickWeighted(pool.map((x) => Math.exp(-x.loss / p.temperature) * (labels[x.uci].capture ? 1 + p.capturePull : 1)), rng);
-  return result(byUci.get(pool[i].uci), 'normal');
+  return result(byUci.get(pool[i].uci), 'normal', { capped });
 }
 
 // One bot move. `engine` is a createEngine() object (only `search` is used).
-// Returns { uci, san, from, to, promotion, how } or null when the game is over.
+// Returns { uci, san, from, to, promotion, how, mistakeKind, capped } or null when the game is over.
 // `ply` is the number of half-moves played so far; (seed, ply) fixes the random choices.
 export async function chooseMove(bot, { fen, seed, ply, engine }) {
   const c = new Chess(fen);
@@ -256,7 +418,7 @@ export async function chooseMove(bot, { fen, seed, ply, engine }) {
   if (bot.kind === 'engine') {
     const m = moves.find((x) => uciOf(x) === r.best);
     if (!m) throw new Error('The engine gave no legal move');
-    return result(m, 'engine');
+    return result(m, 'engine', { capped: !!r.capped });
   }
-  return pickTuned(bot, fen, moves, r.lines, rng);
+  return pickTuned(bot, fen, moves, r, rng);
 }

@@ -12,6 +12,8 @@
 //   6. 28 bots x 1 game each, every move legal, the game played to its end (full) or to the ply cap (quick)
 //   7. same seed twice gives the same game for bots 100 to 1300; a different seed differs; a resumed game repeats
 //   8. node budgets: "go nodes" equals the bot's budget and the engine's own `info nodes` stays inside it
+//   10. fix round: trades are not hangs, mate outranks centipawns, a capped search falls back to its best move,
+//       random bots pull harder toward captures as they rise, two more labels, minReplyMs, a 30-ply replay
 //   9. every engine-kind bot sends UCI_LimitStrength true and UCI_Elo = its rating; every tuned bot sends no limit
 import { readFileSync } from 'node:fs';
 import { Chess } from '../site/vendor/chess.js';
@@ -75,6 +77,20 @@ const budgetsOk = tuned.every((b, i) => b.nodes >= 2000 && b.nodes <= 60000 && (
 check('node budgets: tuned 2,000 to 60,000, rising with the rating; engine bots rising too', budgetsOk);
 check('tuned profiles start weaker at 400 than at 1300 (more mistakes, looser picks)', tuned[0].profile.mistakeChance > tuned[9].profile.mistakeChance && tuned[0].profile.temperature > tuned[9].profile.temperature);
 
+{
+  // parseBots refuses a bad file.
+  const clone = () => JSON.parse(JSON.stringify(raw));
+  const refuses = (edit) => { const d = clone(); edit(d); try { parseBots(d); return false; } catch (_) { return true; } };
+  check('parseBots refuses fewer than 4 candidates', refuses((d) => { d.bots[5].profile.candidates = 3; }));
+  check('parseBots accepts 4 to 8 candidates', !refuses((d) => { d.bots[5].profile.candidates = 4; }) && !refuses((d) => { d.bots[5].profile.candidates = 8; }));
+  check('parseBots refuses a sees flag that is not true or false', refuses((d) => { d.bots[5].profile.seesThreats = 'yes'; }) && refuses((d) => { d.bots[5].profile.seesTwoMove = 1; }));
+  check('parseBots refuses openings that is not a list, and a missing or wrong tier', refuses((d) => { d.bots[5].openings = null; }) && refuses((d) => { delete d.bots[5].tier; }) && refuses((d) => { d.bots[5].tier = 'club'; }));
+  check('parseBots refuses a bot with no minReplyMs, and an unknown mistake kind', refuses((d) => { delete d.bots[27].minReplyMs; }) && refuses((d) => { d.bots[5].profile.mistakeKinds.nonsense = 1; }));
+  check('minReplyMs is 700 up to the 1900 bot and 0 above, and the old name is gone', bots.every((b) => b.minReplyMs === (b.rating <= 1900 ? 700 : 0) && !('pauseMs' in b)));
+  check('the data note and the bots.js header state the minReplyMs rule', /minReplyMs is the minimum total reply time/.test(raw.note) && /MINIMUM TOTAL REPLY TIME/.test(readFileSync(new URL('../site/js/core/bots.js', import.meta.url), 'utf8')));
+  check('1200 and 1300 use all four pin-family kinds in their mistake weights', [1200, 1300].every((r) => { const k = bots[r / 100 - 1].profile.mistakeKinds; return k.pin > 0 && k.pinNext > 0 && k.discovered > 0 && k.fork > 0; }));
+}
+
 // ---- 2. "How it plays" ----
 const MISTAKE_WORDS = /\b(hang|hangs|hanging|hung|pin|pins|pinned|fork|forks|forked|skewer|skewers|mate|mates|checkmate|blunder|blunders|mistake|mistakes|miss|misses|missed|overlook|overlooks|drop|drops|trade|trades|slip|slips|error|errors|weak|weakness|discovered|loses|lose|leaves|leave|gives away|give away)\b/i;
 check('the word check catches a planted line', MISTAKE_WORDS.test('Likes to leave pieces hanging.') && MISTAKE_WORDS.test('Walks into a pin.') && !MISTAKE_WORDS.test('Likes to win material and sets small traps.'));
@@ -116,6 +132,23 @@ check('the line for Tilly reads as the approved example', bots[5].how === 'Takes
   check('walks into a pin: Nd2 and Nc3 (block in front of the king) yes, Kf1 no', L4.b1d2.pin === true && L4.b1c3.pin === true && L4.e1f1.pin === false);
 }
 
+{
+  // Hangs counts what the bot's own move captured (a trade is not a hang).
+  const h = (fen, uci) => labelMoves(fen)[uci];
+  check('hangs: the reviewer position, Nxd5 (queen) recaptured by a pawn, is not a hang', h('4k3/8/4p3/3q4/8/2N5/8/4K3 w - - 0 1', 'c3d5').hangs === false);
+  check('hangs: an equal trade (BxN, pawn recaptures) is not a hang', h('4k3/3p4/2n5/1B6/8/8/8/4K3 w - - 0 1', 'b5c6').hangs === false);
+  check('hangs: a queen trade (QxQ, KxQ) is not a hang', h('3qk3/8/8/8/8/8/8/3QK3 w - - 0 1', 'd1d8').hangs === false);
+  check('hangs: a real hang still is one (Qd5 into a pawn)', h('4k3/8/2p5/8/8/8/3Q4/4K3 w - - 0 1', 'd2d5').hangs === true);
+  const ep = h('4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1'.replace(' - - 0 1', ' - d6 0 2'), 'e5d6');
+  check('en passant is labeled a capture and not a hang', ep.capture === true && ep.hangs === false);
+  check('a promotion that is lost at once nets little: a8=Q into a rook is not a hang', h('7r/P3k3/8/8/8/8/8/4K3 w - - 0 1', 'a7a8q').hangs === false);
+  check('a checking move: Qd7+ that the king can take is a hang, and with a guard it is not', h('4k3/8/8/8/8/8/3Q4/4K3 w - - 0 1', 'd2d7').hangs === true && h('4k3/8/8/8/8/8/3Q4/3RK3 w - - 0 1', 'd2d7').hangs === false);
+  const pn = labelMoves('4kb2/8/8/8/8/2N5/7P/4K3 w - - 0 1');
+  check('allows a pinning move next: h3 (Bb4 would pin Nc3) yes and no pin yet; Ke2 and Ne4 no', pn.h2h3.pinNext === true && pn.h2h3.pin === false && pn.e1e2.pinNext === false && pn.c3e4.pinNext === false);
+  const dc = labelMoves('4r1k1/8/8/4n3/8/8/7P/4K3 w - - 0 1');
+  check('walks into a discovered attack: h3 (the knight moves with check from the rook) yes; Kd1 and Kf1 no', dc.h2h3.discovered === true && dc.e1d1.discovered === false && dc.e1f1.discovered === false);
+}
+
 // ---- 5. The tuned picker follows its profile (stand-in engine, no search) ----
 {
   const fools = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2';
@@ -139,19 +172,41 @@ check('the line for Tilly reads as the approved example', bots[5].how === 'Takes
   const only = new Chess('7k/1R6/6K1/8/8/8/8/8 b - - 0 1'); // black has one legal move: Kg8
   const forced = await chooseMove(base, { fen: only.fen(), seed: 'f', ply: 1, engine: { search: async () => { throw new Error('should not search'); } } });
   check('a forced move is played without a search', forced.uci === 'h8g8' && forced.how === 'only move', forced.uci);
+  const mateLines = [{ depth: 8, score: { mate: 2 }, pv: ['d2d4'] }, { depth: 8, score: { cp: 1500 }, pv: ['e2e4'] }, { depth: 8, score: { cp: 900 }, pv: ['b1c3'] }];
+  const picked = new Set();
+  for (let i = 0; i < 40; i++) picked.add(await moveOf(base, mock(mateLines), 'm' + i));
+  check('a mate outranks +15: the bot plays the mate line every time', picked.size === 1 && picked.has('d2d4'), [...picked].join(' '));
+  const matedLines = [{ depth: 8, score: { cp: -1500 }, pv: ['e2e4'] }, { depth: 8, score: { mate: -3 }, pv: ['d2d4'] }];
+  const seenM = new Set();
+  for (let i = 0; i < 40; i++) seenM.add(await moveOf(base, mock(matedLines), 'n' + i));
+  check('being mated ranks below any centipawn score: the bot avoids the mated line', seenM.size === 1 && seenM.has('e2e4'), [...seenM].join(' '));
+  const gone = { search: async () => ({ best: 'e2e4', score: null, lines: [], capped: true }) };
+  const cappedPick = await chooseMove({ ...base, profile: { ...base.profile, mistakeChance: 0 } }, { fen: fools, seed: 'c', ply: 0, engine: gone });
+  check('a capped search with no lines falls back to the engine best move, and says capped', cappedPick.uci === 'e2e4' && cappedPick.capped === true && cappedPick.how === 'normal', cappedPick.uci + ' ' + cappedPick.capped);
+  const okPick = await chooseMove(base, { fen: fools, seed: 'c', ply: 0, engine: mock(lines) });
+  check('an uncapped search says capped: false', okPick.capped === false);
+  const engBot = bots[13];
+  const eng = await chooseMove(engBot, { fen: fools, seed: 'c', ply: 0, engine: { search: async () => ({ best: 'd2d4', lines: [], capped: true }) } });
+  check('an engine-kind bot reports a capped search too', eng.uci === 'd2d4' && eng.capped === true);
+  const mk = await chooseMove(sure, { fen: fools, seed: 'c', ply: 0, engine: mock(lines) });
+  check('a deliberate mistake says so and names its kind', mk.how === 'mistake' && mk.mistakeKind === 'mate1', mk.how + ' ' + mk.mistakeKind);
   check('no legal move gives null', (await chooseMove(base, { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', seed: 'f', ply: 1, engine: mock(lines) })) === null);
 }
 {
-  // Random bots: a pull toward captures.
+  // Random bots: a pull toward captures that rises with the rating (100 weakest).
   const pos = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1';
   const n = new Chess(pos).moves().length;
-  let caps = 0;
-  const pip = bots[0];
-  for (let i = 0; i < 600; i++) {
-    const m = await chooseMove(pip, { fen: pos, seed: 'c' + i, ply: 0, engine: null });
-    if (m.uci === 'e4d5') caps++;
-  }
-  check('a random bot picks the capture more often than chance', caps / 600 > 2 / n, (100 * caps / 600).toFixed(0) + '% vs ' + (100 / n).toFixed(0) + '% by chance');
+  const rate = async (bot) => {
+    let caps = 0;
+    for (let i = 0; i < 1500; i++) {
+      const m = await chooseMove(bot, { fen: pos, seed: 'c' + i, ply: 0, engine: null });
+      if (m.uci === 'e4d5') caps++;
+    }
+    return caps / 1500;
+  };
+  const [r1, r2, r3] = [await rate(bots[0]), await rate(bots[1]), await rate(bots[2])];
+  check('the random bots pull harder toward captures as they rise (knob 100 < 200 < 300)', bots[0].profile.capturePull < bots[1].profile.capturePull && bots[1].profile.capturePull < bots[2].profile.capturePull);
+  check('and the picks show it: 100 < 200 < 300, all above chance', r1 < r2 && r2 < r3 && r1 > 1.3 / n, [r1, r2, r3].map((x) => (100 * x).toFixed(0) + '%').join(' / ') + ' vs ' + (100 / n).toFixed(0) + '% by chance');
 }
 
 // ---- 6 to 8. The games ----
@@ -254,6 +309,47 @@ for (const r of [100, 400, 1000, 1300]) {
   check('random bots never reach the engine', games.filter((x) => x.white.rating === 100).every((x) => x.mine.length === 0));
 }
 gameEngine.close();
+check('no search in the games was cut short by its safety cap', games.every((x) => x.g.cappedSearches === 0), games.map((x) => x.g.cappedSearches).join(','));
+{
+  // A capped search is counted by the match runner.
+  let calls = 0;
+  const gone = { search: async (fen) => { calls++; const m = new Chess(fen).moves({ verbose: true })[0]; return { best: m.from + m.to + (m.promotion || ''), lines: [], capped: true }; } };
+  const g = await playGame({ white: bots[3], black: bots[0], engine: gone, seed: 'cap', maxPlies: 6 });
+  check('the match runner counts capped searches', calls > 0 && g.cappedSearches === calls, calls + ' searches, ' + g.cappedSearches + ' counted');
+}
+{
+  // A 30-ply tuned-bot game from a middlegame, replayed on a fresh engine process.
+  const run = async () => {
+    const rig = openEngine();
+    try {
+      return await playGame({ white: bots[9], black: bots[8], engine: rig.engine, seed: 'replay-30', fen: MIDDLE, maxPlies: 30 });
+    } finally {
+      rig.close();
+    }
+  };
+  const a = await run();
+  const b = await run();
+  check('a 30-ply tuned-bot game from a middlegame repeats on a fresh engine', a.plies === 30 && JSON.stringify(a.moves) === JSON.stringify(b.moves) && a.cappedSearches === 0 && b.cappedSearches === 0, a.plies + ' plies');
+}
+
+{
+  // Won K+Q v K, mate in 1 available: the 1300 bot with no mistake roll plays the mate.
+  const fen = '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1';
+  const rig = openEngine();
+  try {
+    const sure = { ...bots[12], profile: { ...bots[12].profile, mistakeChance: 0 } };
+    const wins = [];
+    for (let i = 0; i < 6; i++) {
+      const m = await chooseMove(sure, { fen, seed: 'mate' + i, ply: 0, engine: rig.engine });
+      const c = new Chess(fen);
+      c.move({ from: m.from, to: m.to, promotion: m.promotion || undefined });
+      wins.push(c.isCheckmate());
+    }
+    check('K+Q v K with a mate in 1: the 1300 bot (no mistake roll) plays the mate in 6 of 6 seeds', wins.every(Boolean), wins.join(' '));
+  } finally {
+    rig.close();
+  }
+}
 
 // ---- 9. The strength limit ----
 // One engine for each group of bots. The effective state at each `go` is read from every setoption sent.
@@ -314,7 +410,7 @@ async function limitFor(rig, bot) {
 {
   // The search options themselves, so a missing limitElo cannot hide behind the engine's own defaults.
   const eng = bots.filter((b) => b.kind === 'engine').every((b) => searchOptions(b).limitElo === b.rating && searchOptions(b).multipv === 1 && searchOptions(b).kind === 'bot');
-  const tun = bots.filter((b) => b.kind === 'tuned').every((b) => !('limitElo' in searchOptions(b)) && searchOptions(b).multipv === 6 && searchOptions(b).kind === 'bot');
+  const tun = bots.filter((b) => b.kind === 'tuned').every((b) => !('limitElo' in searchOptions(b)) && searchOptions(b).multipv === b.profile.candidates && searchOptions(b).kind === 'bot');
   check('search options: engine bots carry limitElo = rating, tuned bots carry none', eng && tun && searchOptions(bots[0]) === null);
 }
 {

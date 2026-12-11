@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Profile knobs and node budgets are untuned starting values (T03). T04, T05 and T30 set the final numbers.",
+  "note": "Profile knobs and node budgets are untuned starting values (T03). T04, T05 and T30 set the final numbers. minReplyMs is the minimum total reply time from his move to the bot's move: 700 ms for the bots up to 1900, 0 above. The page waits out whatever the bot's own search did not already use.",
   "styleWords": {
     "Bold": "goes for attacks",
     "Quick": "moves fast",
@@ -83,12 +83,12 @@
       "tier": "starter",
       "kind": "random",
       "profile": {
-        "capturePull": 5
+        "capturePull": 1.5
       },
       "nodes": 0,
       "capMs": 0,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0200",
@@ -102,12 +102,12 @@
       "tier": "starter",
       "kind": "random",
       "profile": {
-        "capturePull": 3.5
+        "capturePull": 3
       },
       "nodes": 0,
       "capMs": 0,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0300",
@@ -121,12 +121,12 @@
       "tier": "starter",
       "kind": "random",
       "profile": {
-        "capturePull": 2.5
+        "capturePull": 5
       },
       "nodes": 0,
       "capMs": 0,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0400",
@@ -155,8 +155,8 @@
       },
       "nodes": 2000,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0500",
@@ -185,8 +185,8 @@
       },
       "nodes": 2900,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0600",
@@ -215,8 +215,8 @@
       },
       "nodes": 4300,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0700",
@@ -245,8 +245,8 @@
       },
       "nodes": 6200,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0800",
@@ -275,8 +275,8 @@
       },
       "nodes": 9100,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b0900",
@@ -305,8 +305,8 @@
       },
       "nodes": 13200,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1000",
@@ -335,8 +335,8 @@
       },
       "nodes": 19300,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1100",
@@ -365,8 +365,8 @@
       },
       "nodes": 28200,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1200",
@@ -384,7 +384,9 @@
         "mistakeChance": 0.12,
         "mistakeKinds": {
           "fork": 1,
-          "pin": 5
+          "pin": 3,
+          "pinNext": 2,
+          "discovered": 2
         },
         "temperature": 65,
         "capturePull": 0,
@@ -393,8 +395,8 @@
       },
       "nodes": 41100,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1300",
@@ -412,7 +414,9 @@
         "mistakeChance": 0.08,
         "mistakeKinds": {
           "fork": 1,
-          "pin": 5
+          "pin": 3,
+          "pinNext": 2,
+          "discovered": 2
         },
         "temperature": 45,
         "capturePull": 0,
@@ -421,8 +425,8 @@
       },
       "nodes": 60000,
       "capMs": 2000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1400",
@@ -437,8 +441,8 @@
       "kind": "engine",
       "nodes": 20000,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1500",
@@ -453,8 +457,8 @@
       "kind": "engine",
       "nodes": 25000,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1600",
@@ -469,8 +473,8 @@
       "kind": "engine",
       "nodes": 31500,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1700",
@@ -485,8 +489,8 @@
       "kind": "engine",
       "nodes": 40000,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1800",
@@ -501,8 +505,8 @@
       "kind": "engine",
       "nodes": 50000,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b1900",
@@ -517,8 +521,8 @@
       "kind": "engine",
       "nodes": 63000,
       "capMs": 4000,
-      "pauseMs": 700,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 700
     },
     {
       "id": "b2000",
@@ -533,8 +537,8 @@
       "kind": "engine",
       "nodes": 79500,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2100",
@@ -549,8 +553,8 @@
       "kind": "engine",
       "nodes": 100000,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2200",
@@ -565,8 +569,8 @@
       "kind": "engine",
       "nodes": 126000,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2300",
@@ -581,8 +585,8 @@
       "kind": "engine",
       "nodes": 158500,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2400",
@@ -597,8 +601,8 @@
       "kind": "engine",
       "nodes": 199500,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2500",
@@ -613,8 +617,8 @@
       "kind": "engine",
       "nodes": 251000,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2600",
@@ -629,8 +633,8 @@
       "kind": "engine",
       "nodes": 315500,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2700",
@@ -645,8 +649,8 @@
       "kind": "engine",
       "nodes": 397500,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     },
     {
       "id": "b2800",
@@ -661,8 +665,8 @@
       "kind": "engine",
       "nodes": 500000,
       "capMs": 4000,
-      "pauseMs": 0,
-      "openings": []
+      "openings": [],
+      "minReplyMs": 0
     }
   ]
 }
