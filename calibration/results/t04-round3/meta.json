@@ -1,0 +1,20 @@
+{
+  "name": "t04-round3",
+  "round": 3,
+  "started": "2026-12-11T22:34:12.303Z",
+  "seed": "t04",
+  "plyCap": 300,
+  "heldOut": false,
+  "botsHash": "77bd888a39f530cef5e99955a668bb08f14c1d09ac50ebe8baac9f4f591399e4",
+  "positionsHash": "18fd51b84ce8fd41a5b7045e7e190cf3c723effbd1749f713d67b3327c399955",
+  "botsJs": "1fa29f5aec034440a3692671b0e2b3abba848724e2a0311c29afc68996e8485d",
+  "whyJs": "0d5afd1500d0479152cda37d8ad37340f42e6ff2c9f152b91050e6d574394058",
+  "matchMjs": "38463b3114fa009268950ce3b4b8f1b9e3d4c9989c8be2b79b52ff43c85b96aa",
+  "calibrateMjs": "6049b098cf1d5024f541a4d5d11aeb91543fcddbc4dc202bcb40b699a2e763a5",
+  "pairs": [
+    "400:200",
+    "200:100",
+    "300:200"
+  ],
+  "minutesUsed": 16.160816666666665
+}

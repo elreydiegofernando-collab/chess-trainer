@@ -141,7 +141,7 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.2,
+        "mistakeChance": 0.45,
         "mistakeKinds": {
           "hangs": 5,
           "mate1": 2,
