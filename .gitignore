@@ -2,3 +2,9 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+*.backup.json
+*-backup*.json
+screens/
+_private/
+data-src/
+calibration/last-run.txt

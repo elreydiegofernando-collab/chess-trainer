@@ -14,8 +14,9 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test-why.mjs",
-    "vendor": "node scripts/vendor.mjs"
+    "test": "node scripts/test-why.mjs && node scripts/leak-check.mjs --self-test",
+    "vendor": "node scripts/vendor.mjs",
+    "leak-check": "node scripts/leak-check.mjs"
   },
   "engines": {
     "node": ">=18"
