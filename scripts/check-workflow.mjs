@@ -2,9 +2,10 @@
 // security shape of the release pipeline holds. Run by `npm run check`.
 //
 //   node scripts/check-workflow.mjs               check the real workflow
-//   node scripts/check-workflow.mjs --self-test   plant each bad file in
-//                                                 test/fixtures/workflows/ and
-//                                                 prove each fails for its own reason
+//   node scripts/check-workflow.mjs --self-test   build each planted bad file from
+//                                                 the real workflow (see
+//                                                 workflow-fixtures.mjs) and prove it
+//                                                 fails for exactly its own rules
 //
 // No YAML package is used (no new packages at all). A small strict reader
 // handles only the subset of YAML the workflow uses. Anything outside that
@@ -242,7 +243,10 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
 export const RULES = [
+  'ascii-only',
   'yaml-subset',
+  'unknown-key',
+  'runs-on',
   'permissions-top',
   'job-set',
   'contents-read',
@@ -251,11 +255,13 @@ export const RULES = [
   'uses-pinned',
   'uses-comment',
   'action-allowlist',
+  'pin-list',
   'checkout-persist-credentials',
   'npm-ci-ignore-scripts',
+  'whole-line-command',
   'no-risky-trigger',
   'no-secrets',
-  'no-expression-in-run',
+  'expression-allowlist',
   'trigger-set',
   'branch-trigger',
   'dispatch-inputs',
@@ -265,16 +271,41 @@ export const RULES = [
   'deploy-steps',
   'concurrency',
   'artifact-main-only',
+  'upload-path',
   'timeout-minutes',
   'setup-node-no-cache',
   'test-job-steps',
+  'build-job-steps',
   'scripts-called-by-name',
 ];
 
-const PIN = /^actions\/([A-Za-z0-9._-]+)@[0-9a-f]{40}$/;
-const ALLOWED_ACTIONS = ['checkout', 'setup-node', 'upload-pages-artifact', 'deploy-pages'];
+// The only actions that may run, each at one exact commit and release tag.
+// Equal to review/T06/ACTION-PINS.md in the project folder (read from each
+// actions/* repository itself). Changing a pin is a deliberate edit here.
+export const PINS = {
+  'actions/checkout': { sha: '3d3c42e5aac5ba805825da76410c181273ba90b1', tag: 'v7.0.1' },
+  'actions/setup-node': { sha: '8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', tag: 'v7.2.0' },
+  'actions/upload-pages-artifact': { sha: 'fc324d3547104276b827a68afc52ff2a11cc49c9', tag: 'v5.0.0' },
+  'actions/deploy-pages': { sha: '368f82528645a54fb793d4d04e342629a3f51346', tag: 'v5.0.1' },
+};
+const PIN = /^actions\/([A-Za-z0-9._-]+)@([0-9a-f]{40})$/;
 const MAIN_IF = "github.ref == 'refs/heads/main'";
 const JOBS = ['test', 'build', 'deploy'];
+const TOP_KEYS = ['name', 'on', 'permissions', 'jobs'];
+const JOB_KEYS = ['runs-on', 'timeout-minutes', 'permissions', 'steps'];
+const DEPLOY_ONLY_KEYS = ['needs', 'if', 'environment', 'concurrency'];
+const STEP_KEYS = ['name', 'id', 'uses', 'with', 'run'];
+const WITH_KEYS = {
+  'actions/checkout': ['persist-credentials'],
+  'actions/setup-node': ['node-version', 'package-manager-cache'],
+  'actions/upload-pages-artifact': ['path'],
+  'actions/deploy-pages': [],
+};
+// The build job's stamp step, word for word.
+const STAMP_RUN =
+  `sed -i "s/^const VERSION = 'dev';$/const VERSION = '\${GITHUB_SHA::12}';/" site/sw.js\n` +
+  `grep -q "^const VERSION = '\${GITHUB_SHA::12}';$" site/sw.js\n`;
+const SCRIPT_NAME = /^(content|openings)(:.*)?$/;
 
 function normIf(v) {
   if (typeof v !== 'string') return null;
@@ -301,10 +332,21 @@ function walk(node, visit, keyName = null) {
   else if (isObj(node)) for (const [k, v] of Object.entries(node)) walk(v, visit, k);
 }
 
+const countOf = (s, needle) => (typeof s === 'string' ? s.split(needle).length - 1 : 0);
+
 // Returns an array of { rule, msg }. `pkg` is the parsed package.json.
 export function checkWorkflowText(text, pkg) {
   const findings = [];
   const add = (rule, msg) => findings.push({ rule, msg });
+
+  // Printable ASCII, line feeds and tabs only (a tab is then refused by the
+  // reader). Other line breaks (U+0085, U+2028, U+2029) and hidden marks must
+  // never reach a YAML reader that might treat them differently from this one.
+  if (typeof text !== 'string' || /[^\x20-\x7e\t\n]/.test(text.replace(/\r\n/g, '\n'))) {
+    add('ascii-only', 'the file holds a character outside printable ASCII (or a lone carriage return)');
+    return findings;
+  }
+
   let doc;
   try {
     doc = parseYaml(text);
@@ -313,12 +355,9 @@ export function checkWorkflowText(text, pkg) {
     return findings;
   }
 
-  const codeText = text
-    .split(/\r?\n/)
-    .filter((l) => !l.trim().startsWith('#'))
-    .join('\n');
-  if (/\b(pull_request_target|workflow_run)\b/.test(codeText)) add('no-risky-trigger', 'pull_request_target or workflow_run appears');
-  if (/\bsecrets\b/i.test(codeText)) add('no-secrets', 'the word "secrets" appears (no secret is used)');
+  // Raw text rules: comments and text blocks count too.
+  if (/\b(pull_request_target|workflow_run)\b/.test(text)) add('no-risky-trigger', 'pull_request_target or workflow_run appears');
+  if (/\bsecrets\b/i.test(text) || /github\.token/i.test(text)) add('no-secrets', 'secrets or github.token appears (no secret is used)');
 
   // Triggers.
   const on = doc.on;
@@ -343,31 +382,30 @@ export function checkWorkflowText(text, pkg) {
     }
   }
 
-  // Top-level permissions.
+  // Top level: exact keys, and permissions are exactly {}.
+  for (const k of Object.keys(doc)) if (!TOP_KEYS.includes(k)) add('unknown-key', `the top level has the key ${k}`);
   if (!(isObj(doc.permissions) && Object.keys(doc.permissions).length === 0)) add('permissions-top', 'the top-level permissions must be exactly {}');
-
-  // concurrency belongs on the deploy job only.
-  if ('concurrency' in doc) add('concurrency', 'concurrency must be on the deploy job only');
 
   // Jobs.
   const jobs = isObj(doc.jobs) ? doc.jobs : null;
-  if (!jobs || !sameSet(Object.keys(jobs), JOBS)) {
-    add('job-set', 'the jobs must be exactly test, build and deploy');
-  }
+  if (!jobs || !sameSet(Object.keys(jobs), JOBS)) add('job-set', 'the jobs must be exactly test, build and deploy');
   const jobList = jobs ? Object.entries(jobs).filter(([, j]) => isObj(j)) : [];
   if (jobs && jobList.length !== Object.keys(jobs).length) add('job-set', 'a job is not a mapping');
 
   const allSteps = [];
   for (const [name, job] of jobList) {
+    const allowed = name === 'deploy' ? [...JOB_KEYS, ...DEPLOY_ONLY_KEYS] : JOB_KEYS;
+    for (const k of Object.keys(job)) if (!allowed.includes(k)) add('unknown-key', `job ${name} has the key ${k}`);
+    if (job['runs-on'] !== 'ubuntu-latest') add('runs-on', `job ${name} must run on ubuntu-latest`);
+    if ('uses' in job) add('uses-pinned', `job ${name} calls a reusable workflow`);
+
     const steps = Array.isArray(job.steps) ? job.steps.filter(isObj) : [];
     if (!Array.isArray(job.steps) || steps.length !== job.steps.length) add('job-set', `job ${name} has no readable steps`);
     for (const s of steps) allSteps.push({ job: name, step: s });
 
-    // Timeout.
     const t = job['timeout-minutes'];
     if (!(typeof t === 'string' && /^[1-9]\d?$/.test(t) && Number(t) <= 60)) add('timeout-minutes', `job ${name} needs timeout-minutes (1 to 60)`);
 
-    // Permissions.
     const perms = job.permissions;
     if (name !== 'deploy') {
       if (!isObj(perms)) add('write-only-deploy', `job ${name} must set permissions as a mapping`);
@@ -376,50 +414,61 @@ export function checkWorkflowText(text, pkg) {
     } else {
       const ok = isObj(perms) && sameSet(Object.keys(perms), ['pages', 'id-token']) && perms.pages === 'write' && perms['id-token'] === 'write';
       if (!ok) add('deploy-permissions', 'deploy must hold exactly pages: write and id-token: write');
-    }
-
-    // Concurrency.
-    if (name === 'deploy') {
       const c = job.concurrency;
-      const ok = isObj(c) && sameSet(Object.keys(c), ['group', 'cancel-in-progress']) && c.group === 'pages' && c['cancel-in-progress'] === 'false';
-      if (!ok) add('concurrency', 'deploy needs concurrency group pages with cancel-in-progress: false');
-    } else if ('concurrency' in job) {
-      add('concurrency', `job ${name} must not set concurrency`);
+      const cok = isObj(c) && sameSet(Object.keys(c), ['group', 'cancel-in-progress']) && c.group === 'pages' && c['cancel-in-progress'] === 'false';
+      if (!cok) add('concurrency', 'deploy needs concurrency group pages with cancel-in-progress: false');
+      if (isObj(job.environment)) {
+        for (const k of Object.keys(job.environment)) if (k !== 'name' && k !== 'url') add('unknown-key', `deploy environment has the key ${k}`);
+      }
     }
-
-    if ('uses' in job) add('uses-pinned', `job ${name} calls a reusable workflow`);
   }
 
-  // Every `uses` anywhere is pinned, listed, and carries its version in a comment.
+  // Every `uses` anywhere is pinned to an exact listed commit, with its tag in the comment.
   walk(doc, (node, key) => {
-    if (key === 'uses') {
-      const m = typeof node === 'string' ? PIN.exec(node) : null;
-      if (!m) add('uses-pinned', 'a uses value is not actions/<name>@<40 hex>');
-      else if (!ALLOWED_ACTIONS.includes(m[1])) add('action-allowlist', `action ${m[1]} is not on the list`);
-    }
+    if (key !== 'uses') return;
+    const m = typeof node === 'string' ? PIN.exec(node) : null;
+    if (!m) return add('uses-pinned', 'a uses value is not actions/<name>@<40 hex>');
+    const pin = PINS[`actions/${m[1]}`];
+    if (!pin) add('action-allowlist', `action ${m[1]} is not on the list`);
+    else if (pin.sha !== m[2]) add('pin-list', `action ${m[1]} is not at its listed commit`);
   });
-  for (const l of codeText.split('\n')) {
-    if (/^\s*(?:-\s+)?uses:/.test(l) && !/#\s*v\d+\.\d+\.\d+\s*$/.test(l)) add('uses-comment', 'a uses line has no # vX.Y.Z version comment');
+  for (const l of text.split(/\r?\n/)) {
+    const u = /^\s*(?:-\s+)?uses:\s*(\S+)(.*)$/.exec(l);
+    if (!u) continue;
+    const tag = /^\s+#\s*(v\d+\.\d+\.\d+)\s*$/.exec(u[2]);
+    const action = u[1].split('@')[0];
+    const pin = PINS[action];
+    if (!tag) add('uses-comment', 'a uses line has no # vX.Y.Z version comment');
+    else if (pin && tag[1] !== pin.tag) add('uses-comment', `the version comment for ${action} does not match its listed tag`);
   }
 
-  // Step-level rules.
-  const runsByJob = { test: [], build: [], deploy: [] };
+  // Step keys and inputs, and the other step-level rules.
+  const uploadStep = (() => {
+    const ups = allSteps.filter(({ step }) => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-pages-artifact@'));
+    return ups.length === 1 ? ups[0] : null;
+  })();
   for (const { job, step } of allSteps) {
+    const isUpload = uploadStep && uploadStep.step === step;
+    const allowed = isUpload ? [...STEP_KEYS, 'if'] : STEP_KEYS;
+    for (const k of Object.keys(step)) if (!allowed.includes(k)) add('unknown-key', `a step in ${job} has the key ${k}`);
     const uses = typeof step.uses === 'string' ? step.uses : '';
+    const action = uses.split('@')[0];
+    if (step.with !== undefined) {
+      if (!isObj(step.with)) add('unknown-key', `a step in ${job} has a with that is not a mapping`);
+      else if (WITH_KEYS[action]) {
+        for (const k of Object.keys(step.with)) if (!WITH_KEYS[action].includes(k)) add('unknown-key', `a ${action} step has the input ${k}`);
+      }
+    }
     const withs = isObj(step.with) ? step.with : {};
-    if (uses.startsWith('actions/checkout@') && withs['persist-credentials'] !== 'false') {
+    if (action === 'actions/checkout' && withs['persist-credentials'] !== 'false') {
       add('checkout-persist-credentials', `a checkout in ${job} needs persist-credentials: false`);
     }
-    if (uses.startsWith('actions/setup-node@') && ('cache' in withs || 'cache-dependency-path' in withs)) {
-      add('setup-node-no-cache', 'setup-node must not use a cache');
+    if (action === 'actions/setup-node' && (withs['package-manager-cache'] !== 'false' || 'cache' in withs || 'cache-dependency-path' in withs)) {
+      add('setup-node-no-cache', 'setup-node needs package-manager-cache: false and no cache input');
     }
     if (step.run !== undefined) {
-      const run = typeof step.run === 'string' ? step.run : '';
-      if (typeof step.run !== 'string') add('no-expression-in-run', `a run value in ${job} is not text`);
-      if (run.includes('${{')) add('no-expression-in-run', `a run step in ${job} uses a \${{ }} expression`);
-      const cmds = commandsOf(run);
-      if (runsByJob[job]) runsByJob[job].push(...cmds);
-      for (const c of cmds) {
+      if (typeof step.run !== 'string') add('whole-line-command', `a run value in ${job} is not text`);
+      for (const c of commandsOf(typeof step.run === 'string' ? step.run : '')) {
         if (/(?:^|\s)npm\s+(?:ci|clean-install|install-clean)(?:\s|$)/.test(c)) {
           if (!/(?:^|\s)--ignore-scripts(?:\s|$)/.test(c)) add('npm-ci-ignore-scripts', 'an npm ci has no --ignore-scripts');
         } else if (/(?:^|\s)npm\s+(?:install|i|add|update|up|upgrade)(?:\s|$)/.test(c)) {
@@ -429,21 +478,42 @@ export function checkWorkflowText(text, pkg) {
     }
   }
 
-  // The test job runs the tests and the checks, and every content or openings script by name.
-  const testCmds = runsByJob.test;
-  const at = (c) => testCmds.indexOf(c);
-  if (!(at('npm test') >= 0 && at('npm run check') >= 0 && testCmds.some((c) => /^npm\s+ci\b/.test(c)))) {
-    add('test-job-steps', 'the test job must run npm ci, npm test and npm run check');
+  // ${{ }} only in the two if: keys, environment.url and the upload path.
+  const deploy = jobs && isObj(jobs.deploy) ? jobs.deploy : null;
+  const exprValues = [deploy && deploy.if, uploadStep && uploadStep.step.if, deploy && isObj(deploy.environment) && deploy.environment.url, uploadStep && isObj(uploadStep.step.with) && uploadStep.step.with.path];
+  const allowedExpr = exprValues.reduce((n, v) => n + countOf(v, '${{'), 0);
+  if (countOf(text, '${{') !== allowedExpr) add('expression-allowlist', '${{ }} appears outside the two if: keys, environment.url and the upload path');
+
+  // The test job: the same three first steps, then only whole-line commands.
+  const test = jobs && isObj(jobs.test) && Array.isArray(jobs.test.steps) ? jobs.test.steps.filter(isObj) : [];
+  const kind = (s) => (typeof s.uses === 'string' ? `uses:${s.uses.split('@')[0]}` : typeof s.run === 'string' ? `run:${s.run}` : 'other');
+  const tk = test.map(kind);
+  const scripts = pkg && isObj(pkg.scripts) ? Object.keys(pkg.scripts).filter((s) => SCRIPT_NAME.test(s)) : [];
+  const allowedCmds = ['npm ci --ignore-scripts', 'npm test', 'npm run check', ...scripts.map((s) => `npm run ${s}`)];
+  if (!(tk[0] === 'uses:actions/checkout' && tk[1] === 'uses:actions/setup-node' && typeof tk[2] === 'string' && /^run:npm ci(\s|$)/.test(tk[2]))) {
+    add('test-job-steps', 'the test job must start with checkout, setup-node and npm ci');
   }
-  const scripts = pkg && isObj(pkg.scripts) ? Object.keys(pkg.scripts) : [];
+  const rest = tk.slice(3);
+  for (const need of ['npm test', 'npm run check']) {
+    if (rest.filter((k) => k === `run:${need}`).length !== 1) add('test-job-steps', `the test job must run ${need} exactly once`);
+  }
+  if (rest.some((k) => !k.startsWith('run:'))) add('test-job-steps', 'the test job holds a step that is not a run step after npm ci');
+  for (const s of test) {
+    if (typeof s.run !== 'string') continue;
+    const whole = s.run.replace(/\n$/, '');
+    if (/[|&;`\n]|\$\(/.test(whole) || !allowedCmds.includes(whole)) add('whole-line-command', 'a test job run is not exactly one allowed whole-line command');
+  }
   for (const s of scripts) {
-    if (/^(content|openings)(:.*)?$/.test(s) && !testCmds.includes(`npm run ${s}`)) {
-      add('scripts-called-by-name', `the test job does not call npm run ${s}`);
-    }
+    if (!test.some((x) => x.run === `npm run ${s}`)) add('scripts-called-by-name', `the test job does not call npm run ${s}`);
+  }
+
+  // The build job: exactly checkout, the stamp, the upload.
+  const build = jobs && isObj(jobs.build) && Array.isArray(jobs.build.steps) ? jobs.build.steps.filter(isObj) : [];
+  if (!sameList(build.map(kind), ['uses:actions/checkout', `run:${STAMP_RUN}`, 'uses:actions/upload-pages-artifact'])) {
+    add('build-job-steps', 'the build job must hold exactly checkout, the VERSION stamp and the Pages upload');
   }
 
   // The deploy job: after both others, on main only, one step, the environment.
-  const deploy = jobs && isObj(jobs.deploy) ? jobs.deploy : null;
   if (deploy) {
     const needs = deploy.needs;
     if (!(Array.isArray(needs) && sameSet(needs, ['test', 'build']))) add('deploy-needs', 'deploy needs: [test, build]');
@@ -456,10 +526,10 @@ export function checkWorkflowText(text, pkg) {
     if (!only) add('deploy-steps', 'deploy must hold one step, actions/deploy-pages');
   }
 
-  // The Pages artifact is uploaded only on main, and only by build.
-  const uploads = allSteps.filter(({ step }) => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-pages-artifact@'));
-  const uploadOk = uploads.length === 1 && uploads[0].job === 'build' && normIf(uploads[0].step.if) === MAIN_IF;
+  // The Pages artifact is uploaded only on main, only by build, only from site/.
+  const uploadOk = uploadStep && uploadStep.job === 'build' && normIf(uploadStep.step.if) === MAIN_IF;
   if (!uploadOk) add('artifact-main-only', "the build job must upload the Pages artifact once, only when github.ref == 'refs/heads/main'");
+  if (!(uploadStep && isObj(uploadStep.step.with) && uploadStep.step.with.path === 'site')) add('upload-path', 'the Pages upload must use path: site');
 
   // One finding per rule and message.
   const seen = new Set();
@@ -469,6 +539,10 @@ export function checkWorkflowText(text, pkg) {
     seen.add(k);
     return true;
   });
+}
+
+function sameList(a, b) {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 // Checks the workflow folder: only deploy.yml may be there, and it must pass.
@@ -498,41 +572,48 @@ export function checkWorkflowDir(dir, pkg) {
 
 // --------------------------------------------------------------- self-test
 
-function selfTest() {
-  const dir = path.join(ROOT, 'test', 'fixtures', 'workflows');
+// Every planted bad file is built here from the real deploy.yml by one text
+// substitution (scripts/workflow-fixtures.mjs), so the cases follow the real
+// file. Each must fail for exactly the rules it lists, and every rule must be
+// proven by at least one case.
+async function selfTest() {
+  const { CASES } = await import('./workflow-fixtures.mjs');
   const out = [];
   let failed = 0;
   const say = (ok, name, why) => {
     if (!ok) failed++;
     out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${why ? `: ${why}` : ''}`);
   };
-  let files = [];
+  let real = '';
   try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith('.yml')).sort();
+    real = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8');
   } catch {
-    say(false, 'fixtures folder', 'test/fixtures/workflows could not be read');
+    say(false, 'real workflow', 'deploy.yml could not be read');
   }
   const covered = new Set();
-  for (const f of files) {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8');
-    const exp = /^# expect: ([a-z-]+)\s*$/m.exec(text);
-    const sc = /^# scripts: ([a-z:, -]+)\s*$/m.exec(text);
-    if (!exp) {
-      say(false, f, 'no "# expect:" line');
+  const names = new Set();
+  for (const c of CASES) {
+    if (names.has(c.name)) say(false, c.name, 'two cases have this name');
+    names.add(c.name);
+    let text;
+    try {
+      text = c.make(real);
+    } catch (e) {
+      say(false, c.name, `the substitution does not match the real workflow (${e.message})`);
       continue;
     }
     const scripts = { test: 'x', check: 'x' };
-    if (sc) for (const s of sc[1].split(',')) scripts[s.trim()] = 'x';
+    for (const s of c.scripts || []) scripts[s] = 'x';
     const found = checkWorkflowText(text, { scripts });
     const rules = [...new Set(found.map((x) => x.rule))];
-    const want = exp[1] === 'none' ? [] : [exp[1]];
-    if (exp[1] !== 'none' && !RULES.includes(exp[1])) say(false, f, `unknown rule ${exp[1]}`);
-    else if (sameSet(rules, want)) {
-      say(true, f, want.length ? `${want[0]} (${found[0].msg})` : 'passes');
-      if (want.length) covered.add(want[0]);
-    } else say(false, f, `expected ${want.join() || 'no finding'}, got ${rules.join() || 'no finding'}`);
+    const bad = c.expect.filter((r) => !RULES.includes(r));
+    if (bad.length) say(false, c.name, `unknown rule ${bad.join()}`);
+    else if (sameSet(rules, c.expect)) {
+      say(true, c.name, c.expect.length ? c.expect.join(' + ') : 'passes');
+      for (const r of c.expect) covered.add(r);
+    } else say(false, c.name, `expected ${c.expect.join() || 'no finding'}, got ${rules.join() || 'no finding'}`);
   }
-  for (const r of RULES) if (!covered.has(r)) say(false, `rule ${r}`, 'no planted file proves it');
+  for (const r of RULES) if (!covered.has(r)) say(false, `rule ${r}`, 'no planted case proves it');
 
   // The folder rule: a second workflow file fails.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-wfcheck-'));
@@ -549,25 +630,26 @@ function selfTest() {
   } finally {
     for (const f of made) {
       try {
-        fs.rmSync(f);
+        fs.rmSync(f); // one file this self-test made, never a folder
       } catch {
         /* a leftover temp file is harmless */
       }
     }
     try {
-      fs.rmdirSync(tmp);
+      fs.rmdirSync(tmp); // not recursive: only succeeds when the folder is empty
     } catch {
       /* the folder is in the temp area and empty or already gone */
     }
   }
   for (const l of out) console.log(l);
-  console.log(failed ? `check-workflow self-test: ${failed} failed` : `check-workflow self-test: all ${out.length} checks passed (${files.length} planted files)`);
+  console.log(failed ? `check-workflow self-test: ${failed} failed` : `check-workflow self-test: all ${out.length} checks passed (${CASES.length} planted cases)`);
   return failed === 0;
 }
 
 function main() {
   if (process.argv.includes('--self-test')) {
-    process.exit(selfTest() ? 0 : 1);
+    selfTest().then((ok) => process.exit(ok ? 0 : 1), () => process.exit(1));
+    return;
   }
   let pkg;
   try {

@@ -284,7 +284,7 @@ export function runCheck(repo) {
               if (p.startsWith('_private/')) add('private-folder-in-range', `commit ${short} ${label}`);
               if (status[0] !== 'D') {
                 for (const [cls, re] of NAME_CLASSES) if (re.test(p)) add(cls, `commit ${short} ${label}`);
-                const inIcons = p.startsWith(ICONS_DIR); // case-sensitive: git paths are
+                const inIcons = p.startsWith(ICONS_DIR); // case-sensitive, because git paths are
                 if (IMAGE_EXT.test(p) && !inIcons) add('image-outside-icons', `commit ${short} ${label}`);
                 if (!inIcons && !sniffed.has(p)) {
                   sniffed.add(p);

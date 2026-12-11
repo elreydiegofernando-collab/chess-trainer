@@ -62,7 +62,9 @@ for (const icon of manifest.icons || []) {
 }
 
 // The page must stay out of search results.
-if (!/<meta\s[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(html) && !/<meta\s[^>]*content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(html)) {
+// (An HTML comment does not count: it is cut out before the tag is looked for.)
+const htmlLive = html.replace(/<!--[\s\S]*?-->/g, '');
+if (!/<meta\s[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(htmlLive) && !/<meta\s[^>]*content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(htmlLive)) {
   problems.push('index.html: the <meta name="robots" content="noindex, ..."> tag is missing');
 }
 
@@ -104,11 +106,18 @@ for (const [rel, needle] of [
   if (!existsSync(full)) problems.push(`license file ${rel} is missing`);
   else if (!readFileSync(full, 'utf8').toUpperCase().includes(needle.toUpperCase())) problems.push(`license file ${rel} does not look like its license text`);
 }
-// Where the package is installed, the shipped license must be its LICENSE file.
+// Where the package is installed, the shipped license must be its LICENSE file
+// and the shipped chess.js must be its ESM build. Without node_modules this
+// comparison is skipped, and the note says so (the checksums above still ran).
 const pkgLicense = join(ROOT, 'node_modules', 'chess.js', 'LICENSE');
+const pkgBuild = join(ROOT, 'node_modules', 'chess.js', 'dist', 'esm', 'chess.js');
 const shippedLicense = join(SITE, 'vendor', 'chess.js.LICENSE.txt');
-if (existsSync(pkgLicense) && existsSync(shippedLicense) && sha256(pkgLicense) !== sha256(shippedLicense)) {
-  problems.push('vendor/chess.js.LICENSE.txt differs from node_modules/chess.js/LICENSE');
+const shippedBuild = join(SITE, 'vendor', 'chess.js');
+if (existsSync(pkgLicense) && existsSync(pkgBuild)) {
+  if (existsSync(shippedLicense) && sha256(pkgLicense) !== sha256(shippedLicense)) problems.push('vendor/chess.js.LICENSE.txt differs from node_modules/chess.js/LICENSE');
+  if (existsSync(shippedBuild) && sha256(pkgBuild) !== sha256(shippedBuild)) problems.push('vendor/chess.js differs from node_modules/chess.js/dist/esm/chess.js');
+} else {
+  console.log('note: node_modules/chess.js is not installed, so the vendored chess.js and its license were not compared with the package (checksums only).');
 }
 
 // The deploy workflow keeps its release rules.
