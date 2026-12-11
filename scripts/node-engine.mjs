@@ -56,3 +56,38 @@ export async function startEngine() {
     },
   };
 }
+
+// A transport for createEngine (site/js/engine.js) that drives the same lite
+// single build in-process, so the Node tests exercise the browser engine code.
+// Each call starts a fresh engine instance; terminate() mutes the old one.
+// `track` (optional) is called with each instance so a test can quit them.
+export function nodeTransport(track) {
+  return function makeTransport(onLine, onError) {
+    let dead = false;
+    let sf = null;
+    const pending = [];
+    // The engine file keeps state in its module, so a restart needs a fresh copy.
+    delete require.cache[require.resolve('stockfish/bin/stockfish-18-lite-single.js')];
+    const initEngine = require('stockfish');
+    initEngine('lite-single').then(
+      (inst) => {
+        sf = inst;
+        if (track) track(inst);
+        sf.listener = (line) => { if (!dead) onLine(String(line)); };
+        if (dead) { try { sf.sendCommand('quit'); } catch (_) {} return; }
+        for (const c of pending.splice(0)) sf.sendCommand(c);
+      },
+      (e) => { if (!dead) onError(e); },
+    );
+    return {
+      send(cmd) {
+        if (dead) return;
+        if (sf) sf.sendCommand(cmd); else pending.push(cmd);
+      },
+      terminate() {
+        dead = true;
+        if (sf) { try { sf.sendCommand('quit'); } catch (_) {} }
+      },
+    };
+  };
+}
