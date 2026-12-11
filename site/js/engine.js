@@ -248,7 +248,7 @@ export function createEngine(makeTransport, supported = browserSupported) {
     options: () => ({ ...options }),
     // A search by work.
     //   opts.nodes | opts.depth : the amount of work (nodes wins if both)
-    //   opts.multipv            : lines to report (1 to 5, default 1)
+    //   opts.multipv            : lines to report (1 to 8, default 1)
     //   opts.capMs              : safety cap; at the cap `stop` is sent and the best
     //                             move so far comes back with capped: true. No answer
     //                             within 2 s of the stop: the engine restarts and the
@@ -264,7 +264,7 @@ export function createEngine(makeTransport, supported = browserSupported) {
       const depth = num(o.depth);
       if (!(nodes > 0) && !(depth > 0)) return Promise.reject(new Error('search needs nodes or depth'));
       const go = nodes > 0 ? 'go nodes ' + Math.floor(nodes) : 'go depth ' + Math.floor(depth);
-      const multipv = Math.max(1, Math.min(5, Number(o.multipv) || 1));
+      const multipv = Math.max(1, Math.min(8, Number(o.multipv) || 1));
       const capMs = num(o.capMs) > 0 ? o.capMs : 0;
       const diedBefore = deaths;
       return enqueue(async () => {
