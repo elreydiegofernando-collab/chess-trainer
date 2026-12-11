@@ -7,7 +7,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0f1320",
-  "theme_color": "#161c2b",
+  "theme_color": "#0E1420",
   "categories": ["games", "education"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

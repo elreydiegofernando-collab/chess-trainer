@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test-why.mjs && node scripts/test-engine.mjs && node scripts/test-bots.mjs && node scripts/test-bots-t04.mjs && node scripts/test-calibrate.mjs && node scripts/test-storage.mjs && node scripts/test-seed.mjs && node scripts/test-rating.mjs && node scripts/test-srs.mjs && node scripts/check-workflow.mjs --self-test && node scripts/leak-check.mjs --self-test",
+    "test": "node scripts/test-why.mjs && node scripts/test-engine.mjs && node scripts/test-bots.mjs && node scripts/test-bots-t04.mjs && node scripts/test-calibrate.mjs && node scripts/test-storage.mjs && node scripts/test-seed.mjs && node scripts/test-rating.mjs && node scripts/test-srs.mjs && node scripts/test-boot.mjs && node scripts/check-workflow.mjs --self-test && node scripts/leak-check.mjs --self-test",
     "test:bots-full": "node scripts/test-bots.mjs --full",
     "vendor": "node scripts/vendor.mjs",
     "leak-check": "node scripts/leak-check.mjs",

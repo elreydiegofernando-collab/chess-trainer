@@ -1,0 +1,119 @@
+/* Screens: the shell layout (band, tab bar, screen area) and the laptop rail. */
+
+.shell {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The dark top band, in both themes. 59 px; nothing tappable under it. */
+.band {
+  flex: none;
+  height: max(var(--band-h), env(safe-area-inset-top));
+  background: var(--band);
+}
+
+/* On a phone the tab bar sits under the screen area (it comes first in the page so a
+   keyboard reaches it first, as on the laptop rail). */
+.tabbar {
+  order: 3;
+}
+.screen {
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter);
+}
+.screen:focus {
+  outline: none;
+}
+
+/* A screen that hides the tab bar (game, lesson, test, review). The 34 px home area stays clear. */
+.no-tabs .tabbar {
+  display: none;
+}
+.no-tabs .screen {
+  padding-bottom: var(--home-h);
+}
+body:has(.no-tabs) .toast-root {
+  bottom: calc(var(--home-h) + var(--sp-3));
+}
+
+/* page content: one centered column */
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+.titlebar {
+  height: var(--tab-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ---- laptop: 900 px wide or more. The tab bar becomes a left rail; sheets are centered dialogs. ---- */
+@media (min-width: 900px) {
+  .shell {
+    flex-direction: row;
+  }
+  .band {
+    display: none;
+  }
+  .tabbar {
+    order: 0;
+    flex-direction: column;
+    width: var(--rail-w);
+    height: auto;
+    padding: var(--sp-5) 0 0;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  /* the rail stays on every screen on a laptop */
+  .no-tabs .tabbar {
+    display: flex;
+  }
+  .tab {
+    flex: none;
+    width: var(--rail-w);
+    height: 80px;
+  }
+  .tab.is-open::before {
+    top: 12px;
+    left: 0;
+    margin: 0;
+    width: 4px;
+    height: 56px;
+    border-radius: 0 4px 4px 0;
+  }
+  .screen,
+  .no-tabs .screen {
+    padding: 0 var(--sp-6);
+  }
+  .toast-root,
+  body:has(.no-tabs) .toast-root {
+    left: calc(var(--rail-w) + var(--gutter));
+    bottom: var(--sp-5);
+  }
+  .sheet {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    width: 480px;
+    max-height: 80vh;
+    max-height: 80dvh;
+    transform: translate(-50%, -50%);
+    border-radius: var(--radius-sheet);
+    padding-bottom: var(--sp-4);
+    animation: fade-in 150ms linear;
+  }
+}

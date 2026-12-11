@@ -1,0 +1,102 @@
+/* Tokens: the palette roles (both themes), the type and spacing scales, the motion
+   values. Taken from the approved mockups (mockups.css) and SCREEN-SPEC sections 2.1 to 2.3.
+   Light is the default. js/boot.js adds theme-light or theme-dark, and text-normal
+   or text-large, to the page element before the first paint. */
+
+:root {
+  /* type scale (px): one scale for the whole app */
+  --fs-label: 14px; /* tab labels, chips, board coordinates only */
+  --fs-body: 16px;
+  --fs-emph: 20px;
+  --fs-title: 28px;
+  --fs-rating: 40px;
+  --lh-body: 1.5;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* space (px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --gutter: 12px;
+  --radius-card: 12px;
+  --radius-sheet: 20px;
+
+  /* sizes */
+  --band-h: 59px;
+  --tab-h: 56px;
+  --home-h: 34px;
+  --tabbar-h: 90px;
+  --rail-w: 96px;
+  --target: 44px;
+  --target-main: 48px;
+
+  /* motion */
+  --ms-sheet: 250ms;
+  --ms-toast: 200ms;
+
+  /* light theme (default) */
+  color-scheme: light;
+  --band: #0E1420;
+  --bg: #F4F6F9;
+  --card: #FFFFFF;
+  --ink: #121821;
+  --muted: #475266;
+  --line: #D3D9E2;
+  --edge: #5E6A7D;
+  --accent: #1D4ED8;
+  --on-accent: #FFFFFF;
+  --accent-soft: #E4ECFF;
+  --good: #0B5A2A;
+  --good-bg: #DDF3E4;
+  --neu: #2B3A55;
+  --neu-bg: #E3E8F1;
+  --bad: #8A1C10;
+  --bad-bg: #FBE3DF;
+  --sq-l: #EEF0EA;
+  --sq-d: #8AA0BB;
+  --c-l: #2A3547;
+  --c-d: #0E1520;
+  --pw: #FFFFFF;
+  --pw-line: #0E1420;
+  --pb: #161B26;
+  --pb-line: #161B26;
+  --ringA: #0B1220;
+  --ringB: #FFFFFF;
+  --scrim: rgba(8, 12, 20, 0.55);
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --bg: #0E131B;
+  --card: #1A212C;
+  --ink: #F1F4F8;
+  --muted: #B6C0CE;
+  --line: #2E3745;
+  --edge: #8D99AB;
+  --accent: #8AB4FF;
+  --on-accent: #0B1220;
+  --accent-soft: #1F2F4D;
+  --good: #9BE3B2;
+  --good-bg: #12351F;
+  --neu: #B9C8E6;
+  --neu-bg: #232E42;
+  --bad: #FFB4A8;
+  --bad-bg: #4A1A15;
+  --sq-l: #B8C3D2;
+  --sq-d: #4F6280;
+  --c-l: #0E1520;
+  --c-d: #FFFFFF;
+  --pb: #10151F;
+  --pb-line: #E8EEF7;
+  --scrim: rgba(0, 0, 0, 0.65);
+}
+
+/* Large text: body 19, emphasis 23, title 31. Rating (40) and labels (14) do not change. */
+.text-large {
+  --fs-body: 19px;
+  --fs-emph: 23px;
+  --fs-title: 31px;
+}

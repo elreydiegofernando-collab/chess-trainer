@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
     <!-- A personal app: keep it out of search results. -->
     <meta name="robots" content="noindex, nofollow" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Play full chess games against Stockfish, learn step by step, and copy games for Claude to review." />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#161c2b" />
+    <meta name="theme-color" content="#0E1420" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -16,156 +17,23 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
-    <link rel="preload" href="vendor/fonts/noto-sans-symbols-2-chess.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css" />
+    <!-- Runs before the style sheets so the saved theme and text size are on the page before the first paint. -->
+    <script src="js/boot.js"></script>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/screens.css" />
   </head>
   <body>
-    <div id="app">
-      <header class="topbar">
-        <div class="brand"><span class="logo" aria-hidden="true">&#9822;</span><span>Chess Trainer</span></div>
-        <nav class="tabs" role="tablist">
-          <button id="tab-play" class="tab on" role="tab">Play</button>
-          <button id="tab-learn" class="tab" role="tab">Learn <span id="learn-due" class="pill hidden"></span></button>
-        </nav>
-        <div class="tag">Play, then copy a game for Claude to review.</div>
-      </header>
-
-      <div id="play-view">
-        <main class="layout">
-          <section class="board-area">
-            <div class="board-row">
-              <div class="evalbar" id="evalbar" aria-hidden="true"><div class="eval-fill" id="eval-fill"></div></div>
-              <div class="board-wrap">
-                <div id="board" class="board" role="grid" aria-label="Chess board"></div>
-                <svg id="arrows" class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true"></svg>
-                <div id="promotion" class="overlay hidden"></div>
-                <div id="gameover" class="overlay hidden"></div>
-              </div>
-            </div>
-            <div class="board-controls">
-              <button id="btn-new" class="icon-btn" title="New game" aria-label="New game">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                <span>New</span>
-              </button>
-              <button id="btn-undo" class="icon-btn" title="Undo (Left arrow)" aria-label="Undo move">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a4 4 0 0 1 0 8h-1"/></svg>
-                <span>Undo</span>
-              </button>
-              <button id="btn-flip" class="icon-btn" title="Flip board" aria-label="Flip board">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 7 4-4 4 4"/><path d="m8 17 4 4 4-4"/></svg>
-                <span>Flip</span>
-              </button>
-              <button id="btn-hint" class="icon-btn" title="Show a hint" aria-label="Show a hint">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.6 4.6 0 0 1 8.91 14"/></svg>
-                <span>Hint</span>
-              </button>
-            </div>
-            <!-- The coach: why a move is good or bad, the hint's reason, and "Show me". -->
-            <section id="why" class="why hidden" aria-live="polite" aria-label="Coach"></section>
-            <!-- One tip card from the lessons: at the start of a game, or for a mistake that keeps coming back. -->
-            <div id="tipcard" class="tipcard hidden" aria-label="Tip"></div>
-          </section>
-
-          <aside class="panel">
-            <div class="status-card">
-              <div id="status" class="status">White to move</div>
-              <div id="opening" class="opening"></div>
-              <div id="eval-line" class="eval-line"></div>
-              <div id="thinking" class="thinking hidden"><span class="dot"></span><span class="dot"></span><span class="dot"></span> <span id="thinking-text">Computer is thinking…</span></div>
-              <div id="cct" class="cct hidden">Before you move, look for <b>Checks</b>, <b>Captures</b>, and <b>Threats</b>, for both sides.</div>
-            </div>
-
-            <div class="setup">
-              <div class="field">
-                <label for="sel-mode">Opponent</label>
-                <select id="sel-mode">
-                  <option value="computer">Computer</option>
-                  <option value="passplay">Pass &amp; play</option>
-                </select>
-              </div>
-              <div class="field" id="field-side">
-                <label for="sel-side">You play</label>
-                <select id="sel-side">
-                  <option value="w">White</option>
-                  <option value="b">Black</option>
-                </select>
-              </div>
-              <div class="field" id="field-diff">
-                <label for="sel-diff">Difficulty</label>
-                <select id="sel-diff">
-                  <option value="0">Very easy</option>
-                  <option value="1" selected>Easy</option>
-                  <option value="2">Medium</option>
-                  <option value="3">Hard</option>
-                  <option value="4">Very hard</option>
-                </select>
-              </div>
-              <div class="field" id="field-practice">
-                <label for="sel-practice">Practice</label>
-                <select id="sel-practice">
-                  <option value="">Free game</option>
-                  <option value="kq">Mate: K+Q vs K</option>
-                  <option value="kr">Mate: K+R vs K</option>
-                  <option value="2r">Mate: two rooks vs K</option>
-                  <option value="kp">Endgame: K+P</option>
-                </select>
-              </div>
-              <div class="toggles">
-                <label class="chk"><input type="checkbox" id="chk-coach" /> Coach mode: grade each move and say why</label>
-                <label class="chk"><input type="checkbox" id="chk-cct" /> Show Checks · Captures · Threats reminder</label>
-              </div>
-            </div>
-
-            <div class="material" id="material" aria-label="Captured material"></div>
-
-            <div class="movelist-wrap">
-              <table class="movelist">
-                <tbody id="moves"></tbody>
-              </table>
-              <div class="movelist-empty" id="moves-empty">No moves yet. White moves first.</div>
-            </div>
-
-            <div id="review" class="review hidden"></div>
-
-            <div class="export">
-              <button id="btn-analyze">Review my game (engine)</button>
-              <button id="btn-review" class="primary">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                Copy game for Claude review
-              </button>
-              <div class="export-row">
-                <button id="btn-pgn">Copy PGN</button>
-                <button id="btn-fen">Copy FEN</button>
-              </div>
-              <div class="hint-line" id="copyhint" role="status" aria-live="polite"></div>
-            </div>
-          </aside>
-        </main>
-      </div>
-
-      <div id="learn-view" class="hidden"></div>
-
-      <footer class="credits">
-        Engine: <a href="https://github.com/nmrugg/stockfish.js/tree/v18.0.8" target="_blank" rel="noopener">Stockfish 18</a>
-        (GPL-3.0, <a href="https://github.com/official-stockfish/Stockfish/tree/sf_18" target="_blank" rel="noopener">source</a>)
-        · Rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (BSD-2-Clause)
-        · Pieces: <a href="https://github.com/notofonts/symbols" target="_blank" rel="noopener">Noto Sans Symbols 2</a> (OFL)
-        · <a href="https://github.com/elreydiegofernando-collab/chess-trainer" target="_blank" rel="noopener">App source</a>
-      </footer>
+    <div id="shell" class="shell">
+      <div class="band" aria-hidden="true"></div>
+      <nav id="tabbar" class="tabbar" aria-label="Main"></nav>
+      <main id="screen" class="screen"></main>
     </div>
-
-    <div id="copy-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="copy-title"></div>
-
+    <div id="sheet-root"></div>
+    <div id="toast-root" class="toast-root" role="status" aria-live="polite" aria-atomic="true"></div>
     <noscript>Chess Trainer needs JavaScript turned on.</noscript>
-    <script type="module" src="js/app.js"></script>
-    <script type="module" src="js/learn.js"></script>
-    <script>
-      // Offline cache. Only on HTTPS (the live site), so local runs always load fresh files.
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('sw.js').catch(() => {});
-        });
-      }
-    </script>
+    <script type="module" src="js/main.js"></script>
+    <script src="js/sw-register.js"></script>
   </body>
 </html>

@@ -7,13 +7,17 @@
 //  - the license files are present,
 //  - index.html says noindex and sw.js does not cache itself,
 //  - the deploy workflow keeps its release rules (scripts/check-workflow.mjs),
-//  - the test script chain, the lockfile and the npm config files hold (same file).
+//  - the test script chain, the lockfile and the npm config files hold (same file),
+//  - the page rules (T08; scripts/lib/page-rules.mjs): the CSP meta first in <head> and
+//    exactly as PRD 10, no 'unsafe-, no inline script, style or on...= attribute, and no
+//    banned markup-writing call in site/js/ outside the allow list.
 // Run with `npm run check`. Exits non-zero on any problem.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSupplyChain, checkWorkflowDir, chessJsFilesStatus } from './check-workflow.mjs';
+import { checkHtml, checkJs } from './lib/page-rules.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
 const ROOT = resolve(SITE, '..');
@@ -61,6 +65,11 @@ const manifest = JSON.parse(readFileSync(join(SITE, 'manifest.webmanifest'), 'ut
 for (const icon of manifest.icons || []) {
   if (!existsSync(join(SITE, icon.src))) problems.push(`manifest icon ${icon.src} does not exist`);
 }
+
+// The page rules (T08): CSP, referrer, no inline code, no banned calls (PLAN 2.6).
+for (const msg of checkHtml(html)) problems.push(msg);
+const jsFiles = walk(SITE).filter((f) => f.startsWith('js/') && f.endsWith('.js')).map((f) => ({ path: f, text: readFileSync(join(SITE, f), 'utf8') }));
+for (const msg of checkJs(jsFiles)) problems.push(msg);
 
 // The page must stay out of search results.
 // (An HTML comment does not count: it is cut out before the tag is looked for.)

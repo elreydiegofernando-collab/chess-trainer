@@ -1,0 +1,228 @@
+/* Components: buttons, tab bar, sheet, toast. Measurements from the mockups. */
+
+/* ---- buttons ---- */
+.btn {
+  min-height: var(--target-main);
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-card);
+  border: 2px solid var(--edge);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  text-align: center;
+  cursor: pointer;
+}
+.btn.sm {
+  min-height: var(--target);
+}
+.btn.txt {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+.btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.main-btn {
+  width: 100%;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* icon button (44 x 44) and Back (44 high) */
+.icb {
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--radius-card);
+  border: 2px solid var(--edge);
+  background: var(--card);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.back {
+  min-width: var(--target);
+  height: var(--target);
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* ---- tab bar (bottom on a phone) ---- */
+.tabbar {
+  flex: none;
+  display: flex;
+  height: var(--tabbar-h);
+  padding-bottom: var(--home-h);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+.tab {
+  flex: 1;
+  height: var(--tab-h);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab-ic {
+  font-size: 22px;
+  line-height: 1;
+}
+.tab-label {
+  font: 600 var(--fs-label) / 1 var(--font);
+}
+.tab.is-open {
+  color: var(--accent);
+}
+.tab.is-open .tab-label {
+  font-weight: 700;
+}
+/* the third cue: a 4 px bar along the top edge (the left edge on the rail) */
+.tab.is-open::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: -28px;
+  width: 56px;
+  height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: var(--accent);
+}
+
+/* ---- sheet: rounded top, grab bar, title row, scrim ---- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--scrim);
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding: var(--sp-2) var(--sp-4) var(--home-h);
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.25);
+  animation: sheet-up var(--ms-sheet) ease-out;
+}
+.grab {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--edge);
+  margin: 0 auto var(--sp-1);
+}
+.shead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target);
+}
+.srow {
+  min-height: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.seg {
+  display: flex;
+  gap: var(--sp-2);
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- toast: one message, 4.5 seconds, announced by the live region ---- */
+.toast-root {
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(var(--tabbar-h) + var(--sp-3));
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast {
+  max-width: 560px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  animation: toast-up var(--ms-toast) ease-out;
+}
+@keyframes toast-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ---- reduced motion: sheets fade in 100 ms, toasts just appear, nothing slides ---- */
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: fade-in 100ms linear;
+  }
+  .toast {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}

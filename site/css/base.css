@@ -1,0 +1,73 @@
+/* Base: reset, page, type roles, focus ring. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font: 400 var(--fs-body) / var(--lh-body) var(--font);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* type roles */
+.t-title {
+  font: 700 var(--fs-title) / 1.2 var(--font);
+}
+.t-emph {
+  font: 700 var(--fs-emph) / 1.3 var(--font);
+}
+.t-rating {
+  font: 700 var(--fs-rating) / 1.1 var(--font);
+}
+.quiet {
+  color: var(--muted);
+}
+.b {
+  font-weight: 700;
+}
+
+/* A visible focus ring on everything a keyboard can reach: 3 px accent, offset 2. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+/* A heading that is focused by the app (not by a key press) shows no ring. */
+[tabindex="-1"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+noscript {
+  display: block;
+  padding: var(--sp-4);
+}
