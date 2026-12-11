@@ -34,17 +34,21 @@ const inBuild = (fn) => (t) => inJob(t, 'build', fn);
 const inDeploy = (fn) => (t) => inJob(t, 'deploy', fn);
 const swap = (from, to) => (t) => once(t, from, to);
 const c = (name, expect, make, scripts) => ({ name, expect, make, scripts });
+// The real workflow without any `npm run content` or `npm run openings` step, so
+// a case that needs them absent or freshly added still works once T11 and T13
+// add those steps to the real file.
+const withoutScriptSteps = (t) => t.replace(/\n      - name: [^\n]*\n        run: npm run (?:content|openings)[^\n]*\n/g, '');
 
 export const CASES = [
   c('the real workflow passes', [], (t) => t),
   c('a CRLF copy of the real workflow passes', [], (t) => t.replace(/\r?\n/g, '\r\n')),
-  c('the real workflow with a content and an openings step passes', [], swap(AFTER_TESTS, `${AFTER_TESTS}\n      - name: Content\n        run: npm run content\n\n      - name: Openings\n        run: npm run openings\n`), ['content', 'openings']),
+  c('the real workflow with a content and an openings step passes', [], (t) => swap(AFTER_TESTS, `${AFTER_TESTS}\n      - name: Content\n        run: npm run content\n\n      - name: Openings\n        run: npm run openings\n`)(withoutScriptSteps(t)), ['content', 'openings']),
 
   // Printable ASCII only.
-  c('ascii: a U+2028 line separator', ['ascii-only'], swap('name: Deploy to GitHub Pages\n\n#', 'name: Deploy to GitHub Pages name: other\n\n#')),
-  c('ascii: a U+2029 paragraph separator', ['ascii-only'], swap('name: Deploy to GitHub Pages\n\n#', 'name: Deploy to GitHub Pages \n\n#')),
+  c('ascii: a U+2028 line separator', ['ascii-only'], swap('name: Deploy to GitHub Pages\n\n#', 'name: Deploy to GitHub Pages\u2028name: other\n\n#')),
+  c('ascii: a U+2029 paragraph separator', ['ascii-only'], swap('name: Deploy to GitHub Pages\n\n#', 'name: Deploy to GitHub Pages\u2029\n\n#')),
   c('ascii: a U+0085 next-line mark', ['ascii-only'], swap('name: Deploy to GitHub Pages\n\n#', 'name: Deploy to GitHub Pages\u0085\n\n#')),
-  c('ascii: a byte order mark', ['ascii-only'], (t) => '﻿' + t),
+  c('ascii: a byte order mark', ['ascii-only'], (t) => '\ufeff' + t),
   c('ascii: a control character', ['ascii-only'], swap('permissions: {}\n', 'permissions: {}\x01\n')),
   c('ascii: a lone carriage return', ['ascii-only'], swap('permissions: {}\n', 'permissions: {}\rx\n')),
 
@@ -67,7 +71,10 @@ export const CASES = [
 
   // Permissions and triggers.
   c('permissions: top level not empty', ['permissions-top'], swap('permissions: {}', 'permissions:\n  contents: read')),
-  c('permissions: build holds id-token write', ['write-only-deploy'], inBuild((j) => once(j, '      contents: read\n', '      contents: read\n      id-token: write\n'))),
+  c('permissions: build holds id-token write', ['write-only-deploy', 'contents-read'], inBuild((j) => once(j, '      contents: read\n', '      contents: read\n      id-token: write\n'))),
+  c('permissions: build holds contents write', ['write-only-deploy', 'contents-read'], inBuild((j) => once(j, 'contents: read', 'contents: write'))),
+  c('permissions: test adds actions read (exactly contents read)', ['contents-read'], inTest((j) => once(j, '      contents: read\n', '      contents: read\n      actions: read\n'))),
+  c('permissions: build adds pages read (exactly contents read)', ['contents-read'], inBuild((j) => once(j, '      contents: read\n', '      contents: read\n      pages: read\n'))),
   c('permissions: test has no contents read', ['contents-read'], inTest((j) => once(j, '    permissions:\n      contents: read\n', '    permissions: {}\n'))),
   c('permissions: deploy lacks id-token', ['deploy-permissions'], inDeploy((j) => once(j, '      id-token: write\n', ''))),
   c('triggers: an extra pull_request', ['trigger-set'], swap('  workflow_dispatch:\n', '  workflow_dispatch:\n  pull_request:\n')),
@@ -105,7 +112,7 @@ export const CASES = [
   c('commands: npm ci run before checkout', ['test-job-steps'], inTest((j) => once(j, '      - name: Checkout\n', '      - name: Early install\n        run: npm ci --ignore-scripts\n\n      - name: Checkout\n'))),
   c('commands: npm test twice', ['test-job-steps'], extraTestStep('npm test')),
   c('commands: the npm test step removed', ['test-job-steps'], swap('      - name: Run the tests\n        run: npm test\n\n', '')),
-  c('commands: a content script the test job never calls', ['scripts-called-by-name'], (t) => t, ['content']),
+  c('commands: a content script the test job never calls', ['scripts-called-by-name'], withoutScriptSteps, ['content']),
 
   // Secrets and expressions.
   c('secrets: the word in a comment', ['no-secrets'], swap('permissions: {}\n', 'permissions: {}\n# uses secrets.EXAMPLE\n')),
@@ -143,4 +150,87 @@ export const CASES = [
   c('yaml: a repeated key', ['yaml-subset'], swap('permissions: {}\n', 'permissions: {}\n\npermissions:\n  contents: write\n')),
   c('yaml: folded text', ['yaml-subset'], swap('run: npm test\n', 'run: >\n          npm test\n')),
   c('yaml: a quoted key', ['yaml-subset'], inTest((j) => once(j, '        with:\n          persist-credentials: false\n', '        "with":\n          persist-credentials: false\n'))),
+
+  // environment.url is exactly the deployment step's page_url output.
+  c("url: github['token'] (bracket form)", ['environment-url'], swap('url: ${{ steps.deployment.outputs.page_url }}', "url: ${{ github['token'] }}")),
+  c('url: toJSON(github)', ['environment-url'], swap('url: ${{ steps.deployment.outputs.page_url }}', 'url: ${{ toJSON(github) }}')),
+  c('url: another step output', ['environment-url'], swap('outputs.page_url }}', 'outputs.other }}')),
+  c('url: a plain address', ['environment-url'], swap('url: ${{ steps.deployment.outputs.page_url }}', 'url: https://example.com/')),
+  c('url: no url at all', ['environment-url'], swap('      url: ${{ steps.deployment.outputs.page_url }}\n', '')),
+
+  // build starts after test: exactly needs: [test]. deploy: exactly [test, build].
+  c('needs: build has no needs', ['build-needs'], inBuild((j) => once(j, '    needs: [test]\n', ''))),
+  c('needs: build needs the wrong job', ['build-needs'], inBuild((j) => once(j, 'needs: [test]', 'needs: [deploy]'))),
+  c('needs: build needs test and deploy', ['build-needs'], inBuild((j) => once(j, 'needs: [test]', 'needs: [test, deploy]'))),
+  c('needs: build needs as plain text, not a list', ['build-needs'], inBuild((j) => once(j, 'needs: [test]', 'needs: test'))),
+
+  // setup-node uses node 24 exactly.
+  c('node: version 22', ['node-version'], swap('node-version: 24\n', 'node-version: 22\n')),
+  c('node: version 24.x', ['node-version'], swap('node-version: 24\n', 'node-version: 24.x\n')),
+  c('node: no version', ['node-version'], swap('          node-version: 24\n', '')),
+
+  // with: needs a listed uses.
+  c('keys: with on a run step', ['unknown-key'], swap(AFTER_TESTS, `${AFTER_TESTS}        with:\n          a: b\n`)),
+];
+
+// Package.json cases: each make() gets a copy of the real package.json.
+const withScripts = (fn) => (pkg) => {
+  fn(pkg.scripts);
+  return pkg;
+};
+export const PACKAGE_CASES = [
+  { name: 'package: the real package.json passes', expect: [], make: (p) => p },
+  { name: 'package: a test file removed from scripts.test', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-srs.mjs && ', ''))) },
+  { name: 'package: the last test file removed', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace(' && node scripts/leak-check.mjs --self-test', ''))) },
+  { name: 'package: two test files swapped', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-why.mjs && node scripts/test-engine.mjs', 'node scripts/test-engine.mjs && node scripts/test-why.mjs'))) },
+  { name: 'package: a test file replaced', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('test-srs.mjs', 'test-other.mjs'))) },
+  { name: 'package: scripts.test with a semicolon', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-srs.mjs &&', 'node scripts/test-srs.mjs ;'))) },
+  { name: 'package: scripts.test with || true', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-srs.mjs &&', 'node scripts/test-srs.mjs || true &&'))) },
+  { name: 'package: a test file added that the list does not hold', expect: ['test-script-chain'], make: withScripts((s) => (s.test += ' && node scripts/test-new.mjs')) },
+  { name: 'package: the self-test flag dropped', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('check-workflow.mjs --self-test', 'check-workflow.mjs'))) },
+  { name: 'package: scripts.test is not text', expect: ['test-script-chain'], make: withScripts((s) => (s.test = ['node scripts/test-why.mjs'])) },
+  { name: 'package: no scripts', expect: ['test-script-chain'], make: () => ({ name: 'x' }) },
+  { name: 'package: scripts.check replaced', expect: ['check-script'], make: withScripts((s) => (s.check = 'node scripts/check.mjs || true')) },
+  { name: 'package: a pretest script', expect: ['script-hooks'], make: withScripts((s) => (s.pretest = 'echo hi')) },
+  { name: 'package: a posttest script', expect: ['script-hooks'], make: withScripts((s) => (s.posttest = 'echo hi')) },
+  { name: 'package: a precheck script', expect: ['script-hooks'], make: withScripts((s) => (s.precheck = 'echo hi')) },
+  { name: 'package: a postcheck script', expect: ['script-hooks'], make: withScripts((s) => (s.postcheck = 'echo hi')) },
+  { name: 'package: a precontent script', expect: ['script-hooks'], make: withScripts((s) => (s.precontent = 'echo hi')) },
+  { name: 'package: a postopenings script', expect: ['script-hooks'], make: withScripts((s) => (s.postopenings = 'echo hi')) },
+];
+
+// Lockfile cases: each make() gets a copy of the real package-lock.json.
+const firstPackage = (lock) => lock.packages[Object.keys(lock.packages).find((k) => k !== '')];
+const withFirst = (fn) => (lock) => {
+  fn(firstPackage(lock));
+  return lock;
+};
+export const LOCK_CASES = [
+  { name: 'lockfile: the real lockfile passes', expect: [], make: (l) => l },
+  { name: 'lockfile: a package from another host', expect: ['lockfile-resolved'], make: withFirst((p) => (p.resolved = p.resolved.replace('https://registry.npmjs.org/', 'https://registry.example.com/'))) },
+  { name: 'lockfile: a package over plain http', expect: ['lockfile-resolved'], make: withFirst((p) => (p.resolved = p.resolved.replace('https://', 'http://'))) },
+  { name: 'lockfile: a git address', expect: ['lockfile-resolved'], make: withFirst((p) => (p.resolved = 'git+https://example.com/x/y.git#' + 'a'.repeat(40))) },
+  { name: 'lockfile: a host that only starts like the registry', expect: ['lockfile-resolved'], make: withFirst((p) => (p.resolved = p.resolved.replace('https://registry.npmjs.org/', 'https://registry.npmjs.org.example.com/'))) },
+  { name: 'lockfile: no resolved address', expect: ['lockfile-resolved'], make: withFirst((p) => delete p.resolved) },
+  { name: 'lockfile: a sha1 integrity', expect: ['lockfile-integrity'], make: withFirst((p) => (p.integrity = 'sha1-' + 'A'.repeat(27) + '=')) },
+  { name: 'lockfile: no integrity', expect: ['lockfile-integrity'], make: withFirst((p) => delete p.integrity) },
+  { name: 'lockfile: a sha512 value that is too short', expect: ['lockfile-integrity'], make: withFirst((p) => (p.integrity = p.integrity.slice(0, 40))) },
+  { name: 'lockfile: an older lockfile version', expect: ['lockfile-resolved'], make: (l) => ({ ...l, lockfileVersion: 2 }) },
+  { name: 'lockfile: no packages list', expect: ['lockfile-resolved'], make: () => ({ lockfileVersion: 3 }) },
+];
+
+// Tracked npm config files and submodule lists.
+export const CONFIG_CASES = [
+  { name: 'config: no .npmrc and no .gitmodules', expect: [], paths: ['package.json', 'site/index.html'] },
+  { name: 'config: a tracked .npmrc', expect: ['npm-config-files'], paths: ['package.json', '.npmrc'] },
+  { name: 'config: a tracked .gitmodules', expect: ['npm-config-files'], paths: ['package.json', '.gitmodules'] },
+  { name: 'config: a tracked .npmrc in a folder', expect: ['npm-config-files'], paths: ['tools/.npmrc'] },
+];
+
+// In CI a missing chess.js package file fails; on a PC it only notes.
+export const CHESSJS_CASES = [
+  { name: 'chess.js files: present on a PC, compared', ci: false, present: true, want: 'compare' },
+  { name: 'chess.js files: present in CI, compared', ci: true, present: true, want: 'compare' },
+  { name: 'chess.js files: missing on a PC, noted', ci: false, present: false, want: 'note' },
+  { name: 'chess.js files: missing in CI, fails', ci: true, present: false, want: 'fail' },
 ];

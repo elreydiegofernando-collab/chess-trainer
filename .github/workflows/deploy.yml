@@ -1,10 +1,12 @@
 name: Deploy to GitHub Pages
 
 # Three jobs. `test` and `build` run on every push to main and to v3-work and
-# can only read. Only `deploy` can write to Pages, and only on main, after both
-# of the others passed. Every action is pinned to a full commit; the release
-# tag it was read from is in the comment. `npm run check` (scripts/check-workflow.mjs)
-# fails when any of this is weakened.
+# can only read; `build` starts only after `test` has finished, so no test
+# machine is alive while the Pages artifact exists. Only `deploy` can write to
+# Pages, and only on main, after both of the others passed. Every action is
+# pinned to a full commit; the release tag it was read from is in the comment.
+# `npm run check` (scripts/check-workflow.mjs) fails when any of this is
+# weakened.
 
 on:
   push:
@@ -45,6 +47,7 @@ jobs:
         run: npm run check
 
   build:
+    needs: [test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

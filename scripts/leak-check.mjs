@@ -18,10 +18,14 @@
 //   - the identity is not the allowed handle and noreply address, or does not
 //     come from the repo's own .git/config,
 //   - the origin fetch or push URL holds a user or a token,
-//   - any image file is added or changed outside site/icons/ (by extension or
-//     by the first bytes of the file); site/icons/ is matched case-sensitively,
+//   - any image, PDF or ZIP file is added or changed outside site/icons/ (by
+//     extension or by the first bytes of the file); site/icons/ is matched
+//     case-sensitively,
+//   - a file is added or changed under site/icons/ that is not one of the
+//     listed icons (exact path) with its listed SHA-256 (ICON_LIST),
+//   - a gitlink (a submodule entry, mode 160000) is added or changed,
 //   - a file object in the range is missing from the repository (a submodule
-//     entry is not a file object and is not reported).
+//     entry is not a file object; it is reported as a gitlink).
 //
 // Private patterns (names, addresses, host names) live only in the git-ignored
 // _private/leak-patterns.txt: one pattern per line, plain text, any case; blank
@@ -33,6 +37,7 @@
 // The generic patterns below are written so this source does not match them,
 // so no self-exemption is needed.
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,6 +64,16 @@ const TEXT_CLASSES = [
 const NAME_CLASSES = [['backup-file-name', /(?:\.backup\.json|-backup[^/]*\.json)$/i]];
 const IMAGE_EXT = /\.(?:png|jpe?g|jfif|gif|webp|bmp|tiff?|heic|heif|avif|svg|ico|dng|psd|mov|mp4|pdf)$/i;
 const ICONS_DIR = 'site/icons/';
+// The only files that may be added or changed under site/icons/: exact path and
+// the SHA-256 of the bytes. Any other name, or a changed hash, is a finding.
+// Changing an icon on purpose means changing its hash here in the same commit.
+const ICON_LIST = {
+  'site/icons/apple-touch-icon-180.png': '20de3044376839ba9acb1135921a54d940109f0e5662f3e89d3ebc862bbd10a1',
+  'site/icons/favicon-32.png': 'd9468141e6eb3ddffcd296a66072d0466e5dac890385b9580bbf0db9214133d9',
+  'site/icons/icon-192.png': 'fcd57dc799bdcc02c399e3f71bf89de37b7d947ed9f3029d4c36f505c6f9360e',
+  'site/icons/icon-512.png': '04ed8d93eff8ced18d35aeca310bc247acc9a791581203b59af28f3684bb8626',
+  'site/icons/icon-maskable-512.png': '31b01bd65bec5f9d20c36c376342636155a3250523e574489e1a14ea14468ecd',
+};
 const SECRET_URL = [/^[a-z][a-z0-9+.-]*:\/\/[^/]*@/i, /gh[pousr]_[A-Za-z0-9]{20,}/, /github_pat_/i];
 const ALLOWED_BRANCHES = ['v3-work', 'main'];
 
@@ -107,6 +122,11 @@ function looksLikeImage(head) {
   if (head.length >= 4 && h(0x47, 0x49, 0x46, 0x38)) return true; // GIF
   if (head.length >= 12 && h(0x52, 0x49, 0x46, 0x46) && head.toString('latin1', 8, 12) === 'WEBP') return true;
   if (head.length >= 8 && head.toString('latin1', 4, 8) === 'ftyp') return true; // HEIC, MP4, MOV
+  if (head.length >= 4 && (h(0x49, 0x49, 0x2a, 0x00) || h(0x4d, 0x4d, 0x00, 0x2a))) return true; // TIFF, DNG (II*\0, MM\0*)
+  if (head.length >= 2 && h(0x42, 0x4d)) return true; // BMP ("BM")
+  if (head.length >= 4 && h(0x25, 0x50, 0x44, 0x46)) return true; // PDF (%PDF)
+  if (head.length >= 4 && h(0x38, 0x42, 0x50, 0x53)) return true; // PSD (8BPS)
+  if (head.length >= 4 && h(0x50, 0x4b, 0x03, 0x04)) return true; // ZIP (PK\x03\x04), also Office files
   return false;
 }
 
@@ -148,8 +168,16 @@ function sniffHeads(repo, specs) {
   return heads;
 }
 
+// SHA-256 of one commit:path blob, or null when git cannot read it.
+function blobSha256(repo, spec) {
+  const r = spawnSync('git', ['--no-replace-objects', 'cat-file', 'blob', spec], { cwd: repo, maxBuffer: 1024 * 1024 * 1024, windowsHide: true });
+  return r.status === 0 ? createHash('sha256').update(r.stdout).digest('hex') : null;
+}
+
 // Runs every check on `repo`. Returns { findings, info, rangeText, commitCount }.
-export function runCheck(repo) {
+// `opts.icons` replaces the icon list (the self-test uses its own made-up one).
+export function runCheck(repo, opts = {}) {
+  const icons = opts.icons || ICON_LIST;
   const findings = [];
   const info = [];
   const seen = new Set();
@@ -269,23 +297,45 @@ export function runCheck(repo) {
             for (const cls of textHits(text)) add(cls, `commit ${short} ${label}`);
           }
           // File names.
-          const ns = git(repo, ['diff-tree', '--root', '-r', '-m', '--no-renames', '--no-commit-id', '-z', '--name-status', c.h]);
+          const ns = git(repo, ['diff-tree', '--root', '-r', '-m', '--no-renames', '--no-commit-id', '-z', '--raw', c.h]);
           if (!ns.ok) {
             add('commit-unreadable', `commit ${short} file names`);
           } else {
             const tok = ns.out.split(NUL);
             const sniffed = new Set();
             for (let i = 0; i + 1 < tok.length; i += 2) {
-              const status = tok[i].replace(/^\n+/, '');
+              // ":<old mode> <new mode> <old id> <new id> <status>" then the path
+              const meta = /^:(\d+) (\d+) [0-9a-f]+ [0-9a-f]+ (\S+)$/.exec(tok[i].replace(/^\n+/, ''));
               const p = tok[i + 1];
-              if (!status || !p) continue;
+              if (!p) continue;
+              if (!meta) {
+                add('commit-unreadable', `commit ${short} a file entry could not be read`);
+                continue;
+              }
+              const status = meta[3];
+              const newMode = meta[2];
               const label = pathLabel(p);
               for (const cls of textHits(p)) add(cls, `commit ${short} file name ${label}`);
               if (p.startsWith('_private/')) add('private-folder-in-range', `commit ${short} ${label}`);
               if (status[0] !== 'D') {
                 for (const [cls, re] of NAME_CLASSES) if (re.test(p)) add(cls, `commit ${short} ${label}`);
-                const inIcons = p.startsWith(ICONS_DIR); // case-sensitive, because git paths are
+                const inIcons = p.startsWith(ICONS_DIR); // case-sensitive, because git paths are case-sensitive
+                if (newMode === '160000') {
+                  // A submodule entry (gitlink): the project has none.
+                  add('gitlink', `commit ${short} ${label}`);
+                  continue;
+                }
                 if (IMAGE_EXT.test(p) && !inIcons) add('image-outside-icons', `commit ${short} ${label}`);
+                if (inIcons) {
+                  // Only the exact listed icons, with their exact bytes.
+                  if (!Object.hasOwn(icons, p)) add('icon-not-listed', `commit ${short} ${label}`);
+                  else if (!sniffed.has(p)) {
+                    sniffed.add(p);
+                    const got = blobSha256(repo, `${c.h}:${p}`);
+                    if (got === null) add('commit-unreadable', `commit ${short} ${label} object could not be read`);
+                    else if (got !== icons[p]) add('icon-changed', `commit ${short} ${label}`);
+                  }
+                }
                 if (!inIcons && !sniffed.has(p)) {
                   sniffed.add(p);
                   if (p.includes('\n')) {
@@ -428,6 +478,14 @@ function selfTest(part, parts) {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
   const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1');
   const WEBP = Buffer.concat([Buffer.from('RIFF', 'latin1'), Buffer.from([0x24, 0x00, 0x00, 0x00]), Buffer.from('WEBPVP8 ', 'latin1')]);
+  const TIFF_LE = Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]);
+  const TIFF_BE = Buffer.from([0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08]);
+  const BMP = Buffer.concat([Buffer.from('BM', 'latin1'), Buffer.from([0x3a, 0x00, 0x00, 0x00, 0x00, 0x00])]);
+  const PDF = Buffer.from('%PDF-1.7\n', 'latin1');
+  const PSD = Buffer.from([0x38, 0x42, 0x50, 0x53, 0x00, 0x01]);
+  const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+  // The self-test's own made-up icon list: one name and the hash of PNG.
+  const TEST_ICONS = { 'site/icons/ok.png': createHash('sha256').update(PNG).digest('hex') };
   const FTYP = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypheic', 'latin1'), Buffer.from([0x00, 0x00, 0x00, 0x00])]);
 
   // One made-up template repo (base commit on main, origin/main, a work branch,
@@ -456,7 +514,7 @@ function selfTest(part, parts) {
   sh(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   sh(template, 'checkout', '-q', '-b', 'v3-work');
 
-  function fixture(setup) {
+  function fixture(setup, opts) {
     const repo = mk();
     fs.cpSync(template, repo, { recursive: true });
     const write = (rel, content) => writeIn(repo, rel, content);
@@ -468,7 +526,7 @@ function selfTest(part, parts) {
     const saved = { ...process.env };
     try {
       setup({ repo, sh: (...a) => sh(repo, ...a), write, commit, tmp: mk });
-      return runCheck(repo);
+      return runCheck(repo, opts || { icons: TEST_ICONS });
     } finally {
       for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
       Object.assign(process.env, saved);
@@ -725,12 +783,119 @@ function selfTest(part, parts) {
       ],
     },
     {
-      name: 'a submodule entry is not reported as a missing object',
+      name: 'a submodule entry (gitlink) is a finding, not a missing object',
       setup: (c) => {
         c.sh('update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},vendor-sub`);
         c.sh('commit', '-q', '-m', 'Add a submodule');
       },
+      expect: [['gitlink', /vendor-sub/]],
+    },
+    {
+      name: 'a gitlink under site/icons is a finding too',
+      setup: (c) => {
+        c.sh('update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},site/icons/sub`);
+        c.sh('commit', '-q', '-m', 'Add a submodule');
+      },
+      expect: [['gitlink', /site\/icons\/sub/]],
+    },
+    {
+      name: 'a TIFF (little-endian II*) renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', TIFF_LE);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a TIFF (big-endian MM*) renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', TIFF_BE);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a BMP renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', BMP);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a PDF renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', PDF);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a PSD renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', PSD);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a ZIP renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', ZIP);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a real icon under its listed name passes (the real list)',
+      opts: {},
+      setup: (c) => {
+        c.write('site/icons/icon-192.png', fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', 'icons', 'icon-192.png')));
+        c.commit('Add an icon');
+      },
       expect: [],
+    },
+    {
+      name: 'an icon whose name is not on the list',
+      setup: (c) => {
+        c.write('site/icons/extra.png', PNG);
+        c.commit('Add an icon');
+      },
+      expect: [['icon-not-listed', /extra\.png/]],
+    },
+    {
+      name: 'a non-image file under site/icons',
+      setup: (c) => {
+        c.write('site/icons/notes.txt', 'hello\n');
+        c.commit('Add a file');
+      },
+      expect: [['icon-not-listed', /notes\.txt/]],
+    },
+    {
+      name: 'a listed icon name in a sub folder',
+      setup: (c) => {
+        c.write('site/icons/sub/ok.png', PNG);
+        c.commit('Add an icon');
+      },
+      expect: [['icon-not-listed', /sub\/ok\.png/]],
+    },
+    {
+      name: 'a listed icon with changed bytes',
+      setup: (c) => {
+        c.write('site/icons/ok.png', Buffer.concat([PNG, Buffer.from('eXIf')]));
+        c.commit('Change an icon');
+      },
+      expect: [['icon-changed', /ok\.png/]],
+    },
+    {
+      name: 'a listed icon changed in a later commit',
+      setup: (c) => {
+        c.write('site/icons/ok.png', PNG);
+        c.commit('Add an icon');
+        c.write('site/icons/ok.png', Buffer.concat([PNG, Buffer.from('tEXt')]));
+        c.commit('Change the icon');
+      },
+      expect: [['icon-changed', /ok\.png/]],
     },
     {
       name: 'a PDF by extension',
@@ -891,7 +1056,7 @@ function selfTest(part, parts) {
       ran++;
       let result;
       try {
-        result = fixture(tc.setup);
+        result = fixture(tc.setup, tc.opts);
       } catch (e) {
         console.log(`FAIL ${tc.name}: the test setup broke (${e.message})`);
         failed++;

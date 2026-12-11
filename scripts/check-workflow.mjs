@@ -19,6 +19,7 @@
 //   - the flow forms {} , [a, b] and { key: value, key: value } with plain items
 //   - literal text blocks started with | or |-
 //   - comments
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -266,6 +267,9 @@ export const RULES = [
   'branch-trigger',
   'dispatch-inputs',
   'deploy-needs',
+  'build-needs',
+  'environment-url',
+  'node-version',
   'deploy-if',
   'deploy-environment',
   'deploy-steps',
@@ -277,6 +281,13 @@ export const RULES = [
   'test-job-steps',
   'build-job-steps',
   'scripts-called-by-name',
+  'test-script-chain',
+  'check-script',
+  'script-hooks',
+  'lockfile-resolved',
+  'lockfile-integrity',
+  'npm-config-files',
+  'chessjs-package-missing',
 ];
 
 // The only actions that may run, each at one exact commit and release tag.
@@ -306,6 +317,8 @@ const STAMP_RUN =
   `sed -i "s/^const VERSION = 'dev';$/const VERSION = '\${GITHUB_SHA::12}';/" site/sw.js\n` +
   `grep -q "^const VERSION = '\${GITHUB_SHA::12}';$" site/sw.js\n`;
 const SCRIPT_NAME = /^(content|openings)(:.*)?$/;
+const URL_EXACT = '${{ steps.deployment.outputs.page_url }}';
+const NODE_VERSION = '24';
 
 function normIf(v) {
   if (typeof v !== 'string') return null;
@@ -394,7 +407,7 @@ export function checkWorkflowText(text, pkg) {
 
   const allSteps = [];
   for (const [name, job] of jobList) {
-    const allowed = name === 'deploy' ? [...JOB_KEYS, ...DEPLOY_ONLY_KEYS] : JOB_KEYS;
+    const allowed = name === 'deploy' ? [...JOB_KEYS, ...DEPLOY_ONLY_KEYS] : name === 'build' ? [...JOB_KEYS, 'needs'] : JOB_KEYS;
     for (const k of Object.keys(job)) if (!allowed.includes(k)) add('unknown-key', `job ${name} has the key ${k}`);
     if (job['runs-on'] !== 'ubuntu-latest') add('runs-on', `job ${name} must run on ubuntu-latest`);
     if ('uses' in job) add('uses-pinned', `job ${name} calls a reusable workflow`);
@@ -410,7 +423,8 @@ export function checkWorkflowText(text, pkg) {
     if (name !== 'deploy') {
       if (!isObj(perms)) add('write-only-deploy', `job ${name} must set permissions as a mapping`);
       else if (Object.values(perms).some((v) => v !== 'read' && v !== 'none')) add('write-only-deploy', `job ${name} holds a write permission`);
-      if (['test', 'build'].includes(name) && !(isObj(perms) && perms.contents === 'read')) add('contents-read', `job ${name} needs contents: read`);
+      // Exactly { contents: read }: no other key, not even another read.
+      if (['test', 'build'].includes(name) && !(isObj(perms) && Object.keys(perms).length === 1 && perms.contents === 'read')) add('contents-read', `job ${name} needs permissions of exactly contents: read`);
     } else {
       const ok = isObj(perms) && sameSet(Object.keys(perms), ['pages', 'id-token']) && perms.pages === 'write' && perms['id-token'] === 'write';
       if (!ok) add('deploy-permissions', 'deploy must hold exactly pages: write and id-token: write');
@@ -457,12 +471,13 @@ export function checkWorkflowText(text, pkg) {
       if (!isObj(step.with)) add('unknown-key', `a step in ${job} has a with that is not a mapping`);
       else if (WITH_KEYS[action]) {
         for (const k of Object.keys(step.with)) if (!WITH_KEYS[action].includes(k)) add('unknown-key', `a ${action} step has the input ${k}`);
-      }
+      } else add('unknown-key', `a step in ${job} has a with but no listed uses`);
     }
     const withs = isObj(step.with) ? step.with : {};
     if (action === 'actions/checkout' && withs['persist-credentials'] !== 'false') {
       add('checkout-persist-credentials', `a checkout in ${job} needs persist-credentials: false`);
     }
+    if (action === 'actions/setup-node' && withs['node-version'] !== NODE_VERSION) add('node-version', `setup-node in ${job} must use node-version: ${NODE_VERSION}`);
     if (action === 'actions/setup-node' && (withs['package-manager-cache'] !== 'false' || 'cache' in withs || 'cache-dependency-path' in withs)) {
       add('setup-node-no-cache', 'setup-node needs package-manager-cache: false and no cache input');
     }
@@ -513,12 +528,18 @@ export function checkWorkflowText(text, pkg) {
     add('build-job-steps', 'the build job must hold exactly checkout, the VERSION stamp and the Pages upload');
   }
 
+  // The build job runs only after the test job, so no test machine is alive
+  // while the Pages artifact exists.
+  const buildJob = jobs && isObj(jobs.build) ? jobs.build : null;
+  if (buildJob && !(Array.isArray(buildJob.needs) && buildJob.needs.length === 1 && buildJob.needs[0] === 'test')) add('build-needs', 'build needs: [test]');
+
   // The deploy job: after both others, on main only, one step, the environment.
   if (deploy) {
     const needs = deploy.needs;
     if (!(Array.isArray(needs) && sameSet(needs, ['test', 'build']))) add('deploy-needs', 'deploy needs: [test, build]');
     if (normIf(deploy.if) !== MAIN_IF) add('deploy-if', "deploy must run only when github.ref == 'refs/heads/main'");
     const env = deploy.environment;
+    if (!(isObj(env) && env.url === URL_EXACT)) add('environment-url', `deploy environment.url must be exactly ${URL_EXACT}`);
     const envName = typeof env === 'string' ? env : isObj(env) ? env.name : null;
     if (envName !== 'github-pages') add('deploy-environment', 'deploy must use the github-pages environment');
     const steps = Array.isArray(deploy.steps) ? deploy.steps : [];
@@ -543,6 +564,113 @@ export function checkWorkflowText(text, pkg) {
 
 function sameList(a, b) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+// ------------------------------------------------- package, lockfile, npm config
+
+// The exact `npm test` chain: these commands, in this order, joined by " && "
+// and nothing else. Removing, reordering or replacing one fails the check.
+// ADDING A TEST FILE MEANS ADDING IT TO THIS LIST IN THE SAME COMMIT.
+export const TEST_CHAIN = [
+  'node scripts/test-why.mjs',
+  'node scripts/test-engine.mjs',
+  'node scripts/test-bots.mjs',
+  'node scripts/test-bots-t04.mjs',
+  'node scripts/test-calibrate.mjs',
+  'node scripts/test-storage.mjs',
+  'node scripts/test-seed.mjs',
+  'node scripts/test-rating.mjs',
+  'node scripts/test-srs.mjs',
+  'node scripts/check-workflow.mjs --self-test',
+  'node scripts/leak-check.mjs --self-test',
+];
+export const CHECK_SCRIPT = 'node scripts/check.mjs';
+
+// TODO(T11, T13): the `content` script (T11) and the `openings` script (T13)
+// do not exist yet, so nothing requires them. When each lands, add its rule
+// HERE, in checkPackage: package.json must hold that script, and the real
+// workflow must call it (the `scripts-called-by-name` rule in checkWorkflowText
+// then holds without the "when present" condition). Until then, deleting such
+// a script removes its requirement, so the lead reviews that change.
+export function checkPackage(pkg) {
+  const findings = [];
+  const add = (rule, msg) => findings.push({ rule, msg });
+  const scripts = pkg && isObj(pkg.scripts) ? pkg.scripts : null;
+  if (!scripts) {
+    add('test-script-chain', 'package.json has no scripts');
+    return findings;
+  }
+  if (scripts.test !== TEST_CHAIN.join(' && ')) {
+    add('test-script-chain', 'scripts.test must be exactly the listed test files joined by && (scripts/check-workflow.mjs, TEST_CHAIN)');
+  }
+  if (scripts.check !== CHECK_SCRIPT) add('check-script', `scripts.check must be exactly: ${CHECK_SCRIPT}`);
+  for (const k of Object.keys(scripts)) {
+    if (/^(pre|post)(test|check|content|openings)(:.*)?$/.test(k)) add('script-hooks', `the script ${k} would run around a script the workflow calls`);
+  }
+  return findings;
+}
+
+const REGISTRY = 'https://registry.npmjs.org/';
+const SHA512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
+
+// Every package comes from the public npm registry with a sha512 integrity.
+// Names are printed, never the resolved address.
+export function checkLockfile(lock) {
+  const findings = [];
+  const add = (rule, msg) => findings.push({ rule, msg });
+  if (!isObj(lock) || lock.lockfileVersion !== 3 || !isObj(lock.packages)) {
+    add('lockfile-resolved', 'package-lock.json is not a lockfileVersion 3 file with a packages list');
+    return findings;
+  }
+  for (const [name, p] of Object.entries(lock.packages)) {
+    if (name === '') continue;
+    if (!isObj(p)) {
+      add('lockfile-resolved', `the entry ${name} is not a mapping`);
+      continue;
+    }
+    if (typeof p.resolved !== 'string' || !p.resolved.startsWith(REGISTRY)) add('lockfile-resolved', `${name} does not resolve to ${REGISTRY}`);
+    if (typeof p.integrity !== 'string' || !SHA512.test(p.integrity)) add('lockfile-integrity', `${name} has no sha512 integrity`);
+  }
+  return findings;
+}
+
+// `paths` are tracked file paths (git ls-files). No npm config, no submodules.
+export function checkNpmConfig(paths) {
+  const findings = [];
+  for (const p of paths) {
+    const base = p.split('/').pop();
+    if (base === '.npmrc' || base === '.gitmodules') findings.push({ rule: 'npm-config-files', msg: `${p} is tracked` });
+  }
+  return findings;
+}
+
+// 'compare' when the installed chess.js files are there; otherwise 'fail' in CI
+// (npm ci has run, so a missing file is a real problem) and 'note' on a PC.
+export function chessJsFilesStatus(ci, present) {
+  return present ? 'compare' : ci ? 'fail' : 'note';
+}
+
+function trackedFiles(root) {
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null;
+}
+
+// Reads the real package.json (given), package-lock.json and the tracked file
+// list, and returns the findings from the checks above.
+export function checkSupplyChain(root, pkg) {
+  const findings = checkPackage(pkg);
+  try {
+    findings.push(...checkLockfile(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))));
+  } catch {
+    findings.push({ rule: 'lockfile-resolved', msg: 'package-lock.json could not be read' });
+  }
+  for (const n of ['.npmrc', '.gitmodules']) {
+    if (fs.existsSync(path.join(root, n))) findings.push({ rule: 'npm-config-files', msg: `${n} exists in the project folder` });
+  }
+  const tracked = trackedFiles(root);
+  if (tracked) findings.push(...checkNpmConfig(tracked));
+  else if (process.env.CI) findings.push({ rule: 'npm-config-files', msg: 'the tracked file list could not be read' });
+  return findings;
 }
 
 // Checks the workflow folder: only deploy.yml may be there, and it must pass.
@@ -576,42 +704,109 @@ export function checkWorkflowDir(dir, pkg) {
 // substitution (scripts/workflow-fixtures.mjs), so the cases follow the real
 // file. Each must fail for exactly the rules it lists, and every rule must be
 // proven by at least one case.
-async function selfTest() {
-  const { CASES } = await import('./workflow-fixtures.mjs');
-  const out = [];
-  let failed = 0;
-  const say = (ok, name, why) => {
-    if (!ok) failed++;
-    out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${why ? `: ${why}` : ''}`);
-  };
-  let real = '';
-  try {
-    real = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8');
-  } catch {
-    say(false, 'real workflow', 'deploy.yml could not be read');
-  }
+const normalizeLf = (s) => s.replace(/\r\n/g, '\n');
+
+// Runs every planted workflow case against `realText`. Returns one result per
+// case, and the set of rules the passing cases proved. A checkout with CRLF
+// line endings (autocrlf) is turned to LF first, so substitutions still match.
+function runWorkflowCases(CASES, realText, baseScripts) {
+  const results = [];
   const covered = new Set();
   const names = new Set();
+  const real = normalizeLf(realText);
   for (const c of CASES) {
-    if (names.has(c.name)) say(false, c.name, 'two cases have this name');
+    if (names.has(c.name)) results.push({ ok: false, name: c.name, why: 'two cases have this name' });
     names.add(c.name);
     let text;
     try {
       text = c.make(real);
     } catch (e) {
-      say(false, c.name, `the substitution does not match the real workflow (${e.message})`);
+      results.push({ ok: false, name: c.name, why: `the substitution does not match the real workflow (${e.message})` });
       continue;
     }
-    const scripts = { test: 'x', check: 'x' };
+    const scripts = { ...baseScripts };
     for (const s of c.scripts || []) scripts[s] = 'x';
     const found = checkWorkflowText(text, { scripts });
     const rules = [...new Set(found.map((x) => x.rule))];
+    const bad = c.expect.filter((r) => !RULES.includes(r));
+    if (bad.length) results.push({ ok: false, name: c.name, why: `unknown rule ${bad.join()}` });
+    else if (sameSet(rules, c.expect)) {
+      results.push({ ok: true, name: c.name, why: c.expect.length ? c.expect.join(' + ') : 'passes' });
+      for (const r of c.expect) covered.add(r);
+    } else results.push({ ok: false, name: c.name, why: `expected ${c.expect.join() || 'no finding'}, got ${rules.join() || 'no finding'}` });
+  }
+  return { results, covered };
+}
+
+// Runs a list of { name, expect, run() -> findings } cases the same way.
+function runFindingCases(cases, covered, say, seenNames) {
+  for (const c of cases) {
+    if (seenNames.has(c.name)) say(false, c.name, 'two cases have this name');
+    seenNames.add(c.name);
+    let rules;
+    try {
+      rules = [...new Set(c.run().map((x) => x.rule))];
+    } catch (e) {
+      say(false, c.name, `the case could not be built (${e.message})`);
+      continue;
+    }
     const bad = c.expect.filter((r) => !RULES.includes(r));
     if (bad.length) say(false, c.name, `unknown rule ${bad.join()}`);
     else if (sameSet(rules, c.expect)) {
       say(true, c.name, c.expect.length ? c.expect.join(' + ') : 'passes');
       for (const r of c.expect) covered.add(r);
     } else say(false, c.name, `expected ${c.expect.join() || 'no finding'}, got ${rules.join() || 'no finding'}`);
+  }
+}
+
+// Every planted bad file is built here from the real deploy.yml by one text
+// substitution (scripts/workflow-fixtures.mjs), so the cases follow the real
+// file. Each must fail for exactly the rules it lists, and every rule must be
+// proven by at least one case. The package, lockfile and npm config cases are
+// built from the real package.json and package-lock.json the same way.
+async function selfTest() {
+  const { CASES, PACKAGE_CASES, LOCK_CASES, CONFIG_CASES, CHESSJS_CASES } = await import('./workflow-fixtures.mjs');
+  const out = [];
+  let failed = 0;
+  const say = (ok, name, why) => {
+    if (!ok) failed++;
+    out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${why ? `: ${why}` : ''}`);
+  };
+  const readReal = (rel, parse) => {
+    try {
+      const raw = fs.readFileSync(path.join(ROOT, ...rel.split('/')), 'utf8');
+      return parse ? JSON.parse(raw) : raw;
+    } catch {
+      say(false, `real ${rel}`, 'could not be read');
+      return parse ? null : '';
+    }
+  };
+  const real = readReal('.github/workflows/deploy.yml', false);
+  const realPkg = readReal('package.json', true);
+  const realLock = readReal('package-lock.json', true);
+
+  // The baseline scripts come from the real package.json, so adding the content
+  // or openings script later does not break every case.
+  const baseScripts = { test: 'x', check: 'x' };
+  for (const s of Object.keys(realPkg && isObj(realPkg.scripts) ? realPkg.scripts : {})) if (SCRIPT_NAME.test(s)) baseScripts[s] = 'x';
+
+  const first = runWorkflowCases(CASES, real, baseScripts);
+  for (const r of first.results) say(r.ok, r.name, r.why);
+  const covered = new Set(first.covered);
+  // A CRLF checkout of the real workflow gives the same results as an LF one.
+  const crlf = runWorkflowCases(CASES, real.replace(/\r?\n/g, '\r\n'), baseScripts);
+  const same = crlf.results.length === first.results.length && crlf.results.every((r, i) => r.ok === first.results[i].ok && r.name === first.results[i].name);
+  say(same, 'every workflow case gives the same result on a CRLF checkout', same ? 'same' : 'a case differs');
+
+  const seen = new Set(CASES.map((c) => c.name));
+  const clone = (v) => structuredClone(v);
+  runFindingCases(PACKAGE_CASES.map((c) => ({ name: c.name, expect: c.expect, run: () => checkPackage(c.make(clone(realPkg))) })), covered, say, seen);
+  runFindingCases(LOCK_CASES.map((c) => ({ name: c.name, expect: c.expect, run: () => checkLockfile(c.make(clone(realLock))) })), covered, say, seen);
+  runFindingCases(CONFIG_CASES.map((c) => ({ name: c.name, expect: c.expect, run: () => checkNpmConfig(c.paths) })), covered, say, seen);
+  for (const c of CHESSJS_CASES) {
+    const got = chessJsFilesStatus(c.ci, c.present);
+    say(got === c.want, c.name, got === c.want ? got : `expected ${c.want}, got ${got}`);
+    if (got === c.want && c.want === 'fail') covered.add('chessjs-package-missing');
   }
   for (const r of RULES) if (!covered.has(r)) say(false, `rule ${r}`, 'no planted case proves it');
 
@@ -622,7 +817,7 @@ async function selfTest() {
     const good = path.join(ROOT, '.github', 'workflows', 'deploy.yml');
     fs.copyFileSync(good, path.join(tmp, 'deploy.yml'));
     made.push(path.join(tmp, 'deploy.yml'));
-    const pkg = { scripts: { test: 'x', check: 'x' } };
+    const pkg = { scripts: baseScripts };
     say(checkWorkflowDir(tmp, pkg).length === 0, 'workflow folder with only deploy.yml', 'the real workflow passes');
     fs.writeFileSync(path.join(tmp, 'extra.yml'), 'name: x\n');
     made.push(path.join(tmp, 'extra.yml'));
@@ -642,7 +837,7 @@ async function selfTest() {
     }
   }
   for (const l of out) console.log(l);
-  console.log(failed ? `check-workflow self-test: ${failed} failed` : `check-workflow self-test: all ${out.length} checks passed (${CASES.length} planted cases)`);
+  console.log(failed ? `check-workflow self-test: ${failed} failed` : `check-workflow self-test: all ${out.length} checks passed (${CASES.length} workflow cases, ${PACKAGE_CASES.length + LOCK_CASES.length + CONFIG_CASES.length + CHESSJS_CASES.length} package, lockfile and config cases)`);
   return failed === 0;
 }
 
@@ -658,12 +853,12 @@ function main() {
     console.error('check-workflow: package.json could not be read');
     process.exit(1);
   }
-  const found = checkWorkflowDir(path.join(ROOT, '.github', 'workflows'), pkg);
+  const found = [...checkWorkflowDir(path.join(ROOT, '.github', 'workflows'), pkg), ...checkSupplyChain(ROOT, pkg)];
   if (found.length) {
     console.error('Workflow problems:\n- ' + found.map((f) => `${f.rule}: ${f.msg}`).join('\n- '));
     process.exit(1);
   }
-  console.log('OK: the workflow holds every release rule.');
+  console.log('OK: the workflow, the test script chain and the lockfile hold every release rule.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main();

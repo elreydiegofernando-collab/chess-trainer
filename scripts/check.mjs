@@ -6,13 +6,14 @@
 //  - the vendored engine and chess.js files match the checksums in their notes,
 //  - the license files are present,
 //  - index.html says noindex and sw.js does not cache itself,
-//  - the deploy workflow keeps its release rules (scripts/check-workflow.mjs).
+//  - the deploy workflow keeps its release rules (scripts/check-workflow.mjs),
+//  - the test script chain, the lockfile and the npm config files hold (same file).
 // Run with `npm run check`. Exits non-zero on any problem.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkWorkflowDir } from './check-workflow.mjs';
+import { checkSupplyChain, checkWorkflowDir, chessJsFilesStatus } from './check-workflow.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
 const ROOT = resolve(SITE, '..');
@@ -107,21 +108,28 @@ for (const [rel, needle] of [
   else if (!readFileSync(full, 'utf8').toUpperCase().includes(needle.toUpperCase())) problems.push(`license file ${rel} does not look like its license text`);
 }
 // Where the package is installed, the shipped license must be its LICENSE file
-// and the shipped chess.js must be its ESM build. Without node_modules this
-// comparison is skipped, and the note says so (the checksums above still ran).
+// and the shipped chess.js must be its ESM build. On a PC without node_modules
+// this comparison is skipped, and the note says so (the checksums above still
+// ran). In CI (npm ci has run) a missing package file is a problem, not a note.
 const pkgLicense = join(ROOT, 'node_modules', 'chess.js', 'LICENSE');
 const pkgBuild = join(ROOT, 'node_modules', 'chess.js', 'dist', 'esm', 'chess.js');
 const shippedLicense = join(SITE, 'vendor', 'chess.js.LICENSE.txt');
 const shippedBuild = join(SITE, 'vendor', 'chess.js');
-if (existsSync(pkgLicense) && existsSync(pkgBuild)) {
+const chessJs = chessJsFilesStatus(Boolean(process.env.CI), existsSync(pkgLicense) && existsSync(pkgBuild));
+if (chessJs === 'compare') {
   if (existsSync(shippedLicense) && sha256(pkgLicense) !== sha256(shippedLicense)) problems.push('vendor/chess.js.LICENSE.txt differs from node_modules/chess.js/LICENSE');
   if (existsSync(shippedBuild) && sha256(pkgBuild) !== sha256(shippedBuild)) problems.push('vendor/chess.js differs from node_modules/chess.js/dist/esm/chess.js');
+} else if (chessJs === 'fail') {
+  problems.push('node_modules/chess.js (LICENSE and dist/esm/chess.js) is missing in CI, so the vendored chess.js and its license were not compared with the package');
 } else {
   console.log('note: node_modules/chess.js is not installed, so the vendored chess.js and its license were not compared with the package (checksums only).');
 }
 
 // The deploy workflow keeps its release rules.
 for (const f of checkWorkflowDir(join(ROOT, '.github', 'workflows'), pkg)) problems.push(`workflow ${f.rule}: ${f.msg}`);
+
+// The test script chain, the lockfile and the npm config files.
+for (const f of checkSupplyChain(ROOT, pkg)) problems.push(`package ${f.rule}: ${f.msg}`);
 
 // The storage namespace of the live address must stay `chess-trainer` (PLAN 2.4).
 const { namespaceFor } = await import('../site/js/core/storage.js');
