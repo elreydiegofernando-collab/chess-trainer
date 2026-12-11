@@ -29,8 +29,10 @@ export function isDue(item, now) {
   return !item || item.due == null || item.due <= now;
 }
 
-// Record one answer. Returns a new item.
-export function grade(item, correct, now) {
+// Record one answer. Returns a NEW item; the one passed in is never changed (today's js/srs.js
+// grade() changes it in place, so a caller must store the result). Caller pattern:
+//   s.srs[key] = nextItem(s.srs[key] || null, correct, now)
+export function nextItem(item, correct, now) {
   needTime(now);
   const base = item || newItem(now);
   const box = correct ? Math.min((base.box || 0) + 1, MAX_BOX) : 1;

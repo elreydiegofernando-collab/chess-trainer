@@ -36,6 +36,14 @@ test('R1 (E5): 600 beats the 1600 bot at K 40 -> +39.87, 640', () => {
   assert.equal(Math.round(u.after), 640);
   assert.ok(u.change <= 40);
 });
+test('R1 through applyGame: the row keeps before 600 and after about 639.87', () => {
+  const r = play(st(600, 3), 1600, 1);
+  assert.equal(r.row.before, 600);
+  near(r.row.after, 639.87);
+  assert.equal(r.row.k, 40);
+  assert.equal(r.state.value, r.row.after);
+  assert.equal(r.row.botRating, 1600);
+});
 test('R2 (E5, K 20): the same game -> +19.94, 620', () => {
   const u = update(600, 1600, 1, 20);
   near(u.change, 19.94);
@@ -167,6 +175,13 @@ test('stored values pass the T07 schema', () => {
   const r = validateKey('v2', { meta: { format: 2, createdAt: AT, upgradedFromV1: false, upgradeNoteShown: false, v1Hash: null }, progress: p }, { now: AT + 1000 });
   assert.equal(r.ok, true, JSON.stringify(r));
 });
+test('a game whose row T07 would refuse throws (fractional at, botRating 2850, bad botId)', () => {
+  assert.throws(() => applyGame(st(800, 12), game(1200, 1, { at: AT + 0.5 })), /stored shape/);
+  assert.throws(() => applyGame(st(800, 12), game(2850, 1)), /stored shape/);
+  assert.throws(() => applyGame(st(800, 12), game(1200, 1, { botId: 'bot-x' })), /stored shape/);
+  assert.throws(() => applyGame(null, game(400, 1, { at: 5 })), /stored shape/);
+  assert.throws(() => applyGame(null, game(400, 1, { botId: 'b0400', botRating: 400.5 })), /stored shape/);
+});
 test('applyGame does not change its input', () => {
   const s = applyGame(null, game(400, 1)).state;
   const snap = JSON.stringify(s);
@@ -193,6 +208,12 @@ test('near you: a tie goes to the lower bot (650 gives the 600 bot)', () => {
   assert.equal(nearestBot(650, bots).id, 'b0600');
   assert.equal(nearestBot(650, [...bots].reverse()).rating, 600, 'the list order does not matter');
   assert.equal(nearestBot(2750, bots).rating, 2700);
+});
+test('near you: compares the shown (rounded) rating: stored 650.3 shows 650 and gives the 600 bot', () => {
+  assert.equal(nearestBot(650.3, bots).rating, 600);
+  assert.equal(nearestBot(650.49, bots).rating, 600);
+  assert.equal(nearestBot(649.6, bots).rating, 600);
+  assert.equal(nearestBot(650.5, bots).rating, 700); // shows 651
 });
 test('near you: nearest otherwise, and the ends hold', () => {
   assert.equal(nearestBot(651, bots).rating, 700);

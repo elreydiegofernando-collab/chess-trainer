@@ -233,7 +233,7 @@ export const SRS_ITEM = obj({
 const srsKeyOk = (k) => RESTORE_ID.test(k) && REVIEW_PREFIXES.includes(k.slice(0, k.indexOf(':')));
 export const TIPS = obj({ n: int(0, 1e9) });
 export const STATS = obj({ reviews: int(0, 1e9), correct: int(0, 1e9) });
-const RATING_ROW = obj({
+export const RATING_ROW = obj({
   at: ts(false),
   botId: str(5, BOT_ID),
   botRating: int(100, 2800),
