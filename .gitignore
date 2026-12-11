@@ -8,3 +8,6 @@ screens/
 _private/
 data-src/
 calibration/last-run.txt
+calibration/STOP
+calibration/results/*/games.jsonl
+calibration/results/*/games.jsonl.gz

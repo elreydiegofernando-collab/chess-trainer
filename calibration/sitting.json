@@ -1,0 +1,17 @@
+{
+  "sitting": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "name": "t04-round1",
+      "started": "2026-12-11T21:31:05.480Z",
+      "minutes": 16.8
+    },
+    {
+      "round": 2,
+      "name": "t04-round2",
+      "started": "2026-12-11T21:50:37.513Z",
+      "minutes": 13.7
+    }
+  ]
+}
