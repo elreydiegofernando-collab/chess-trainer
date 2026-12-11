@@ -3,12 +3,19 @@
 //  - every file the app loads is listed (so it also works offline),
 //  - every file index.html and the manifest point to exists,
 //  - sw.js still has the VERSION line the deploy workflow stamps.
+//  - the vendored engine and chess.js files match the checksums in their notes,
+//  - the license files are present,
+//  - index.html says noindex and sw.js does not cache itself,
+//  - the deploy workflow keeps its release rules (scripts/check-workflow.mjs).
 // Run with `npm run check`. Exits non-zero on any problem.
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkWorkflowDir } from './check-workflow.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
+const ROOT = resolve(SITE, '..');
 const problems = [];
 
 function walk(dir) {
@@ -23,7 +30,7 @@ function walk(dir) {
 
 // Files the browser never needs at run time: the service worker itself,
 // robots.txt, and the license and source notes kept next to vendored files.
-const NOT_CACHED = /^(sw\.js|robots\.txt)$|(^|\/)(Copying\.txt|OFL\.txt|SOURCE\.md)$/;
+const NOT_CACHED = /^(sw\.js|robots\.txt)$|(^|\/)(Copying\.txt|OFL\.txt|SOURCE\.md|CHESSJS-SOURCE\.md|chess\.js\.LICENSE\.txt)$/;
 
 const sw = readFileSync(join(SITE, 'sw.js'), 'utf8');
 if (!/^const VERSION = 'dev';$/m.test(sw)) problems.push("sw.js: missing the line `const VERSION = 'dev';` that the deploy workflow stamps");
@@ -35,6 +42,7 @@ for (const f of listed) {
   if (f === './') continue;
   if (!existsSync(join(SITE, f))) problems.push(`sw.js lists ${f}, which does not exist`);
 }
+if (listed.some((f) => f === 'sw.js' || f.endsWith('/sw.js'))) problems.push('sw.js lists itself in FILES (the service worker must not cache itself)');
 const listedSet = new Set(listed);
 for (const f of walk(SITE)) {
   if (NOT_CACHED.test(f)) continue;
@@ -52,6 +60,59 @@ const manifest = JSON.parse(readFileSync(join(SITE, 'manifest.webmanifest'), 'ut
 for (const icon of manifest.icons || []) {
   if (!existsSync(join(SITE, icon.src))) problems.push(`manifest icon ${icon.src} does not exist`);
 }
+
+// The page must stay out of search results.
+if (!/<meta\s[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(html) && !/<meta\s[^>]*content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(html)) {
+  problems.push('index.html: the <meta name="robots" content="noindex, ..."> tag is missing');
+}
+
+// Vendored files: unmodified copies, checked against the checksum in each note,
+// with the license text next to them.
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+function sha256(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+function checkNote(noteRel, packageName, files) {
+  const note = join(SITE, ...noteRel.split('/'));
+  if (!existsSync(note)) {
+    problems.push(`${noteRel} is missing`);
+    return;
+  }
+  const text = readFileSync(note, 'utf8');
+  const sums = new Map();
+  for (const m of text.matchAll(/^([0-9a-f]{64})  (\S+)[ \t]*$/gm)) sums.set(m[2], m[1]);
+  const want = pkg.devDependencies && pkg.devDependencies[packageName];
+  if (!want || !text.includes(`${packageName}@${want}`)) problems.push(`${noteRel} does not name ${packageName}@${want || '(version in package.json)'}`);
+  for (const [name, rel] of files) {
+    const full = join(SITE, ...rel.split('/'));
+    if (!existsSync(full)) problems.push(`${rel} is missing`);
+    else if (!sums.has(name)) problems.push(`${noteRel} has no checksum for ${name}`);
+    else if (sha256(full) !== sums.get(name)) problems.push(`${rel} does not match the checksum in ${noteRel}`);
+  }
+}
+checkNote('vendor/stockfish/SOURCE.md', 'stockfish', [
+  ['stockfish-18-lite-single.js', 'vendor/stockfish/stockfish-18-lite-single.js'],
+  ['stockfish-18-lite-single.wasm', 'vendor/stockfish/stockfish-18-lite-single.wasm'],
+]);
+checkNote('vendor/CHESSJS-SOURCE.md', 'chess.js', [['chess.js', 'vendor/chess.js']]);
+for (const [rel, needle] of [
+  ['vendor/stockfish/Copying.txt', 'GNU GENERAL PUBLIC LICENSE'],
+  ['vendor/fonts/OFL.txt', 'SIL OPEN FONT LICENSE'],
+  ['vendor/chess.js.LICENSE.txt', 'Redistribution and use in source and binary forms'],
+]) {
+  const full = join(SITE, ...rel.split('/'));
+  if (!existsSync(full)) problems.push(`license file ${rel} is missing`);
+  else if (!readFileSync(full, 'utf8').toUpperCase().includes(needle.toUpperCase())) problems.push(`license file ${rel} does not look like its license text`);
+}
+// Where the package is installed, the shipped license must be its LICENSE file.
+const pkgLicense = join(ROOT, 'node_modules', 'chess.js', 'LICENSE');
+const shippedLicense = join(SITE, 'vendor', 'chess.js.LICENSE.txt');
+if (existsSync(pkgLicense) && existsSync(shippedLicense) && sha256(pkgLicense) !== sha256(shippedLicense)) {
+  problems.push('vendor/chess.js.LICENSE.txt differs from node_modules/chess.js/LICENSE');
+}
+
+// The deploy workflow keeps its release rules.
+for (const f of checkWorkflowDir(join(ROOT, '.github', 'workflows'), pkg)) problems.push(`workflow ${f.rule}: ${f.msg}`);
 
 // The storage namespace of the live address must stay `chess-trainer` (PLAN 2.4).
 const { namespaceFor } = await import('../site/js/core/storage.js');

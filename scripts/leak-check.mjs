@@ -19,7 +19,9 @@
 //     come from the repo's own .git/config,
 //   - the origin fetch or push URL holds a user or a token,
 //   - any image file is added or changed outside site/icons/ (by extension or
-//     by the first bytes of the file).
+//     by the first bytes of the file); site/icons/ is matched case-sensitively,
+//   - a file object in the range is missing from the repository (a submodule
+//     entry is not a file object and is not reported).
 //
 // Private patterns (names, addresses, host names) live only in the git-ignored
 // _private/leak-patterns.txt: one pattern per line, plain text, any case; blank
@@ -108,7 +110,9 @@ function looksLikeImage(head) {
   return false;
 }
 
-// First bytes of each commit:path blob, from one git call. Returns null on failure.
+// First bytes of each commit:path blob, from one git call. Returns null on
+// failure, else one { head, missing } per spec (`missing` when git has no such
+// object; the caller decides whether that is allowed).
 function sniffHeads(repo, specs) {
   if (specs.length === 0) return [];
   const r = spawnSync('git', ['--no-replace-objects', 'cat-file', '--batch'], {
@@ -127,13 +131,18 @@ function sniffHeads(repo, specs) {
     const parts = buf.toString('latin1', pos, nl).split(' ');
     pos = nl + 1;
     if (parts[parts.length - 1] === 'missing') {
-      heads.push(Buffer.alloc(0));
+      heads.push({ head: Buffer.alloc(0), missing: true });
+      continue;
+    }
+    if (parts[parts.length - 1] === 'submodule') {
+      // A submodule entry: git prints "<sha> submodule" and no content follows.
+      heads.push({ head: Buffer.alloc(0), missing: false });
       continue;
     }
     if (parts.length < 3) return null;
     const size = Number(parts[parts.length - 1]);
     if (!Number.isFinite(size)) return null;
-    heads.push(parts[parts.length - 2] === 'blob' ? buf.subarray(pos, pos + Math.min(size, 16)) : Buffer.alloc(0));
+    heads.push({ head: parts[parts.length - 2] === 'blob' ? buf.subarray(pos, pos + Math.min(size, 16)) : Buffer.alloc(0), missing: false });
     pos += size + 1;
   }
   return heads;
@@ -275,7 +284,7 @@ export function runCheck(repo) {
               if (p.startsWith('_private/')) add('private-folder-in-range', `commit ${short} ${label}`);
               if (status[0] !== 'D') {
                 for (const [cls, re] of NAME_CLASSES) if (re.test(p)) add(cls, `commit ${short} ${label}`);
-                const inIcons = p.toLowerCase().startsWith(ICONS_DIR);
+                const inIcons = p.startsWith(ICONS_DIR); // case-sensitive: git paths are
                 if (IMAGE_EXT.test(p) && !inIcons) add('image-outside-icons', `commit ${short} ${label}`);
                 if (!inIcons && !sniffed.has(p)) {
                   sniffed.add(p);
@@ -315,7 +324,15 @@ export function runCheck(repo) {
         // Image signatures in the first bytes of added or changed files.
         const heads = sniffHeads(repo, sniffSpecs);
         if (!heads) add('commit-unreadable', 'file signatures could not be read');
-        else heads.forEach((head, i) => looksLikeImage(head) && add('image-outside-icons', `commit ${sniffMeta[i].short} ${sniffMeta[i].label}`));
+        else {
+          heads.forEach(({ head, missing }, i) => {
+            const m = sniffMeta[i];
+            if (missing) add('commit-unreadable', `commit ${m.short} ${m.label} object is missing`);
+            else if (looksLikeImage(head)) {
+              add('image-outside-icons', `commit ${m.short} ${m.label}`);
+            }
+          });
+        }
 
         // Tags that point into the range. Records end with a NUL.
         const tags = git(repo, [
@@ -351,7 +368,7 @@ export function runCheck(repo) {
 
     // 5. Images already tracked outside site/icons/ (listed, not failed).
     for (const p of tracked) {
-      if (IMAGE_EXT.test(p) && !p.toLowerCase().startsWith(ICONS_DIR)) info.push(`tracked image outside site/icons/: ${pathLabel(p)}`);
+      if (IMAGE_EXT.test(p) && !p.startsWith(ICONS_DIR)) info.push(`tracked image outside site/icons/: ${pathLabel(p)}`);
     }
   } catch (e) {
     add('check-error', `the check could not finish (${e && e.code ? e.code : 'unexpected error'})`);
@@ -408,6 +425,10 @@ function selfTest(part, parts) {
   };
   const utf16 = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+  const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1');
+  const WEBP = Buffer.concat([Buffer.from('RIFF', 'latin1'), Buffer.from([0x24, 0x00, 0x00, 0x00]), Buffer.from('WEBPVP8 ', 'latin1')]);
+  const FTYP = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypheic', 'latin1'), Buffer.from([0x00, 0x00, 0x00, 0x00])]);
 
   // One made-up template repo (base commit on main, origin/main, a work branch,
   // the allowed identity); each case gets a fast copy of it. The origin address
@@ -643,6 +664,75 @@ function selfTest(part, parts) {
       expect: [['image-outside-icons', /data\.bin/]],
     },
     {
+      name: 'a JPEG renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', JPEG);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a GIF renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', GIF);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a WEBP renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', WEBP);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a HEIC or MP4 (ftyp) renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', FTYP);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a PNG renamed to .bin under site/Icons (wrong case is not the icons folder)',
+      setup: (c) => {
+        c.write('site/Icons/data.bin', PNG);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a .png under site/ICONS (wrong case is not the icons folder)',
+      setup: (c) => {
+        c.write('site/ICONS/stray.png', PNG);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /stray\.png/]],
+    },
+    {
+      name: 'a file object missing from the repository is reported',
+      setup: (c) => {
+        c.write('site/data.bin', 'made-up bytes for a blob that will be lost\n');
+        c.commit('Add a file');
+        const sha = c.sh('rev-parse', 'HEAD:site/data.bin');
+        fs.rmSync(path.join(c.repo, '.git', 'objects', sha.slice(0, 2), sha.slice(2)));
+      },
+      expect: [
+        ['commit-unreadable', /data\.bin object is missing/],
+        ['commit-unreadable', /content/], // git cannot read the blob for the diff either
+      ],
+    },
+    {
+      name: 'a submodule entry is not reported as a missing object',
+      setup: (c) => {
+        c.sh('update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},vendor-sub`);
+        c.sh('commit', '-q', '-m', 'Add a submodule');
+      },
+      expect: [],
+    },
+    {
       name: 'a PDF by extension',
       setup: (c) => {
         c.write('site/paper.pdf', 'not really a pdf\n');
@@ -794,9 +884,11 @@ function selfTest(part, parts) {
   ];
 
   let failed = 0;
+  let ran = 0;
   try {
     for (const [index, tc] of cases.entries()) {
       if (index % parts !== part) continue;
+      ran++;
       let result;
       try {
         result = fixture(tc.setup);
@@ -830,38 +922,124 @@ function selfTest(part, parts) {
       }
     }
   }
-  console.log(`PART-DONE ${failed} ${cases.filter((_, i) => i % parts === part).length}`);
+  // failed, cases run, cases listed for this part, cases listed in all
+  console.log(`PART-DONE ${failed} ${ran} ${cases.filter((_, i) => i % parts === part).length} ${cases.length}`);
   return failed;
 }
 
 // Splits the self-test over a few child processes so it stays fast.
-function selfTestAll() {
+const PART_LIMIT_MS = 5 * 60 * 1000; // one part takes well under a minute
+
+// Runs one child process with a time limit. Resolves once, never rejects, and
+// never waits past the limit: { out, code, error, timedOut }.
+function runChild(cmd, args, limitMs) {
+  return new Promise((resolve) => {
+    let out = '';
+    let error = null;
+    let timedOut = false;
+    let done = false;
+    let timer = null;
+    const finish = (code) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ out, code, error, timedOut });
+    };
+    let child;
+    try {
+      child = spawn(cmd, args, { windowsHide: true });
+    } catch (e) {
+      error = e;
+      finish(null);
+      return;
+    }
+    timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        child.kill();
+      } catch {
+        /* the child is already gone */
+      }
+      finish(null);
+    }, limitMs);
+    child.on('error', (e) => {
+      error = e;
+      finish(null);
+    });
+    if (child.stdout) child.stdout.on('data', (d) => (out += d));
+    if (child.stderr) child.stderr.on('data', (d) => (out += d));
+    child.on('close', (code) => finish(code));
+  });
+}
+
+// Turns each part's result into one summary. A part that did not start, ran
+// out of time, printed no result line, or ran fewer cases than it listed is a
+// failure; the cases run across all parts must equal the cases listed.
+export function summarizeParts(results) {
+  const problems = [];
+  let failed = 0;
+  let ran = 0;
+  const totals = new Set();
+  results.forEach((res, k) => {
+    if (res.error) return problems.push(`part ${k}: could not start`);
+    if (res.timedOut) return problems.push(`part ${k}: ran out of time`);
+    const m = res.out.match(/^PART-DONE (\d+) (\d+) (\d+) (\d+)\s*$/m);
+    if (!m) return problems.push(`part ${k}: ended without a result line`);
+    const [f, r, listed, total] = m.slice(1).map(Number);
+    failed += f;
+    ran += r;
+    totals.add(total);
+    if (r !== listed) problems.push(`part ${k}: ran ${r} of the ${listed} cases it lists`);
+    if (res.code !== 0 && f === 0) problems.push(`part ${k}: exited with code ${res.code} and no failed case`);
+  });
+  if (totals.size !== 1) problems.push('the parts disagree on how many cases are listed');
+  else if (ran !== [...totals][0]) problems.push(`cases run (${ran}) do not equal cases listed (${[...totals][0]})`);
+  return { failed: failed + problems.length, ran, problems };
+}
+
+// Proves the harness itself: a hung child is stopped, a child that cannot
+// start is reported, and a short or lopsided run is a failure.
+async function harnessChecks() {
+  const lines = [];
+  let bad = 0;
+  const check = (ok, name) => {
+    if (!ok) bad++;
+    lines.push(`${ok ? 'ok  ' : 'FAIL'} harness: ${name}`);
+  };
+  const t0 = Date.now();
+  const hung = await runChild(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], 400);
+  check(hung.timedOut === true && Date.now() - t0 < 3500, 'a hung child is stopped at the time limit');
+  const none = await runChild('chess-leakcheck-no-such-program', [], 3000);
+  check(none.error !== null && none.timedOut === false, 'a child that cannot start is reported, not waited on');
+  const part = (f, r, l, t, code = 0) => ({ out: `PART-DONE ${f} ${r} ${l} ${t}\n`, code, error: null, timedOut: false });
+  const ok4 = [part(0, 3, 3, 12), part(0, 3, 3, 12), part(0, 3, 3, 12), part(0, 3, 3, 12)];
+  check(summarizeParts(ok4).problems.length === 0 && summarizeParts(ok4).failed === 0, 'four complete parts pass');
+  check(summarizeParts([...ok4.slice(0, 3), { out: 'crash\n', code: 1, error: null, timedOut: false }]).failed > 0, 'a part with no result line fails');
+  check(summarizeParts([part(0, 2, 3, 12), ...ok4.slice(1)]).failed > 0, 'a part that ran fewer cases than it lists fails');
+  check(summarizeParts([part(0, 2, 3, 12), part(0, 4, 3, 12), ...ok4.slice(2)]).failed > 0, 'a short part is not hidden by another part that ran extra');
+  check(summarizeParts([part(0, 3, 3, 13), ...ok4.slice(1)]).failed > 0, 'parts that disagree on the case count fail');
+  check(summarizeParts([part(0, 3, 3, 11), part(0, 3, 3, 11), part(0, 3, 3, 11), part(0, 3, 3, 11)]).failed > 0, 'cases run that do not equal cases listed fail');
+  check(summarizeParts([...ok4.slice(0, 3), { ...ok4[3], timedOut: true }]).failed > 0, 'a part that ran out of time fails');
+  check(summarizeParts([...ok4.slice(0, 3), { ...ok4[3], error: new Error('x') }]).failed > 0, 'a part that could not start fails');
+  return { lines, bad };
+}
+
+async function selfTestAll() {
   const parts = 4;
   const started = Date.now();
   const file = fileURLToPath(import.meta.url);
-  const outs = Array.from({ length: parts }, () => '');
-  let open = parts;
-  let failed = 0;
-  let total = 0;
-  for (let k = 0; k < parts; k++) {
-    const child = spawn(process.execPath, [file, `--self-test-part=${k}/${parts}`], { windowsHide: true });
-    child.stdout.on('data', (d) => (outs[k] += d));
-    child.stderr.on('data', (d) => (outs[k] += d));
-    child.on('close', (code) => {
-      const m = outs[k].match(/PART-DONE (\d+) (\d+)/);
-      if (!m || code !== 0 && Number(m[1]) === 0) failed++;
-      if (m) {
-        failed += Number(m[1]);
-        total += Number(m[2]);
-      }
-      if (--open === 0) {
-        for (const o of outs) process.stdout.write(o.replace(/PART-DONE .*\n?/, ''));
-        const secs = ((Date.now() - started) / 1000).toFixed(1);
-        console.log(failed ? `self-test: ${failed} failed (${secs}s)` : `self-test: all ${total} cases passed (${secs}s)`);
-        process.exit(failed ? 1 : 0);
-      }
-    });
-  }
+  const results = await Promise.all(
+    Array.from({ length: parts }, (_, k) => runChild(process.execPath, [file, `--self-test-part=${k}/${parts}`], PART_LIMIT_MS)),
+  );
+  for (const r of results) process.stdout.write(r.out.replace(/^PART-DONE .*\n?/m, ''));
+  const sum = summarizeParts(results);
+  for (const p of sum.problems) console.log(`FAIL harness: ${p}`);
+  const h = await harnessChecks();
+  for (const l of h.lines) console.log(l);
+  const failed = sum.failed + h.bad;
+  const secs = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(failed ? `self-test: ${failed} failed (${secs}s)` : `self-test: all ${sum.ran} cases and ${h.lines.length} harness checks passed (${secs}s)`);
+  process.exit(failed ? 1 : 0);
 }
 
 // --------------------------------------------------------------------- main
@@ -873,7 +1051,10 @@ function main() {
     process.exit(selfTest(k, n) === 0 ? 0 : 1);
   }
   if (process.argv.includes('--self-test')) {
-    selfTestAll();
+    selfTestAll().catch(() => {
+      console.log('self-test: the harness itself failed');
+      process.exit(1);
+    });
     return;
   }
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
