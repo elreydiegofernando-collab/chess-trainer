@@ -7,7 +7,7 @@
 //   3. a killed worker rejects waiting searches, and the next search restarts it
 //   4. an engine that ignores `stop` is restarted and the search rejects
 //   5. strength options are reset before a coach search; the hash is cleared
-//      before bot and grading searches
+//      before every search (bot, coach and grade)
 //   6. the same 1400 bot position 5 times: RECORDED, not a pass mark
 import { mkdtempSync, mkdirSync, copyFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +56,7 @@ async function rejects(p) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // A hang must fail, not freeze: every section has a time limit, and the whole
-// run has a watchdog. Limits are far above the normal times (about 4 s in all).
+// run has a watchdog. Both limits are far above the normal times.
 const SECTION_LIMIT = 20000;
 const RUN_LIMIT = 90000;
 const watchdog = setTimeout(() => {
@@ -127,12 +127,13 @@ await section('stop grace', async () => {
   const t0 = Date.now();
   const err = await rejects(hung.search(MIDDLE, { nodes: 2e9, capMs: 200, kind: 'grade' }));
   const ms = Date.now() - t0;
-  check('no answer 2 s after stop: the search rejects', !!err && ms >= 2000 && ms < 4000, (err && err.message) + ', ' + ms + ' ms');
+  // The cap (200 ms) plus the 2 s stop grace is 2200 ms at the earliest.
+  check('no answer 2 s after stop: the search rejects', !!err && ms >= 2200 && ms < 4000, (err && err.message) + ', ' + ms + ' ms');
   check('the hung engine was torn down', hung.isReady() === false);
   hung.kill('done');
 });
 
-// 5. Hash cleared before bot and grading searches; strength reset before coach searches.
+// 5. Hash cleared before every search; strength reset before coach searches.
 await section('options', async () => {
   const e2 = createEngine(loggingTransport(), true);
   sent.length = 0;
