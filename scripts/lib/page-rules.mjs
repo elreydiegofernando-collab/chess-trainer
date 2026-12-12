@@ -3,11 +3,18 @@
 //
 //   checkHtml(html)            the CSP meta (first in <head>, exactly PRD 10, no
 //                              'unsafe-), the referrer meta, no inline script,
-//                              no <style>, no style or on...= attribute
+//                              no <style>, no style or on...= attribute, no
+//                              javascript: href or src, <meta charset> in the
+//                              first 1024 bytes
 //   checkJs(files, allowList)  banned markup-writing and code-building calls in
 //                              site/js/, except the files listed by path
 //
+//   checkHtmlFiles(files)      checkHtml on each page of a list
+//   checkSiteHtml(siteDir)     the same on every .html file under site/
+//
 // Each returns an array of problem messages (empty when the page is fine).
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 
 // PRD 10, word for word. `script-src` may also hold 'wasm-unsafe-eval' (only if
 // Safari blocks the engine), and nothing else.
@@ -66,9 +73,20 @@ function parseCsp(content) {
   return out;
 }
 
+// A link that runs code. Tabs, newlines, spaces and numeric or named character
+// references inside the scheme are ignored by browsers, so they are ignored here too.
+function isJavascriptUrl(value) {
+  const decoded = String(value)
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+    .replace(/&(?:Tab|NewLine);?/gi, '')
+    .replace(/&colon;?/gi, ':');
+  return /^javascript:/i.test(decoded.replace(/[\x00-\x20]/g, ''));
+}
+
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-export function checkHtml(htmlRaw) {
+export function checkHtml(htmlRaw, file = 'index.html') {
   const problems = [];
   const html = stripComments(htmlRaw);
   const tags = parseTags(html);
@@ -77,51 +95,81 @@ export function checkHtml(htmlRaw) {
   const headAt = tags.findIndex((t) => t.name === 'head');
   const first = headAt >= 0 ? tags[headAt + 1] : undefined;
   const isCsp = (t) => t && t.name === 'meta' && (t.attrs.get('http-equiv') || '').toLowerCase() === 'content-security-policy';
-  if (!isCsp(first)) problems.push('index.html: the Content-Security-Policy <meta> must be the first tag in <head>');
+  if (!isCsp(first)) problems.push(`${file}: the Content-Security-Policy <meta> must be the first tag in <head>`);
 
   const csps = tags.filter(isCsp);
-  if (csps.length === 0) problems.push('index.html: the Content-Security-Policy <meta> is missing');
+  if (csps.length === 0) problems.push(`${file}: the Content-Security-Policy <meta> is missing`);
   for (const t of csps) {
     const content = t.attrs.get('content') || '';
-    if (/'unsafe-/i.test(content)) problems.push("index.html: the CSP holds an 'unsafe-... source (never 'unsafe-inline' or 'unsafe-eval')");
+    if (/'unsafe-/i.test(content)) problems.push(`${file}: the CSP holds an 'unsafe-... source (never 'unsafe-inline' or 'unsafe-eval')`);
     const got = parseCsp(content);
     for (const [name, want] of Object.entries(REQUIRED_CSP)) {
       const have = got.get(name);
       if (!have) {
-        problems.push(`index.html: the CSP is missing ${name} (PRD 10)`);
+        problems.push(`${file}: the CSP is missing ${name} (PRD 10)`);
         continue;
       }
       const okScript = name === 'script-src' && same(have, ["'self'", "'wasm-unsafe-eval'"]);
-      if (!same(have, want) && !okScript) problems.push(`index.html: the CSP ${name} is "${have.join(' ')}", PRD 10 says "${want.join(' ')}"`);
+      if (!same(have, want) && !okScript) problems.push(`${file}: the CSP ${name} is "${have.join(' ')}", PRD 10 says "${want.join(' ')}"`);
     }
     for (const name of got.keys()) {
-      if (!(name in REQUIRED_CSP)) problems.push(`index.html: the CSP has a directive PRD 10 does not list: ${name}`);
+      if (!(name in REQUIRED_CSP)) problems.push(`${file}: the CSP has a directive PRD 10 does not list: ${name}`);
     }
   }
-  if (/'unsafe-/i.test(html) && csps.length === 0) problems.push("index.html: an 'unsafe-... source appears on the page");
+  if (/'unsafe-/i.test(html) && csps.length === 0) problems.push(`${file}: an 'unsafe-... source appears on the page`);
 
   // Referrer policy.
   if (!tags.some((t) => t.name === 'meta' && t.attrs.get('name') === 'referrer' && /^(no-referrer|same-origin)$/i.test(t.attrs.get('content') || ''))) {
-    problems.push('index.html: the <meta name="referrer"> tag is missing (no-referrer)');
+    problems.push(`${file}: the <meta name="referrer"> tag is missing (no-referrer)`);
   }
 
   // No inline script, no inline style, no event attributes.
   for (const t of tags) {
     if (t.name === 'script') {
-      if (!t.attrs.has('src')) problems.push('index.html: an inline <script> (every script must be a file)');
+      if (!t.attrs.has('src')) problems.push(`${file}: an inline <script> (every script must be a file)`);
       else {
         const close = html.indexOf('</script', t.end);
-        if (close >= 0 && html.slice(t.end, close).trim() !== '') problems.push('index.html: a <script src> that also holds inline code');
+        if (close >= 0 && html.slice(t.end, close).trim() !== '') problems.push(`${file}: a <script src> that also holds inline code`);
       }
     }
-    if (t.name === 'style') problems.push('index.html: a <style> tag (styles live in site/css/)');
+    if (t.name === 'style') problems.push(`${file}: a <style> tag (styles live in site/css/)`);
     for (const name of t.attrs.keys()) {
-      if (name === 'style') problems.push(`index.html: an inline style attribute on <${t.name}>`);
-      if (/^on/.test(name)) problems.push(`index.html: an event attribute (${name}) on <${t.name}>`);
-      if (name === 'srcdoc') problems.push(`index.html: a srcdoc attribute on <${t.name}>`);
+      if (name === 'style') problems.push(`${file}: an inline style attribute on <${t.name}>`);
+      if (/^on/.test(name)) problems.push(`${file}: an event attribute (${name}) on <${t.name}>`);
+      if (name === 'srcdoc') problems.push(`${file}: a srcdoc attribute on <${t.name}>`);
+      if ((name === 'href' || name === 'src') && isJavascriptUrl(t.attrs.get(name))) problems.push(`${file}: a javascript: URL in ${name} on <${t.name}>`);
     }
   }
+
+  // <meta charset> must sit inside the first 1024 bytes, or a browser may guess the encoding.
+  const head = Buffer.from(htmlRaw, 'utf8').subarray(0, 1024).toString('latin1');
+  const headLive = head.replace(/<!--[\s\S]*?-->/g, '').replace(/<!--[\s\S]*$/, '');
+  if (!/<meta\s[^>]*\bcharset\s*=/i.test(headLive)) problems.push(`${file}: <meta charset> must appear within the first 1024 bytes`);
   return problems;
+}
+
+// htmlFiles: [{ path: 'index.html', text }]. Each page gets the same rules.
+export function checkHtmlFiles(htmlFiles) {
+  const problems = [];
+  if (htmlFiles.length === 0) problems.push('site: no .html file found');
+  for (const f of htmlFiles) problems.push(...checkHtml(f.text, f.path));
+  return problems;
+}
+
+// Every .html file under the site folder (not only index.html). Depth and file
+// count are capped. `siteDir` is a folder path.
+export function checkSiteHtml(siteDir) {
+  const found = [];
+  const walk = (dir, depth) => {
+    if (depth > 8 || found.length > 500) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (/\.html?$/i.test(entry.name)) found.push({ path: relative(siteDir, full).split(sep).join('/'), text: readFileSync(full, 'utf8') });
+    }
+  };
+  walk(siteDir, 0);
+  return checkHtmlFiles(found);
 }
 
 // files: [{ path: 'js/ui/text.js', text }]

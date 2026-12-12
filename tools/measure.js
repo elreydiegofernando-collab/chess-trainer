@@ -3,9 +3,13 @@
 // How to use: open the app in Chrome, open the console (F12), paste this whole
 // file, press Enter. Do it again after each screen or state (light and dark).
 //
-// It prints two lists and returns { text, targets }:
-//   text:    visible text under 16 px, except inside the closed list the owner
-//            approved: .chip, .tab-label, .coord, .badge. The goal is 0 rows.
+// It prints three lists and returns { text, small, targets }:
+//   text:    visible text under 16 px, except on an element that itself has one
+//            of the closed-list classes the owner approved: .chip, .tab-label,
+//            .coord, .badge (text inside a child of one is still checked).
+//            The goal is 0 rows.
+//   small:   text on those closed-list elements that is under 14 px. The goal is
+//            0 rows.
 //   targets: buttons and links smaller than 44 x 44, for a second look. (A row
 //            is not always wrong: the spec lists exceptions, for example the
 //            board squares. Read each one.)
@@ -35,6 +39,7 @@
   }
 
   var text = [];
+  var small = [];
   var targets = [];
   var all = document.body.querySelectorAll('*');
   for (var i = 0; i < all.length; i++) {
@@ -43,7 +48,12 @@
     var own = ownText(node);
     if (own) {
       var size = parseFloat(getComputedStyle(node).fontSize);
-      if (size < 16 && !node.closest(ALLOWED)) text.push({ size: size, element: describe(node), text: own.slice(0, 40) });
+      var row = { size: size, element: describe(node), text: own.slice(0, 40) };
+      if (node.matches(ALLOWED)) {
+        if (size < 14) small.push(row);
+      } else if (size < 16) {
+        text.push(row);
+      }
     }
     if (node.matches('button, a[href], [role="button"], [role="switch"], [role="tab"]')) {
       var r = node.getBoundingClientRect();
@@ -53,9 +63,11 @@
     }
   }
 
-  console.log('Text under 16 px (outside .chip, .tab-label, .coord, .badge): ' + text.length + ' rows');
+  console.log('Text under 16 px (not on a .chip, .tab-label, .coord or .badge element itself): ' + text.length + ' rows');
   if (text.length) console.table(text);
+  console.log('Closed-list text under 14 px (.chip, .tab-label, .coord, .badge): ' + small.length + ' rows');
+  if (small.length) console.table(small);
   console.log('Targets under 44 x 44 (read each one against the spec exceptions): ' + targets.length + ' rows');
   if (targets.length) console.table(targets);
-  return { text: text, targets: targets };
+  return { text: text, small: small, targets: targets };
 })();

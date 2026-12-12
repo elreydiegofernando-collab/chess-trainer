@@ -15,7 +15,7 @@ export function buildSettings(body, { getSettings, setSetting }) {
     const rows = ROWS.map((r) => {
       const buttons = r.options.map(([value, text]) => {
         const on = s[r.key] === value;
-        const b = el('button', { type: 'button', class: on ? 'btn sm on' : 'btn sm', 'aria-pressed': on ? 'true' : 'false' }, (on ? '✓ ' : '') + text);
+        const b = el('button', { type: 'button', class: on ? 'btn sm on' : 'btn sm', 'aria-pressed': on ? 'true' : 'false' }, on ? el('span', { 'aria-hidden': 'true' }, '✓') : null, (on ? ' ' : '') + text);
         b.addEventListener('click', () => {
           setSetting(r.key, value);
           draw();

@@ -15,8 +15,9 @@
   background: var(--band);
 }
 
-/* On a phone the tab bar sits under the screen area (it comes first in the page so a
-   keyboard reaches it first, as on the laptop rail). */
+/* On a phone the tab bar sits under the screen area. It comes after the screen in the
+   page, so the keyboard and screen readers reach it in the order it looks. On a laptop
+   the rail is moved to the left with `order` (see the 900 px block below). */
 .tabbar {
   order: 3;
 }

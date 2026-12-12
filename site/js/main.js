@@ -11,7 +11,7 @@ import { createRouter } from './ui/router.js';
 import { TABS, createTabbar } from './ui/tabbar.js';
 import { createSheetHost } from './ui/sheet.js';
 import { createToast } from './ui/toast.js';
-import { applyAppearance } from './ui/appearance.js';
+import { applyAppearance, startAppearance } from './ui/appearance.js';
 import { buildSettings } from './ui/settings-sheet.js';
 
 const byId = (id) => document.getElementById(id);
@@ -34,12 +34,8 @@ try {
 } catch (_) {
   store = null; // storage is turned off in this browser; settings last until reload
 }
-let settings = defaultSettings();
-if (store) {
-  const r = store.read('v2.settings');
-  if (r.status === 'ok') settings = r.value;
-}
-applyAppearance(document.documentElement, settings);
+// A good read is applied. Any other result leaves the classes boot.js set (see startAppearance).
+let settings = startAppearance(document.documentElement, store ? store.read('v2.settings') : null, defaultSettings());
 
 const SETTING_KEYS = ['theme', 'textSize'];
 function setSetting(key, value) {
@@ -87,7 +83,7 @@ function placeholderHome(tab) {
 
 // Placeholder second-level screen (T08 only): tab bar hidden, a Back button, and a sheet to try.
 function placeholderSample() {
-  const back = el('button', { type: 'button', class: 'back' }, '‹ Back');
+  const back = el('button', { type: 'button', class: 'back' }, el('span', { 'aria-hidden': 'true' }, '‹'), ' Back');
   back.addEventListener('click', () => router.back());
   const sheet = el('button', { type: 'button', class: 'btn main-btn' }, 'Open settings');
   sheet.addEventListener('click', () => router.openSheet('settings'));

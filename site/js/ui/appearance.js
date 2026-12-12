@@ -20,3 +20,21 @@ export function applyAppearance(root, settings) {
   root.classList.remove(...Object.values(THEME_CLASS), ...Object.values(SIZE_CLASS));
   root.classList.add(c.theme, c.size);
 }
+
+// Startup: apply the saved settings only after a good read. When the read is not
+// good (a bad or unknown field, a newer format, storage blocked, nothing saved)
+// the classes js/boot.js already set stay as they are, so a page that painted dark
+// does not flip to light. The returned settings start from what the page shows, so
+// a later change of one setting does not undo the other.
+export function startAppearance(root, readResult, defaults) {
+  if (readResult && readResult.status === 'ok') {
+    applyAppearance(root, readResult.value);
+    return readResult.value;
+  }
+  const list = root.classList;
+  return {
+    ...defaults,
+    theme: list.contains(THEME_CLASS.dark) ? 'dark' : 'light',
+    textSize: list.contains(SIZE_CLASS.large) ? 'large' : 'normal',
+  };
+}

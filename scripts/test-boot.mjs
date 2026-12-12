@@ -15,8 +15,10 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { checkHtml, checkJs, BANNED_CALLS, BANNED_CALL_ALLOW_LIST } from './lib/page-rules.mjs';
-import { classesFor, THEME_CLASS, SIZE_CLASS } from '../site/js/ui/appearance.js';
+import { checkHtml, checkHtmlFiles, checkSiteHtml, checkJs, BANNED_CALLS, BANNED_CALL_ALLOW_LIST } from './lib/page-rules.mjs';
+import { classesFor, startAppearance, THEME_CLASS, SIZE_CLASS } from '../site/js/ui/appearance.js';
+import { createStorage, namespaceFor } from '../site/js/core/storage.js';
+import { defaultSettings } from '../site/js/core/schema.js';
 
 const SITE = fileURLToPath(new URL('../site/', import.meta.url));
 const BOOT_SRC = readFileSync(join(SITE, 'js', 'boot.js'), 'utf8');
@@ -139,11 +141,106 @@ await test('boot: one bad value does not spoil the good one next to it', () => {
   assert.deepEqual(runBoot({ raw: '{"theme":"<b>","textSize":"large"}' }).classes, ['theme-light', 'text-large']);
 });
 
-await test('boot: reads the key of the live address and of localhost', () => {
-  assert.deepEqual(runBoot({ raw: null, pathname: '/chess-trainer/' }).keysAsked, ['chessTrainer:chess-trainer:v2.settings']);
-  assert.deepEqual(runBoot({ raw: null, pathname: '/' }).keysAsked, ['chessTrainer:local:v2.settings']);
-  assert.deepEqual(runBoot({ raw: null, pathname: '/index.html' }).keysAsked, ['chessTrainer:local:v2.settings']);
-  assert.deepEqual(runBoot({ raw: null, pathname: '/chess trainer/' }).keysAsked, ['chessTrainer:other:v2.settings']);
+await test('boot: reads the same key as storage.js, over a list of paths', () => {
+  const paths = [
+    '/', '/index.html', '/chess-trainer/', '/chess-trainer', '/chess-trainer/index.html', '/chess-trainer/a/b/',
+    '/sub/folder/', '/sub', '/my.app/', '/my.app', '/a.b/index.html', '/chess%20trainer/', '/chess trainer/', '/caf%C3%A9/',
+    '/é/', '/UPPER/', '/under_score/', '/' + 'x'.repeat(64) + '/', '/' + 'x'.repeat(65) + '/', '//', '',
+  ];
+  for (const pathname of paths) {
+    const want = namespaceFor(pathname) + 'v2.settings';
+    assert.deepEqual(runBoot({ raw: null, pathname }).keysAsked, [want], JSON.stringify(pathname));
+  }
+  assert.equal(namespaceFor('/chess-trainer/'), 'chessTrainer:chess-trainer:');
+  assert.equal(namespaceFor('/'), 'chessTrainer:local:');
+  assert.equal(namespaceFor('/chess%20trainer/'), 'chessTrainer:other:');
+});
+
+// ---------------------------------------------------------------- main.js startup: boot.js's classes stay unless the read is good
+
+function fakePage(initial) {
+  const set = new Set(initial);
+  return {
+    set,
+    classList: {
+      add: (...c) => c.forEach((x) => set.add(x)),
+      remove: (...c) => c.forEach((x) => set.delete(x)),
+      contains: (c) => set.has(c),
+    },
+  };
+}
+// What main.js does at startup: boot.js paints from the raw value, then main.js reads through storage.js.
+function startUp(raw, { newer = false, throwsOnRead = false } = {}) {
+  const mem = new Map([['chessTrainer:chess-trainer:v2.settings', raw]]);
+  if (newer) mem.set('chessTrainer:chess-trainer:v2', JSON.stringify({ meta: { format: 99 } }));
+  const backend = {
+    length: 0,
+    key: () => null,
+    getItem: (k) => {
+      if (throwsOnRead) throw new Error('blocked');
+      return mem.has(k) ? mem.get(k) : null;
+    },
+    setItem: (k, v) => mem.set(k, v),
+  };
+  const boot = runBoot({ raw, pathname: '/chess-trainer/' });
+  const page = fakePage(boot.classes);
+  const store = createStorage({ backend, pathname: '/chess-trainer/' });
+  const read = store.read('v2.settings');
+  const settings = startAppearance(page, read, defaultSettings());
+  return { page, read, settings, mem };
+}
+
+await test('main startup: a stored dark value with an unknown field stays dark (the read is not ok)', () => {
+  const r = startUp('{"theme":"dark","foo":1}');
+  assert.equal(r.read.status, 'corrupt');
+  assert.ok(r.page.set.has('theme-dark') && !r.page.set.has('theme-light'), [...r.page.set].join(' '));
+  assert.equal(r.settings.theme, 'dark');
+  // The read moved the bad value to the single v2.corrupt slot.
+  assert.match(r.mem.get('chessTrainer:chess-trainer:v2.corrupt'), /foo/);
+});
+
+await test('main startup: dark and large with a bad field next to them stay dark and large', () => {
+  const r = startUp('{"theme":"dark","textSize":"large","gradesOn":"yes"}');
+  assert.notEqual(r.read.status, 'ok');
+  assert.deepEqual([...r.page.set].sort(), ['text-large', 'theme-dark']);
+  assert.equal(r.settings.textSize, 'large');
+});
+
+await test('main startup: a newer saved format keeps what boot.js painted', () => {
+  const r = startUp('{"theme":"dark","textSize":"large"}', { newer: true });
+  assert.equal(r.read.status, 'newer');
+  assert.deepEqual([...r.page.set].sort(), ['text-large', 'theme-dark']);
+});
+
+await test('main startup: storage that throws on read keeps the classes and gives defaults plus the page look', () => {
+  const r = startUp('{"theme":"dark"}', { throwsOnRead: true });
+  assert.equal(r.read.status, 'blocked');
+  assert.ok(r.page.set.has('theme-dark'));
+  assert.equal(r.settings.gradesOn, true);
+});
+
+await test('main startup: no store at all (null read) keeps the classes', () => {
+  const page = fakePage(['theme-dark', 'text-large']);
+  const s = startAppearance(page, null, defaultSettings());
+  assert.deepEqual([...page.set].sort(), ['text-large', 'theme-dark']);
+  assert.equal(s.theme, 'dark');
+});
+
+await test('main startup: a good read is applied and returned', () => {
+  const r = startUp('{"theme":"dark","textSize":"large"}');
+  assert.equal(r.read.status, 'ok');
+  assert.deepEqual([...r.page.set].sort(), ['text-large', 'theme-dark']);
+  assert.equal(r.settings.theme, 'dark');
+  // Nothing saved: the page keeps light and normal.
+  const none = startUp(null);
+  assert.equal(none.read.status, 'missing');
+  assert.deepEqual([...none.page.set].sort(), ['text-normal', 'theme-light']);
+});
+
+await test('main startup: main.js uses startAppearance and no longer applies defaults over the page', () => {
+  const src = readFileSync(join(SITE, 'js', 'main.js'), 'utf8');
+  assert.match(src, /startAppearance\(document\.documentElement, store \? store\.read\('v2\.settings'\) : null/);
+  assert.equal((src.match(/applyAppearance\(/g) || []).length, 1, 'only setSetting applies a change');
 });
 
 await test('boot: its tables agree with ui/appearance.js, for good and bad values', () => {
@@ -410,6 +507,18 @@ await test('router: a tab remembers its screen; the open tab goes to its first s
   assert.equal(b.idx, 1, 'switching tabs does not pile up history');
 });
 
+await test('router: leaving a tab on a second screen and coming back shows that screen (the memory)', () => {
+  const { b, views, router } = makeRouter();
+  router.selectTab('lessons');
+  router.push('sample');
+  router.selectTab('play');
+  assert.equal(last(views).screen, 'play-home');
+  router.selectTab('lessons');
+  assert.equal(last(views).screen, 'sample', 'the tab went back to where it was left');
+  assert.equal(last(views).tab, 'lessons');
+  assert.equal(b.idx, 2, 'two entries on top of the earlier page, no pile-up');
+});
+
 await test('router: a tab tap is ignored while a sheet is open', () => {
   const { views, router } = makeRouter();
   router.openSheet('settings');
@@ -539,6 +648,78 @@ await test('page rules: a srcdoc attribute fails', () => {
 
 await test('page rules: a comment mentioning script or style does not count, a real one in a comment does not hide', () => {
   assert.deepEqual(checkHtml(swap('<noscript>', '<!-- <script>alert(1)</script> <style>x</style> --><noscript>')), []);
+});
+
+await test('page rules: a javascript: URL in href or src fails, however it is written', () => {
+  const urls = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'java&#x73;cript:alert(1)', 'java&#115;cript&colon;alert(1)', 'java&Tab;script:alert(1)', '&#x6A;avascript:alert(1)'];
+  for (const url of urls) {
+    for (const attr of ['href', 'src']) {
+      const p = checkHtml(swap('<noscript>', `<a ${attr}="${url}">x</a><noscript>`));
+      assert.ok(p.some((m) => /javascript: URL/.test(m)), `${attr}=${url}: ${p.join('\n')}`);
+    }
+  }
+  const unquoted = checkHtml(swap('<noscript>', '<a href=javascript:alert(1)>x</a><noscript>'));
+  assert.ok(unquoted.some((m) => /javascript: URL/.test(m)));
+});
+
+await test('page rules: ordinary links and words about javascript do not fail', () => {
+  for (const url of ['https://example.org/javascript:x', 'js/main.js', '#top', 'mailto:a@b.example', 'javascripts.html']) {
+    assert.deepEqual(checkHtml(swap('<noscript>', `<a href="${url}">x</a><noscript>`)), [], url);
+  }
+});
+
+await test('page rules: <meta charset> must be in the first 1024 bytes', () => {
+  assert.deepEqual(checkHtml(INDEX_HTML), []);
+  const gone = checkHtml(swap('<meta charset="utf-8" />', ''));
+  assert.ok(gone.some((m) => /charset/.test(m)), gone.join('\n'));
+  // Pushed past byte 1024 by a long comment-free run of meta tags.
+  const filler = '<meta name="x" content="' + 'y'.repeat(1100) + '" />';
+  const late = checkHtml(swap('<meta charset="utf-8" />', filler + '<meta charset="utf-8" />'));
+  assert.ok(late.some((m) => /first 1024 bytes/.test(m)), late.join('\n'));
+  // A charset that only appears inside a comment does not count.
+  const commented = checkHtml(swap('<meta charset="utf-8" />', '<!-- <meta charset="utf-8" /> -->'));
+  assert.ok(commented.some((m) => /charset/.test(m)), commented.join('\n'));
+  // Multi-byte text counts in bytes, not characters.
+  const wide = '<!-- ' + '\u00e9'.repeat(300) + ' -->';
+  assert.ok(checkHtml(swap('<meta charset="utf-8" />', wide + '<meta charset="utf-8" />')).some((m) => /first 1024 bytes/.test(m)));
+});
+
+await test('page rules: every .html file is checked, not only index.html', () => {
+  const bad = INDEX_HTML.replace(CSP_META, '');
+  const p = checkHtmlFiles([{ path: 'index.html', text: INDEX_HTML }, { path: 'about/second.html', text: bad }]);
+  assert.ok(p.length > 0 && p.every((m) => m.startsWith('about/second.html: ')), p.join('\n'));
+  assert.ok(checkHtmlFiles([{ path: 'a.html', text: INDEX_HTML.replace('<noscript>', '<a href="javascript:x">y</a><noscript>') }]).some((m) => /^a\.html: .*javascript: URL/.test(m)));
+  assert.ok(checkHtmlFiles([]).some((m) => /no \.html file/.test(m)));
+  assert.deepEqual(checkSiteHtml(SITE), [], 'the real site folder');
+});
+
+await test('marks: the check mark and the back arrow are hidden from screen readers', async () => {
+  FakeNode.prototype.addEventListener = () => {};
+  const { buildSettings } = await import('../site/js/ui/settings-sheet.js');
+  const body = new FakeNode('div');
+  body.replaceChildren = (...rows) => { body.children = rows; };
+  buildSettings(body, { getSettings: () => ({ theme: 'dark', textSize: 'normal' }), setSetting: () => {} });
+  const buttons = body.children.flatMap((row) => row.children[1].children);
+  assert.equal(buttons.length, 4);
+  const on = buttons.filter((b) => b.attrs.get('aria-pressed') === 'true');
+  assert.equal(on.length, 2);
+  for (const b of on) {
+    const mark = b.children[0];
+    assert.equal(mark.tag, 'span');
+    assert.equal(mark.attrs.get('aria-hidden'), 'true');
+    assert.equal(mark.textContent, '✓');
+    assert.ok(!b.children.slice(1).some((c) => String(c.textNode || c.textContent).includes('✓')));
+  }
+  for (const b of buttons.filter((x) => x.attrs.get('aria-pressed') === 'false')) assert.ok(!JSON.stringify(b.children.map((c) => c.textNode || c.textContent)).includes('✓'));
+  const src = readFileSync(join(SITE, 'js', 'main.js'), 'utf8');
+  assert.match(src, /el\('span', \{ 'aria-hidden': 'true' \}, '‹'\), ' Back'/);
+});
+
+await test('page rules: the shell page lists the screen before the tab bar (reading order)', () => {
+  const main = INDEX_HTML.indexOf('<main id="screen"');
+  const nav = INDEX_HTML.indexOf('<nav id="tabbar"');
+  assert.ok(main > 0 && nav > main, 'the keyboard and screen readers reach the screen first');
+  assert.ok(!/tabindex="[1-9]/.test(INDEX_HTML), 'no positive tabindex');
 });
 
 const PLANTED = {
