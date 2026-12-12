@@ -1,9 +1,13 @@
 // Calibration: plays bot pairs over the start positions with both colors, labels every bot
 // move with the coach's own finders (site/js/why.js, fixed depth 12), and writes a results
-// table after every game. Used by T04 (the 400 bot's marks) and later T05 and T30.
+// table after every game. Used by T04 (the 400 bot's marks), T05 (the 100 to 1300 marks) and later T30.
 //
 //   node scripts/calibrate.mjs [options]
-//     --pairs 400:200,200:100,300:200   strong:weak ratings, default the T04 set
+//     --pairs 400:200,200:100,300:200   strong:weak ratings, default the T04 set. A pair may end in @N (1600:1400@5) to play only
+//                                       the first N start positions (2 x N games), for spot checks
+//     --held-pairs 400:200,800:600      the same pairs played again from the 5 held-out positions (kept apart from the 20-position
+//                                       games; reported, never part of a mark), scheduled after every --pairs game
+//     --marks t04|t05                   which marks judge the run (default t04: the 400 bot; t05: 300 to 1300, the join, the spot checks)
 //     --name NAME                       results folder calibration/results/NAME (default run-<time>); never overwritten
 //     --round N                         REQUIRED. The tuning round, 1 to 3. calibration/sitting.json remembers the rounds and the
 //                                       minutes of the sitting; a 4th round is refused (--new-sitting starts a new record)
@@ -13,21 +17,27 @@
 //     --seed TEXT                       base seed for the game seeds (default t04)
 //     --held-out                        play from the 5 held-out positions instead of the 20
 //     --resume                          continue the run called NAME; refused if bots.json, the positions, bots.js, why.js,
-//                                       match.mjs, calibrate.mjs or the pairs changed since it began
+//                                       match.mjs, calibrate.mjs, rng.js, engine.js, uci.js, node-engine.mjs, vendor/chess.js,
+//                                       the Stockfish build files or the pairs changed since it began (meta.json also records the
+//                                       source commit: git rev-parse HEAD in the repo, else FROZEN-FROM.txt in the copy's root)
+//     --new-sitting                     start a new sitting record (round 1 only); the old record is kept beside it as sitting-<n>.json,
+//                                       written only after the new round has been checked
 //     --bots FILE  --positions FILE     other data files (default site/data/bots.json, calibration/start-positions.json)
 //     --stop-file FILE  --last-run FILE other places for the STOP file and the status line
 //
 // Brakes (PLAN 2.8): --max-minutes, --max-games, at most 2 engines (one plays, one labels),
 // at most 3 rounds, a calibration/STOP file checked between games, Ctrl+C finishes the
-// game in progress and stops, results are written after every game, --resume continues,
-// and a status line goes to calibration/last-run.txt (git-ignored). The roster used is saved
-// in the run folder as bots.json. The hang mark is the coach's own `hang` tag on the bot's move.
+// game in progress and stops (a second Ctrl+C exits at once with code 130), results are written
+// after every game, --resume continues, and a status line goes to calibration/last-run.txt
+// (git-ignored). The roster used is saved in the run folder as bots.json. The hang mark is the
+// coach's own `hang` tag on the bot's move.
 //
-// Exit code: 0 every mark is met, 1 at least one mark is not met, 2 stopped before every game
-// was played, 3 an error or an engine search that the safety cap cut short, 4 every game was
-// played and no mark failed, but at least one mark could not be judged (too few chances).
-// Not met wins over not judged.
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
+// Exit code: 0 every mark is met, 1 at least one mark is not
+// met, 2 stopped before every game was played, 3 an error or an engine search that the safety cap
+// cut short, 4 every game was played and no mark failed, but at least one mark could not be
+// judged (too few chances), 130 a second Ctrl+C. Not met wins over not judged.
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Chess } from '../site/vendor/chess.js';
@@ -141,20 +151,20 @@ export async function labelGame(g, white, black, picks, labelEngine) {
 // Coach tags reported beside the hang mark. Only `hang` counts toward the mark (ruled 12/11).
 export const REPORT_TAGS = ['threat', 'trade', 'exchange'];
 
-const blankSide = () => ({ hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, moves: 0, lossSum: 0, lossRawSum: 0 });
+const blankSide = () => ({ hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, fsGames: 0, pdGames: 0, moves: 0, lossSum: 0, lossRawSum: 0 });
 
 export function summarize(games) {
   const pairs = new Map();
   const bots = new Map();
   const bot = (id) => {
-    if (!bots.has(id)) bots.set(id, { id, games: 0, moves: 0, lossSum: 0, lossRawSum: 0, mate1Chances: 0, mate1Missed: 0, hangMoves: 0, hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, tags: {}, tagGames: {}, mistakes: {}, points: 0 });
+    if (!bots.has(id)) bots.set(id, { id, games: 0, moves: 0, lossSum: 0, lossRawSum: 0, mate1Chances: 0, mate1Missed: 0, hangMoves: 0, hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, fsGames: 0, pdGames: 0, tags: {}, tagGames: {}, mistakes: {}, points: 0 });
     return bots.get(id);
   };
   let capped = 0;
   for (const g of games) {
     capped += g.cappedSearches || 0;
-    const key = g.hi + ' v ' + g.lo;
-    if (!pairs.has(key)) pairs.set(key, { key, hi: g.hi, lo: g.lo, games: 0, hiPoints: 0, hiWins: 0, draws: 0, capDraws: 0, hiLosses: 0, plies: 0, side: { hi: blankSide(), lo: blankSide() } });
+    const key = g.hi + ' v ' + g.lo + (g.held ? ' (held out)' : '');
+    if (!pairs.has(key)) pairs.set(key, { key, hi: g.hi, lo: g.lo, held: !!g.held, games: 0, hiPoints: 0, hiWins: 0, draws: 0, capDraws: 0, hiLosses: 0, plies: 0, side: { hi: blankSide(), lo: blankSide() } });
     const p = pairs.get(key);
     p.games++;
     p.plies += g.plies;
@@ -188,6 +198,9 @@ export function summarize(games) {
       add('threatGames', seenTags.has('threat'));
       add('tradeGames', seenTags.has('trade'));
       add('exchangeGames', seenTags.has('exchange'));
+      // T05: games with a missed fork or skewer, and games that walked into a pin or a discovered attack (the coach's tags).
+      add('fsGames', seenTags.has('missedFork') || seenTags.has('missedSkewer'));
+      add('pdGames', seenTags.has('pin') || seenTags.has('discovered'));
     }
   }
   const botList = [...bots.values()].sort((a, b) => a.id.localeCompare(b.id)).map((b) => ({ ...b, avgLoss: b.moves ? b.lossSum / b.moves : 0, avgLossUnclamped: b.moves ? b.lossRawSum / b.moves : 0, mate1MissRate: b.mate1Chances ? b.mate1Missed / b.mate1Chances : null }));
@@ -205,8 +218,10 @@ export function summarize(games) {
 // The T04 marks. Each is { ok: true | false | null, text }; null means the run did not play enough to say.
 // "Hangs a piece" is the coach's own `hang` tag (why.js at depth 12). The old line-based count and
 // the threat, trade and exchange counts are shown in the text but do not count.
-export function evaluateMarks(summary) {
-  const pair = summary.pairs.find((p) => p.hi === 'b0400' && p.lo === 'b0200');
+export function evaluateMarks(summary, set = 't04') {
+  if (set === 't05') return evaluateT05(summary);
+  if (set !== 't04') throw new Error('unknown mark set ' + set + ' (use t04 or t05)');
+  const pair = summary.pairs.find((p) => p.hi === 'b0400' && p.lo === 'b0200' && !p.held);
   const full = !!pair && pair.games === MARKS.games;
   const marks = {};
   marks.score = full
@@ -216,15 +231,94 @@ export function evaluateMarks(summary) {
   marks.hangs = full
     ? { ok: pair.hiHangGames >= MARKS.hangGames, text: 'the 400 bot hangs a piece (coach tag hang) in ' + pair.hiHangGames + ' of ' + pair.games + ' games (needs ' + MARKS.hangGames + ' or more). Reported, not counted: old line-based count ' + (hs.lineHangGames || 0) + ', threat ' + (hs.threatGames || 0) + ', trade ' + (hs.tradeGames || 0) + ', exchange ' + (hs.exchangeGames || 0) }
     : { ok: null, text: '400 v 200: ' + (pair ? pair.games : 0) + ' of ' + MARKS.games + ' games played' };
+  addMateMarks(summary, marks);
+  return { set: 't04', marks, status: statusOf(marks), reports: [] };
+}
+
+function addMateMarks(summary, marks) {
   for (const r of [100, 200, 300]) {
     const b = summary.bots.find((x) => x.id === 'b0' + r);
     const id = 'mate' + r;
     if (!b || b.mate1Chances < MARKS.minMateChances) marks[id] = { ok: null, text: 'the ' + r + ' bot had ' + (b ? b.mate1Chances : 0) + ' mate-in-1 chances (needs ' + MARKS.minMateChances + ' to judge)' };
     else marks[id] = { ok: b.mate1MissRate >= MARKS.mateMiss, text: 'the ' + r + ' bot misses a mate in 1 in ' + b.mate1Missed + ' of ' + b.mate1Chances + ' chances (' + (100 * b.mate1MissRate).toFixed(1) + '%, needs ' + 100 * MARKS.mateMiss + '% or more)' };
   }
+}
+const statusOf = (marks) => {
   const all = Object.values(marks);
-  const met = all.every((m) => m.ok === true) ? 'met' : all.some((m) => m.ok === false) ? 'not met' : 'unknown';
-  return { marks, status: met };
+  return all.every((m) => m.ok === true) ? 'met' : all.some((m) => m.ok === false) ? 'not met' : 'unknown';
+};
+
+// The T05 marks (PRD 6.2, PLAN T05), from the coach's tags. Pairs are "bot r v bot r-200" over the 20 start positions
+// (40 games); the 5 held-out games and the spot checks are reported and never counted.
+export const T05 = { score: 0.6, games: 40, hangGames: 34, forkSkewer: 0.3, pinDiscovered: 0.25, joinLow: 0.2, joinHigh: 0.5 };
+export const SPOTS = [[1600, 1400], [2000, 1800], [2400, 2200], [2800, 2600]];
+const bid = (r) => 'b' + String(r).padStart(4, '0');
+const steps = (from, to) => Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + 100 * i);
+export function evaluateT05(summary) {
+  const find = (hi, lo, held = false) => summary.pairs.find((p) => p.hi === bid(hi) && p.lo === bid(lo) && !!p.held === held);
+  const bot = (r) => summary.bots.find((b) => b.id === bid(r));
+  const full = (p) => !!p && p.games === T05.games;
+  const lack = (hi, lo) => hi + ' v ' + lo + ': ' + (find(hi, lo) ? find(hi, lo).games : 0) + ' of ' + T05.games + ' games played';
+  const marks = {};
+  for (const r of steps(300, 1300)) {
+    const p = find(r, r - 200);
+    marks['score' + r] = full(p)
+      ? { ok: p.score >= T05.score, text: r + ' v ' + (r - 200) + ' scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games (needs ' + 100 * T05.score + '% or more)' }
+      : { ok: null, text: lack(r, r - 200) };
+  }
+  // Average loss per move (clamped at LOSS_CLAMP; the unclamped figure is shown beside it) must drop at every step from 100 to 1300.
+  const ladder = steps(100, 1300).map((r) => ({ r, b: bot(r) }));
+  if (ladder.some((x) => !x.b || !x.b.moves)) {
+    marks.lossDrops = { ok: null, text: 'average loss per move: no moves for ' + ladder.filter((x) => !x.b || !x.b.moves).map((x) => x.r).join(', ') };
+  } else {
+    const flat = [];
+    for (let i = 0; i + 1 < ladder.length; i++) if (!(ladder[i].b.avgLoss > ladder[i + 1].b.avgLoss)) flat.push(ladder[i].r + ' to ' + ladder[i + 1].r);
+    marks.lossDrops = { ok: flat.length === 0, text: 'average loss per move, clamped (unclamped): ' + ladder.map((x) => x.r + ' ' + x.b.avgLoss.toFixed(0) + ' (' + x.b.avgLossUnclamped.toFixed(0) + ')').join(', ') + (flat.length ? '. Does not drop at: ' + flat.join(', ') : '. Drops at every step') };
+  }
+  // The join: the 1300 bot's own score against the 1400 bot.
+  const join = find(1400, 1300);
+  if (full(join)) {
+    const s = (join.games - join.hiPoints) / join.games; // the 1300 bot's points over the games (exact in halves, unlike 1 minus a float)
+    marks.join = { ok: s >= T05.joinLow && s <= T05.joinHigh, text: 'the 1300 bot scores ' + (100 * s).toFixed(1) + '% against the 1400 bot over ' + join.games + ' games (needs ' + 100 * T05.joinLow + '% to ' + 100 * T05.joinHigh + '%)' };
+  } else marks.join = { ok: null, text: lack(1400, 1300) };
+  // 400 to 700 hang a piece (coach tag) in at least 34 of 40 games; 800 to 1100 in fewer games than every one of them.
+  const low = steps(400, 700).map((r) => find(r, r - 200));
+  for (const r of steps(400, 700)) {
+    const p = find(r, r - 200);
+    marks['hang' + r] = full(p)
+      ? { ok: p.hiHangGames >= T05.hangGames, text: 'the ' + r + ' bot hangs a piece (coach tag hang) in ' + p.hiHangGames + ' of ' + p.games + ' games (needs ' + T05.hangGames + ' or more)' }
+      : { ok: null, text: lack(r, r - 200) };
+  }
+  const lowMin = low.every(full) ? Math.min(...low.map((p) => p.hiHangGames)) : null;
+  for (const r of steps(800, 1100)) {
+    const p = find(r, r - 200);
+    marks['fewerHang' + r] = full(p) && lowMin !== null
+      ? { ok: p.hiHangGames < lowMin, text: 'the ' + r + ' bot hangs a piece (coach tag hang) in ' + p.hiHangGames + ' of ' + p.games + ' games, fewer than the lowest of 400 to 700 (' + lowMin + ')' }
+      : { ok: null, text: lowMin === null ? '400 to 700 pairs are not all played, so there is nothing to compare with' : lack(r, r - 200) };
+    const b = bot(r);
+    marks['forkSkewer' + r] = b && b.games >= T05.games
+      ? { ok: b.fsGames / b.games >= T05.forkSkewer, text: 'the ' + r + ' bot misses a fork or skewer (coach tags missedFork, missedSkewer) in ' + b.fsGames + ' of ' + b.games + ' games (' + (100 * b.fsGames / b.games).toFixed(1) + '%, needs ' + 100 * T05.forkSkewer + '% or more)' }
+      : { ok: null, text: 'the ' + r + ' bot played ' + (b ? b.games : 0) + ' games (needs ' + T05.games + ' to judge)' };
+  }
+  for (const r of [1200, 1300]) {
+    const b = bot(r);
+    marks['pinDiscovered' + r] = b && b.games >= T05.games
+      ? { ok: b.pdGames / b.games >= T05.pinDiscovered, text: 'the ' + r + ' bot walks into a pin or discovered attack (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%, needs ' + 100 * T05.pinDiscovered + '% or more)' }
+      : { ok: null, text: 'the ' + r + ' bot played ' + (b ? b.games : 0) + ' games (needs ' + T05.games + ' to judge)' };
+  }
+  addMateMarks(summary, marks);
+  // Reported only: the spot checks of the engine bots, the held-out games, and the group figures.
+  const reports = [];
+  for (const [hi, lo] of SPOTS) {
+    const p = find(hi, lo);
+    reports.push(p ? 'spot check ' + hi + ' v ' + lo + ': the ' + hi + ' bot scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games (' + p.hiWins + ' wins, ' + p.draws + ' draws, ' + p.capDraws + ' cap draws, ' + p.hiLosses + ' losses)' : 'spot check ' + hi + ' v ' + lo + ': not played');
+  }
+  const held = summary.pairs.filter((p) => p.held);
+  if (!held.length) reports.push('held-out positions: not played');
+  for (const p of held) reports.push('held out ' + Number(p.hi.slice(1)) + ' v ' + Number(p.lo.slice(1)) + ': the ' + Number(p.hi.slice(1)) + ' bot scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games, hangs a piece (coach tag) in ' + p.hiHangGames + ' of them');
+  const groupMean = (rs) => { const ps = rs.map((r) => find(r, r - 200)); return ps.every(full) ? (ps.reduce((s, p) => s + p.hiHangGames, 0) / ps.length).toFixed(1) : 'n/a'; };
+  reports.push('hang games, mean per bot: 400 to 700 ' + groupMean(steps(400, 700)) + ', 800 to 1100 ' + groupMean(steps(800, 1100)) + ' (of 40)');
+  return { set: 't05', marks, status: statusOf(marks), reports };
 }
 
 const pct = (x) => (x === null || x === undefined ? 'n/a' : (100 * x).toFixed(1) + '%');
@@ -238,10 +332,11 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('Average loss is per bot move in centipawns at depth 12. "Clamped" counts each move at most ' + LOSS_CLAMP + ' (this is the figure T05 compares); "unclamped" counts a mate-sized blunder at its full size.');
   L.push('Hang mark: the coach\'s own `hang` tag on the bot\'s move. "Line-based" is the earlier reading (the opponent\'s best line starts with a capture netting 3 or more, and the bot\'s evaluation fell 200 or more). Threat, trade and exchange are other coach tags; they do not count toward the mark.');
   L.push('');
-  L.push('## Marks (T04)');
+  L.push('## Marks (' + String(evalMarks.set || 't04').toUpperCase() + ')');
   L.push('');
   for (const [k, m] of Object.entries(evalMarks.marks)) L.push('- ' + (m.ok === true ? 'MET' : m.ok === false ? 'NOT MET' : 'not judged') + ': ' + m.text + ' (' + k + ')');
   L.push('- Overall: ' + evalMarks.status);
+  for (const r of evalMarks.reports || []) L.push('- Reported, not counted: ' + r);
   L.push('');
   L.push('## Pairs');
   L.push('');
@@ -253,9 +348,9 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('');
   L.push('## Bots (over every game in this run)');
   L.push('');
-  L.push('| Bot | Games | Moves | Avg loss clamped | Avg loss unclamped | Hang games (coach tag) | Line-based | Threat games | Trade games | Exchange games | Mate-in-1 chances | Missed | Miss rate |');
-  L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
-  for (const b of summary.bots) L.push('| ' + b.id + ' | ' + b.games + ' | ' + b.moves + ' | ' + b.avgLoss.toFixed(0) + ' | ' + b.avgLossUnclamped.toFixed(0) + ' | ' + b.hangGames + ' | ' + b.lineHangGames + ' | ' + b.threatGames + ' | ' + b.tradeGames + ' | ' + b.exchangeGames + ' | ' + b.mate1Chances + ' | ' + b.mate1Missed + ' | ' + pct(b.mate1MissRate) + ' |');
+  L.push('| Bot | Games | Moves | Avg loss clamped | Avg loss unclamped | Hang games (coach tag) | Line-based | Threat games | Trade games | Exchange games | Missed fork or skewer games | Pin or discovered games | Mate-in-1 chances | Missed | Miss rate |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const b of summary.bots) L.push('| ' + b.id + ' | ' + b.games + ' | ' + b.moves + ' | ' + b.avgLoss.toFixed(0) + ' | ' + b.avgLossUnclamped.toFixed(0) + ' | ' + b.hangGames + ' | ' + b.lineHangGames + ' | ' + b.threatGames + ' | ' + b.tradeGames + ' | ' + b.exchangeGames + ' | ' + b.fsGames + ' | ' + b.pdGames + ' | ' + b.mate1Chances + ' | ' + b.mate1Missed + ' | ' + pct(b.mate1MissRate) + ' |');
   L.push('');
   L.push('## Label rates (the coach\'s tags on bot moves, good and bad: moves per 100 bot moves, then [games with at least one])');
   L.push('');
@@ -265,7 +360,7 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
     L.push('|---|' + tags.map(() => '---').join('|') + '|');
     for (const b of summary.bots) L.push('| ' + b.id + ' | ' + tags.map((t) => (b.moves ? (100 * (b.tags[t] || 0) / b.moves).toFixed(1) : '0') + ' [' + (b.tagGames[t] || 0) + ']').join(' | ') + ' |');
   } else {
-    L.push('No flagged moves yet.');
+    L.push('No tagged moves yet.');
   }
   L.push('');
   L.push('Every game with its moves and per-move labels is in `games.jsonl` (kept gzipped outside the repo from now on).');
@@ -276,9 +371,43 @@ function csvOf(summary) {
   const rows = ['pair,games,score,wins,draws,cap_draws,losses,avg_plies,strong_avg_loss_clamped,strong_avg_loss_unclamped,weak_avg_loss_clamped,weak_avg_loss_unclamped,strong_hang_games_coach_tag,weak_hang_games_coach_tag,strong_line_based,strong_threat,strong_trade,strong_exchange'];
   for (const p of summary.pairs) rows.push([p.key.replace(' v ', '-v-'), p.games, p.score.toFixed(4), p.hiWins, p.draws, p.capDraws, p.hiLosses, p.avgPlies.toFixed(1), p.hiAvgLoss.toFixed(1), p.hiAvgLossUnclamped.toFixed(1), p.loAvgLoss.toFixed(1), p.loAvgLossUnclamped.toFixed(1), p.hiHangGames, p.loHangGames, p.side.hi.lineHangGames, p.side.hi.threatGames, p.side.hi.tradeGames, p.side.hi.exchangeGames].join(','));
   rows.push('');
-  rows.push('bot,games,moves,avg_loss_clamped,avg_loss_unclamped,hang_games_coach_tag,line_based_hang_games,threat_games,trade_games,exchange_games,mate1_chances,mate1_missed,mate1_miss_rate');
-  for (const b of summary.bots) rows.push([b.id, b.games, b.moves, b.avgLoss.toFixed(1), b.avgLossUnclamped.toFixed(1), b.hangGames, b.lineHangGames, b.threatGames, b.tradeGames, b.exchangeGames, b.mate1Chances, b.mate1Missed, b.mate1MissRate === null ? '' : b.mate1MissRate.toFixed(4)].join(','));
+  rows.push('bot,games,moves,avg_loss_clamped,avg_loss_unclamped,hang_games_coach_tag,line_based_hang_games,threat_games,trade_games,exchange_games,missed_fork_or_skewer_games,pin_or_discovered_games,mate1_chances,mate1_missed,mate1_miss_rate');
+  for (const b of summary.bots) rows.push([b.id, b.games, b.moves, b.avgLoss.toFixed(1), b.avgLossUnclamped.toFixed(1), b.hangGames, b.lineHangGames, b.threatGames, b.tradeGames, b.exchangeGames, b.fsGames, b.pdGames, b.mate1Chances, b.mate1Missed, b.mate1MissRate === null ? '' : b.mate1MissRate.toFixed(4)].join(','));
   return rows.join('\n') + '\n';
+}
+
+// ---- judging several runs of one sitting together ----
+// The code and data every run of a sitting must share before their games may be pooled.
+export const SAME_CODE_KEYS = ['positionsHash', 'botsJs', 'whyJs', 'matchMjs', 'rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild', 'seed', 'plyCap'];
+
+// `runs` is [{ name, meta, botsText, games }] in the order they were played. For each pair (and the held-out
+// version of it) the games of the run with the most games for it are kept (the later run on a tie), but only
+// when both bots' roster entries in that run equal the entries in `finalBotsText`: a game played against a bot
+// that was changed afterwards says nothing about the bot as shipped. A run whose code or positions differ
+// from the first run's is left out. Returns { games, sources, notes }.
+export function combineRuns(runs, finalBotsText) {
+  const final = parseBots(JSON.parse(finalBotsText)).byId;
+  const chosen = new Map();
+  const notes = [];
+  const first = runs[0] && runs[0].meta;
+  for (const run of runs) {
+    const differs = first ? SAME_CODE_KEYS.filter((k) => JSON.stringify(run.meta[k]) !== JSON.stringify(first[k])) : [];
+    if (differs.length) { notes.push(run.name + ' is left out: ' + differs.join(', ') + ' differ from the first run'); continue; }
+    const roster = parseBots(JSON.parse(run.botsText)).byId;
+    const groups = new Map();
+    for (const g of run.games) {
+      const key = g.hi + ' v ' + g.lo + (g.held ? ' (held out)' : '');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(g);
+    }
+    for (const [key, gs] of groups) {
+      const changed = [gs[0].hi, gs[0].lo].filter((id) => JSON.stringify(roster[id]) !== JSON.stringify(final[id]));
+      if (changed.length) { notes.push(key + ' from ' + run.name + ' is left out: ' + changed.join(' and ') + ' changed afterwards'); continue; }
+      const cur = chosen.get(key);
+      if (!cur || gs.length >= cur.games.length) chosen.set(key, { run: run.name, games: gs });
+    }
+  }
+  return { games: [...chosen.values()].flatMap((c) => c.games), sources: [...chosen].map(([pair, c]) => ({ pair, run: c.run, games: c.games.length })), notes };
 }
 
 // ---- the sitting record (a sitting is at most 3 tuning rounds and 240 minutes) ----
@@ -300,11 +429,13 @@ export function sittingMinutes(record, exceptName) {
 // ---- the run ----
 
 export function parseArgs(argv) {
-  const o = { pairs: ['400:200', '200:100', '300:200'], name: null, round: null, maxMinutes: 240, maxGames: Infinity, plyCap: 300, seed: 't04', heldOut: false, resume: false, newSitting: false, bots: null, positions: null, stopFile: null, lastRun: null, resultsDir: null, sittingFile: null };
+  const o = { pairs: ['400:200', '200:100', '300:200'], heldPairs: [], marks: 't04', name: null, round: null, maxMinutes: 240, maxGames: Infinity, plyCap: 300, seed: 't04', heldOut: false, resume: false, newSitting: false, bots: null, positions: null, stopFile: null, lastRun: null, resultsDir: null, sittingFile: null };
   const need = (i) => { if (i + 1 >= argv.length) throw new Error(argv[i] + ' needs a value'); return argv[i + 1]; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--pairs') o.pairs = need(i++).split(',').filter(Boolean);
+    else if (a === '--held-pairs') o.heldPairs = need(i++).split(',').filter(Boolean);
+    else if (a === '--marks') o.marks = need(i++);
     else if (a === '--name') o.name = need(i++);
     else if (a === '--round') o.round = Number(need(i++));
     else if (a === '--max-minutes') o.maxMinutes = Number(need(i++));
@@ -326,8 +457,17 @@ export function parseArgs(argv) {
   if (!(o.maxMinutes > 0) || !(o.maxGames > 0) || !(o.plyCap >= 4)) throw new Error('--max-minutes, --max-games and --ply-cap must be positive numbers');
   if (o.resume && !o.name) throw new Error('--resume needs --name');
   if (o.resume && o.newSitting) throw new Error('--resume and --new-sitting do not go together');
-  for (const p of o.pairs) if (!/^\d+:\d+$/.test(p)) throw new Error('bad pair ' + p + ' (use 400:200)');
+  for (const p of [...o.pairs, ...o.heldPairs]) if (!PAIR_SPEC.test(p)) throw new Error('bad pair ' + p + ' (use 400:200, or 1600:1400@5 for the first 5 positions)');
+  if (o.marks !== 't04' && o.marks !== 't05') throw new Error('--marks must be t04 or t05');
   return o;
+}
+
+const PAIR_SPEC = /^\d+:\d+(@[1-9]\d*)?$/;
+// "1600:1400@5" -> { hi: 1600, lo: 1400, positions: 5 } (positions null = all of them)
+export function parsePair(spec) {
+  const m = /^(\d+):(\d+)(?:@(\d+))?$/.exec(spec);
+  if (!m) throw new Error('bad pair ' + spec);
+  return { hi: Number(m[1]), lo: Number(m[2]), positions: m[3] ? Number(m[3]) : null };
 }
 
 const idOf = (rating) => 'b' + String(rating).padStart(4, '0');
@@ -335,8 +475,43 @@ const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const fileHash = (relative) => sha(readFileSync(ROOT + relative));
 
-// The code and data a run depends on. A resume must see the same ones.
-export function fingerprint(positionsText, botsText, pairs) {
+// The Stockfish build the run plays and labels with: the browser build in site/vendor/stockfish and the
+// npm package's lite single build that scripts/node-engine.mjs loads, one hash over their files.
+function stockfishBuildHash(root = ROOT) {
+  const files = [];
+  const vendor = root + 'site/vendor/stockfish/';
+  for (const f of readdirSync(vendor).sort()) if (/\.(js|wasm)$/.test(f)) files.push(vendor + f);
+  const pkgDir = root + 'node_modules/stockfish/';
+  const pkg = JSON.parse(readFileSync(pkgDir + 'package.json', 'utf8'));
+  files.push(pkgDir + 'package.json');
+  for (const ext of ['.js', '.wasm']) files.push(pkgDir + 'bin/stockfish-' + pkg.buildVersion + '-lite-single' + ext);
+  const h = createHash('sha256');
+  for (const f of files) h.update(f.slice(root.length) + '\n').update(readFileSync(f));
+  return h.digest('hex');
+}
+
+// The commit the code came from: `git rev-parse HEAD` in the repo, else FROZEN-FROM.txt in the root of a frozen
+// copy (a copy made with git archive has no .git). 'unknown' when neither says (a calibration run must not use that).
+export function sourceCommit(root = ROOT) {
+  const hex = /^[0-9a-f]{40}$/;
+  if (existsSync(root + '.git')) {
+    try {
+      const out = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      if (hex.test(out)) return out;
+    } catch (_) { /* fall through */ }
+  }
+  const note = root + 'FROZEN-FROM.txt';
+  if (existsSync(note)) {
+    const text = readFileSync(note, 'utf8').trim().split(/\s+/)[0] || '';
+    if (hex.test(text)) return text;
+  }
+  return 'unknown';
+}
+
+// The code and data a run depends on. A resume must see the same ones. Besides the roster, the positions and the
+// calibration code, this covers the code that plays the games: the random source, the engine layer, the UCI reader,
+// the Node engine, chess.js and the Stockfish build (T04 round 2 S2).
+export function fingerprint(positionsText, botsText, pairs, heldPairs = []) {
   return {
     botsHash: sha(botsText),
     positionsHash: sha(positionsText),
@@ -344,7 +519,14 @@ export function fingerprint(positionsText, botsText, pairs) {
     whyJs: fileHash('site/js/why.js'),
     matchMjs: fileHash('scripts/lib/match.mjs'),
     calibrateMjs: fileHash('scripts/calibrate.mjs'),
+    rngJs: fileHash('site/js/core/rng.js'),
+    engineJs: fileHash('site/js/engine.js'),
+    uciJs: fileHash('site/js/uci.js'),
+    nodeEngineMjs: fileHash('scripts/node-engine.mjs'),
+    chessJs: fileHash('site/vendor/chess.js'),
+    stockfishBuild: stockfishBuildHash(),
     pairs,
+    heldPairs,
   };
 }
 export function fingerprintProblems(old, now) {
@@ -384,7 +566,7 @@ export async function runCalibration(opts, log = console.log) {
   const positionsText = readFileSync(opts.positions || ROOT + 'calibration/start-positions.json', 'utf8');
   const posDoc = JSON.parse(positionsText);
   const positions = opts.heldOut ? posDoc.heldOut : posDoc.positions;
-  const print = fingerprint(positionsText, botsText, opts.pairs);
+  const print = fingerprint(positionsText, botsText, opts.pairs, opts.heldPairs || []);
   const name = opts.name || 'run-' + stamp();
   const resultsRoot = opts.resultsDir || ROOT + 'calibration/results';
   const dir = resultsRoot.replace(/[\\/]+$/, '') + '/' + name;
@@ -400,25 +582,33 @@ export async function runCalibration(opts, log = console.log) {
   // The schedule: pair by pair, position by position, the strong bot as white then as black.
   // Built (and every pair checked) before the sitting record or any file is written, so a bad
   // --pairs value uses up no round.
+  // Held-out pairs come after every other game, so a brake cuts them first; their games are marked `held`.
   const schedule = [];
-  for (const pr of opts.pairs) {
-    const [hiR, loR] = pr.split(':').map(Number);
-    const hi = roster.byId[idOf(hiR)];
-    const lo = roster.byId[idOf(loR)];
-    if (!hi || !lo) throw new Error('no bot for pair ' + pr);
-    for (const pos of positions) for (const hiColor of ['w', 'b']) schedule.push({ id: hi.id + '-' + lo.id + '/' + pos.id + '/' + hiColor, hi, lo, pos, hiColor });
-  }
+  const addPairs = (specs, list, held) => {
+    for (const pr of specs) {
+      const { hi: hiR, lo: loR, positions: n } = parsePair(pr);
+      const hi = roster.byId[idOf(hiR)];
+      const lo = roster.byId[idOf(loR)];
+      if (!hi || !lo) throw new Error('no bot for pair ' + pr);
+      for (const pos of n ? list.slice(0, n) : list) for (const hiColor of ['w', 'b']) schedule.push({ id: (held ? 'h:' : '') + hi.id + '-' + lo.id + '/' + pos.id + '/' + hiColor, hi, lo, pos, hiColor, held });
+    }
+  };
+  addPairs(opts.pairs, positions, false);
+  addPairs(opts.heldPairs || [], posDoc.heldOut, true);
 
-  // The sitting record: refuse a 4th round, and count minutes across the sitting.
+  // The sitting record: refuse a 4th round, and count minutes across the sitting. With --new-sitting the new
+  // round is checked first and the old record is copied beside it only after that check passes (a bad round leaves no copy).
   let record = existsSync(sittingFile) ? JSON.parse(readFileSync(sittingFile, 'utf8')) : null;
   if (!opts.resume) {
     if (opts.newSitting && record) {
-      const old = sittingFile.replace(/sitting\.json$/, 'sitting-' + record.sitting + '.json');
+      const next = sittingAfter({ sitting: record.sitting + 1, rounds: [] }, opts.round, name, new Date().toISOString());
+      const old = sittingFile.replace(/(\.json)?$/, '-' + record.sitting + '.json');
       if (existsSync(old)) throw new Error(old + ' already exists');
       writeFileSync(old, JSON.stringify(record, null, 2) + '\n');
-      record = { sitting: record.sitting + 1, rounds: [] };
+      record = next;
+    } else {
+      record = sittingAfter(record, opts.round, name, new Date().toISOString());
     }
-    record = sittingAfter(record, opts.round, name, new Date().toISOString());
   } else {
     if (!record || !record.rounds.some((r) => r.name === name)) throw new Error('the sitting record has no run called ' + name + ' to resume');
   }
@@ -427,7 +617,7 @@ export async function runCalibration(opts, log = console.log) {
   mkdirSync(dir, { recursive: true });
   mkdirSync(lastRun.replace(/[\\/][^\\/]*$/, ''), { recursive: true });
 
-  let meta = { name, round: opts.round, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, ...print, minutesUsed: 0 };
+  let meta = { name, round: opts.round, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, markSet: opts.marks || 't04', sourceCommit: sourceCommit(), ...print, minutesUsed: 0 };
   let done = [];
   if (opts.resume) {
     const old = JSON.parse(readFileSync(metaFile, 'utf8'));
@@ -471,7 +661,7 @@ export async function runCalibration(opts, log = console.log) {
   };
   const writeTables = (state) => {
     const summary = summarize(games);
-    const ev = evaluateMarks(summary);
+    const ev = evaluateMarks(summary, opts.marks || 't04');
     meta.minutesUsed = minutesNow();
     writeFileSync(metaFile, JSON.stringify(meta, null, 2) + '\n');
     writeFileSync(dir + '/RESULTS.md', tablesMarkdown(meta, summary, ev, state));
@@ -505,7 +695,7 @@ export async function runCalibration(opts, log = console.log) {
       const capDraw = g.reason === 'ply cap';
       const hiWon = g.result === (job.hiColor === 'w' ? '1-0' : '0-1');
       const hiPoints = capDraw ? 0.5 : g.result === '1/2-1/2' ? 0.5 : hiWon ? 1 : 0;
-      const rec = { id: job.id, hi: job.hi.id, lo: job.lo.id, pos: job.pos.id, hiColor: job.hiColor, seed, result: g.result, reason: g.reason, plies: g.plies, capDraw, cappedSearches: g.cappedSearches, hiPoints, moves: g.moves, mv, ms: Date.now() - t0 };
+      const rec = { id: job.id, hi: job.hi.id, lo: job.lo.id, pos: job.pos.id, hiColor: job.hiColor, seed, result: g.result, reason: g.reason, plies: g.plies, capDraw, cappedSearches: g.cappedSearches, hiPoints, ...(job.held ? { held: true } : {}), moves: g.moves, mv, ms: Date.now() - t0 };
       appendFileSync(gamesFile, JSON.stringify(rec) + '\n');
       games.push(rec);
       ran++;
@@ -534,6 +724,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const r = await runCalibration(parseArgs(process.argv.slice(2)));
     for (const [k, m] of Object.entries(r.marks.marks)) console.log((m.ok === true ? 'MET      ' : m.ok === false ? 'NOT MET  ' : 'not judged ') + m.text + ' [' + k + ']');
+    for (const rep of r.marks.reports || []) console.log('reported  ' + rep);
     code = r.exit;
   } catch (e) {
     console.error('calibrate: ' + e.message);

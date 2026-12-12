@@ -97,5 +97,23 @@ const pick = async (b, fen, lines, seed, ply = 0) => chooseMove(b, { fen, seed, 
   check('N3: both positions are legal and white to move', new Chess('3qk3/8/b7/3N4/2B5/1P6/7P/5K2 w - - 0 1').turn() === 'w');
 }
 
+// T05 S5 (T03 round 2 review): the discovered-attack label counts any target worth 3 or more,
+// and a line that was already open is not "new" because a gate move captured a guard.
+{
+  // Black Re8, Ne6 (the gate) and White's undefended Ne3 on the open e-file: any quiet move leaves Ne6 free to uncover the rook.
+  const knight = labelMoves('4r3/6k1/4n3/8/8/4N3/6PP/7K w - - 0 1');
+  check('S5: a discovered attack on an undefended knight (worth 3) is labeled', knight.h1g1.discovered === true);
+  check('S5: moving the knight off the file removes the label', knight.e3c4.discovered === false);
+  const pawn = labelMoves('4r3/6k1/4n3/8/8/4P3/6PP/7K w - - 0 1');
+  check('S5: a pawn behind the gate is not a target (worth 1)', pawn.h1g1.discovered === false);
+  // The false positive: Re8 already hits the guarded Re3 (Bf4 guards it). Nd5 is a gate for Rd8 > Rd1 (Rd1 guarded, equal value: no attack),
+  // and Nxf4 takes the guard of Re3. The e-file line was open before, so this is not a discovered attack.
+  const guarded = labelMoves('3rr1k1/5ppp/8/3n4/5B2/4R3/6PP/3RK3 w - - 0 1');
+  check('S5: a gate move that only captures the guard of a rook on an already open line is not a discovered attack', guarded.g2g3.discovered === false);
+  // Control: the same position with Rd1 unguarded (king on h1): the knight leaving does uncover an attack on a loose rook.
+  const loose = labelMoves('3rr1k1/5ppp/8/3n4/5B2/4R3/6PP/3R3K w - - 0 1');
+  check('S5: with Rd1 unguarded the same gate move is a discovered attack', loose.g2g3.discovered === true);
+}
+
 console.log(failures ? failures + ' FAILED' : 'bot follow-up tests passed');
 process.exit(failures ? 1 : 0);

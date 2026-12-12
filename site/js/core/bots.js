@@ -154,10 +154,13 @@ function canRecapture(c, m) {
   }
 }
 
-// Pairs "slider>target" where an opp slider attacks the king, or a rook or queen that is
-// worth more than the slider or is undefended. Used to see a discovered attack appear.
-function bigAttacks(c, us, opp) {
-  const out = new Set();
+// Every open line from an opp slider to one of our targets: the king, or any piece worth 3 or
+// more (the coach counts the same, why.js). A Map "slider>target" -> true when the attack is
+// worth making now (the target is the king, is worth more than the slider, or has no guard).
+// The line counts even when it is not worth making, so a line that was already open is never
+// "new" just because a gate move took away a guard (S5).
+function sliderLines(c, us, opp) {
+  const out = new Map();
   for (const row of c.board()) {
     for (const s of row) {
       if (!s || s.color !== opp || (s.type !== 'b' && s.type !== 'r' && s.type !== 'q')) continue;
@@ -171,7 +174,9 @@ function bigAttacks(c, us, opp) {
           const at = sq(f, r);
           const p = c.get(at);
           if (p) {
-            if (p.color === us && (p.type === 'k' || (VALUE[p.type] >= 5 && (VALUE[p.type] > VALUE[s.type] || c.attackers(at, us).length === 0)))) out.add(s.square + '>' + at);
+            if (p.color === us && (p.type === 'k' || VALUE[p.type] >= 3)) {
+              out.set(s.square + '>' + at, p.type === 'k' || VALUE[p.type] > VALUE[s.type] || c.attackers(at, us).length === 0);
+            }
             break;
           }
           f += df;
@@ -183,8 +188,8 @@ function bigAttacks(c, us, opp) {
   return out;
 }
 
-// Squares of opp pieces that stand alone between an opp slider and one of our big targets
-// (the king, or a rook or queen): only a move from one of these can discover an attack.
+// Squares of opp pieces that stand alone between an opp slider and one of our targets (the
+// king, or any piece worth 3 or more): only a move from one of these can discover an attack.
 function blockers(c, us, opp) {
   const out = new Set();
   for (const row of c.board()) {
@@ -205,7 +210,7 @@ function blockers(c, us, opp) {
               if (p.color !== opp) break;
               first = at;
             } else {
-              if (p.color === us && (p.type === 'k' || VALUE[p.type] >= 5)) out.add(first);
+              if (p.color === us && (p.type === 'k' || VALUE[p.type] >= 3)) out.add(first);
               break;
             }
           }
@@ -219,17 +224,17 @@ function blockers(c, us, opp) {
 }
 
 // After `us` moved, can `opp` move a piece so that ANOTHER opp slider newly attacks our
-// king, or a rook or queen worth more than it (a discovered check or attack)?
+// king, or any piece worth 3 or more that is worth attacking (a discovered check or attack)?
 function allowsDiscovered(c, us, opp, replies) {
   const gates = blockers(c, us, opp);
   if (!gates.size) return false;
-  const before = bigAttacks(c, us, opp);
+  const before = sliderLines(c, us, opp);
   for (const m of replies) {
     if (!gates.has(m.from)) continue;
     c.move(m);
     try {
-      for (const key of bigAttacks(c, us, opp)) {
-        if (!before.has(key) && key.slice(0, 2) !== m.to) return true;
+      for (const [key, worth] of sliderLines(c, us, opp)) {
+        if (worth && !before.has(key) && key.slice(0, 2) !== m.to) return true;
       }
     } finally {
       c.undo();
