@@ -40,7 +40,7 @@ if (args[0] === '--combine') {
   }
   const combined = combineRuns(runs, finalText);
   const set = runs[0].meta.markSet || 't04'; // combineProblems made sure every run has the same one
-  const summary = summarize(combined.games);
+  const summary = summarize(combined.games, runs[runs.length - 1].meta.positionCounts);
   const marks = evaluateMarks(summary, set);
   mkdirSync(outDir, { recursive: true });
   const meta = { ...runs[runs.length - 1].meta, name: 'combined: ' + runs.map((r) => r.name).join(', '), round: 'all', started: runs[0].meta.started, botsHash: createHash('sha256').update(finalText).digest('hex') };
@@ -62,7 +62,7 @@ if (!dir || !existsSync(dir + '/games.jsonl') || !existsSync(dir + '/meta.json')
 const meta = JSON.parse(readFileSync(dir + '/meta.json', 'utf8'));
 const old = existsSync(dir + '/summary.json') ? JSON.parse(readFileSync(dir + '/summary.json', 'utf8')) : {};
 const { games } = readGames(dir + '/games.jsonl');
-const summary = summarize(games);
+const summary = summarize(games, meta.positionCounts);
 const marks = evaluateMarks(summary, meta.markSet || 't04');
 const note = 'Re-judged from the saved per-move labels under the ruled hang measure (the coach\'s `hang` tag, 12/11/2026). Nothing was played again. The run\'s own RESULTS.md is unchanged. Older records have no unclamped loss, so that column repeats the clamped one.\n\n';
 const md = tablesMarkdown({ ...meta, name: meta.name + ' (re-judged)' }, summary, marks, 'finished, re-judged', old.maxEngines === undefined ? 2 : old.maxEngines);

@@ -141,6 +141,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const mkPair = (hi, lo, o = {}) => ({ hi: id(hi), lo: id(lo), held: false, games: 40, score: 0.7, hiPoints: 28, hiWins: 20, draws: 16, capDraws: 0, hiLosses: 4, hiHangGames: hi <= 700 ? 36 : 20, ...o });
   const build = ({ pair = {}, bot = {}, drop = [], extra = [] } = {}) => {
     const pairs = [];
+    if (!drop.includes(200)) pairs.push(mkPair(200, 100, pair[200] || {}));
     for (let r = 300; r <= 1300; r += 100) if (!drop.includes(r)) pairs.push(mkPair(r, r - 200, pair[r] || {}));
     pairs.push(mkPair(1400, 1300, { score: 0.7, hiPoints: 28, ...(pair.join || {}) }));
     for (const [hi, lo] of [[1600, 1400], [2000, 1800], [2400, 2200], [2800, 2600]]) pairs.push(mkPair(hi, lo, { games: 10, score: 0.8, hiPoints: 8 }));
@@ -169,8 +170,14 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   check('T05 marks: fork or skewer is pooled, not per bot (one bot at 0% does not fail the group at 45%), and the text names the counts', poolOnly.ok === true && /on 36 of 80 chances \(45\.0%/.test(poolOnly.text), poolOnly.text);
   check('T05 marks: only the 800 to 1100 bots count toward the fork or skewer pool (a 100 bot with misses changes nothing)', ev({ bot: { 100: { fsMissed: 50, fsFound: 0 }, 800: { fsMissed: 1, fsFound: 9 }, 900: zero, 1000: zero, 1100: zero } }).marks.forkSkewer.ok === false);
   // Should 5: a per-bot mark is judged only when every pair the bot plays in has its 40 games.
-  check('T05 marks: fork or skewer is not judged while any pair of the four bots is short (1000 v 800 at 39 games)', ev({ pair: { 1000: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1300: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1300: { games: 39 } } }).marks.forkSkewer.ok === null);
+  check('T05 marks: fork or skewer is not judged while any pair of the four bots is short (1000 v 800 at 39 games)', ev({ pair: { 1000: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1300: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1200: { games: 39 } } }).marks.forkSkewer.ok === null);
   check('T05 marks: loss drop is not judged until every bot\'s pairs are complete, even the join', ev({ pair: { 1000: { games: 39 } } }).marks.lossDrops.ok === null && ev({ pair: { join: { games: 39 } } }).marks.lossDrops.ok === null && /1300 v 1400|1400 v 1300/.test(ev({ pair: { join: { games: 39 } } }).marks.lossDrops.text));
+  // Review 2, Should 1: 200 v 100 feeds the 100 and 200 bots' totals, so loss drop waits for its 40 games (and no other mark does).
+  {
+    const withSmall = (games) => ev({ pair: { 200: { games } } });
+    check('T05 marks: loss drop is not judged when 200 v 100 is short (39 games) or not played, is judged at 40, and the text names the pair', withSmall(39).marks.lossDrops.ok === null && /200 v 100: 39 of 40/.test(withSmall(39).marks.lossDrops.text) && withSmall(40).marks.lossDrops.ok === true && ev({ drop: [200] }).marks.lossDrops.ok === null && /200 v 100: 0 of 40/.test(ev({ drop: [200] }).marks.lossDrops.text));
+    check('T05 marks: a short 200 v 100 holds back nothing else (scores, join, hang marks, fork or skewer, pin or discovered)', ['score300', 'score1300', 'join', 'hang400', 'fewerHang800', 'forkSkewer', 'pinDiscovered1200'].every((k) => withSmall(39).marks[k].ok === true));
+  }
   check('T05 marks: pin or discovered is judged on the bot\'s own pairs only (1200 v 1000 short blocks 1200; 1300 is still judged)', ev({ pair: { 1200: { games: 39 } } }).marks.pinDiscovered1200.ok === null && ev({ pair: { 1200: { games: 39 } } }).marks.pinDiscovered1300.ok === true);
   check('T05 marks: pin or discovered for 1300 also waits for the join (1400 v 1300)', ev({ pair: { join: { games: 39 } } }).marks.pinDiscovered1300.ok === null && ev({ pair: { join: { games: 39 } } }).marks.pinDiscovered1200.ok === true);
   check('T05 marks: a pair that is not one of the bot\'s own pairs does not hold it back (1100 v 900 short; 1200 is still judged)', ev({ pair: { 1100: { games: 39 } } }).marks.pinDiscovered1200.ok === true);
@@ -198,18 +205,23 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     const ids = (r) => 'b' + String(r).padStart(4, '0');
     const mvs = (bot, n, t) => Array.from({ length: n }, () => ({ b: bot, l: 100, lu: 100, h: 0, t, m: 0 }));
     const counted = [];
-    for (let r = 300; r <= 1400; r += 100) {
-      const lo = r === 1400 ? 1300 : r - 200;
+    for (let r = 200; r <= 1400; r += 100) {
+      const lo = r === 1400 ? 1300 : r === 200 ? 100 : r - 200;
       for (let i = 0; i < 40; i++) counted.push({ id: ids(r) + '-' + ids(lo) + i, hi: ids(r), lo: ids(lo), pos: 'sp' + (i % 20), hiPoints: i % 2 ? 1 : 0.5, plies: 2, capDraw: false, cappedSearches: 0, mv: [...mvs(ids(r), 3, 'missedFork'), ...mvs(ids(lo), 2, 'win-fork')] });
     }
     const heldGames = [];
     for (let r = 100; r <= 1300; r += 100) for (let i = 0; i < 5; i++) heldGames.push({ id: 'h:' + r + '/' + i, hi: ids(Math.max(r, 300)), lo: ids(Math.max(r, 300) - 200), held: true, pos: 'h' + i, hiPoints: 0, plies: 2, capDraw: false, cappedSearches: 0, mv: [...mvs(ids(r), 30, 'pin'), ...mvs(ids(r), 30, 'hang'), ...mvs(ids(r), 4, 'missedSkewer')].map((x) => ({ ...x, l: 900, lu: 90000, m: 1 })) });
-    const without = summarize(counted);
-    const withHeld = summarize([...counted, ...heldGames]);
+    const without = summarize(counted, { main: 20, held: 5 });
+    const withHeld = summarize([...counted, ...heldGames], { main: 20, held: 5 });
     const evA = evaluateMarks(without, 't05');
     const evB = evaluateMarks(withHeld, 't05');
     check('summarize + T05: adding held-out games leaves every per-bot total, and so every mark, as it was', JSON.stringify(withHeld.bots) === JSON.stringify(without.bots) && JSON.stringify(evA.marks) === JSON.stringify(evB.marks) && evB.marks.lossDrops.ok !== null, evB.marks.lossDrops.text.slice(0, 80));
     check('summarize + T05: the held-out games are still reported as pairs, and the played-position counts say so', withHeld.pairs.filter((p) => p.held).length > 0 && withHeld.positionsPlayed.main === 20 && withHeld.positionsPlayed.held === 5 && without.positionsPlayed.held === 0 && /Positions played: 20 of the 20 start positions and 5 of the 5 held-out/.test(positionsLine(withHeld)) && /Positions played: 20 of the 20 start positions$/.test(positionsLine(without)));
+    // Nit: the totals are the real counts of the positions file, not a fixed 20 and 5 (a file with 12 and 3 says so).
+    const odd = summarize(counted.slice(0, 40).map((x, i) => ({ ...x, pos: 'sp' + (i % 12) })).concat(heldGames.slice(0, 3).map((x, i) => ({ ...x, pos: 'h' + i }))), { main: 12, held: 3 });
+    const oddLine = positionsLine(odd);
+    check('positions line: it uses the totals of the positions file (12 start and 3 held-out), never a fixed 20 and 5', odd.positionsPlayed.main === 12 && odd.positionsPlayed.held === 3 && /^Positions played: 12 of the 12 start positions and 3 of the 3 held-out positions/.test(oddLine) && !/ 20 | 5 /.test(oddLine), oddLine);
+    check('positions line: with no totals recorded (an old record) it says so and does not guess 20', /of an unrecorded number of start positions/.test(positionsLine(summarize(counted))) && !/of the 20/.test(positionsLine(summarize(counted))));
   }
 }
 
@@ -223,6 +235,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const t = parseArgs(['--round', '1', '--pairs', '300:100,1600:1400@5', '--held-pairs', '400:200@2', '--marks', 't05']);
   check('T05 options: a pair may end in @N, held-out pairs and the mark set are read', t.pairs.length === 2 && t.heldPairs[0] === '400:200@2' && t.marks === 't05' && parsePair('1600:1400@5').positions === 5 && parsePair('400:200').positions === null && parsePair('1600:1400@5').hi === 1600);
   check('T05 options: a pair given twice (800:600 and 800:600@5) is refused, in --pairs and in --held-pairs, but the same pair in both lists is fine', bad(['--round', '1', '--pairs', '800:600,800:600@5']) && bad(['--round', '1', '--pairs', '800:600,800:600']) && bad(['--round', '1', '--held-pairs', '800:600@5,800:600']) && !bad(['--round', '1', '--pairs', '800:600,1000:800', '--held-pairs', '800:600']));
+  check('T05 options: --held-pairs together with --held-out is refused (either order), and each alone is fine', bad(['--round', '1', '--held-out', '--held-pairs', '400:200']) && bad(['--round', '1', '--held-pairs', '400:200', '--held-out']) && !bad(['--round', '1', '--held-out']) && !bad(['--round', '1', '--held-pairs', '400:200']));
   check('T05 options: @0, @x, a second @, an unknown mark set and a bad held-out pair are refused',bad(['--round', '1', '--pairs', '400:200@0']) && bad(['--round', '1', '--pairs', '400:200@x']) && bad(['--round', '1', '--pairs', '400:200@1@2']) && bad(['--round', '1', '--marks', 't06']) && bad(['--round', '1', '--held-pairs', '400-200']));
 }
 
@@ -341,6 +354,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     check('smoke: minutes count across the resume (meta.minutesUsed grows, the sitting still has 1 round)', JSON.parse(readFileSync(join(tmp, 'smoke', 'meta.json'), 'utf8')).minutesUsed > minutesBefore && JSON.parse(readFileSync(sitting, 'utf8')).rounds.length === 1);
     const md = readFileSync(join(tmp, 'smoke', 'RESULTS.md'), 'utf8');
     check('smoke: the table shows the marks, the pair, cap draws apart, the coach tag, line-based, threat, trade and exchange counts, and label rates', /## Marks/.test(md) && /b0400 v b0200/.test(md) && /Cap draws/.test(md) && /Hang games \(coach tag\)/.test(md) && /Line-based/.test(md) && /Threat games/.test(md) && /Trade games/.test(md) && /Exchange games/.test(md) && /Avg loss unclamped/.test(md) && /Label rates/.test(md));
+    check('smoke: the bot table is headed "over the games from the start positions" (held-out games are not in it), not "every game in this run"', /## Bots \(over the games from the start positions; held-out games are not counted\)/.test(md) && !/every game in this run/.test(md));
     const s = b.summary;
     check('smoke: every game is a win, draw, cap draw or loss, and capped searches are 0', s.pairs.length === 1 && s.pairs[0].hiWins + s.pairs[0].draws + s.pairs[0].capDraws + s.pairs[0].hiLosses === 2 && s.cappedSearches === 0, JSON.stringify({ w: s.pairs[0].hiWins, d: s.pairs[0].draws, c: s.pairs[0].capDraws, l: s.pairs[0].hiLosses }));
     check('smoke: a 40-ply cap makes cap draws, counted apart from real draws', lines.every((x) => x.capDraw === (x.reason === 'ply cap')) && s.pairs[0].capDraws >= 1);
@@ -432,6 +446,8 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     const sitting4 = join(tmp, 'q-sitting.json');
     const h = await runCalibration(base(['--name', 'unjudged', '--round', '1', '--sitting-file', sitting4, '--positions', onePos, '--ply-cap', '4']), quiet);
     check('smoke: a finished run whose marks cannot be judged exits 4, and the status line says so', h.games.length === 2 && h.state === 'finished' && h.marks.status === 'unknown' && h.exit === 4 && /exit=4 \(a mark could not be judged\)/.test(readFileSync(lastRun, 'utf8')), h.state + ' exit ' + h.exit);
+    const unjudgedMd = readFileSync(join(tmp, 'unjudged', 'RESULTS.md'), 'utf8');
+    check('smoke: the positions line uses the real count of the positions file (a file of 1 start position says "1 of the 1", with 5 held-out)', /Positions played: 1 of the 1 start positions\b/.test(unjudgedMd) && JSON.parse(readFileSync(join(tmp, 'unjudged', 'meta.json'), 'utf8')).positionCounts.main === 1 && JSON.parse(readFileSync(join(tmp, 'unjudged', 'meta.json'), 'utf8')).positionCounts.held === posDoc.heldOut.length, unjudgedMd.match(/Positions played[^\n]*/)?.[0]);
   } finally {
     // Tidy the temporary files one by one (no recursive delete).
     for (const entry of readdirSync(tmp)) {

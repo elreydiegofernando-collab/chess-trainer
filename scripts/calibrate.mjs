@@ -164,7 +164,8 @@ export const FORK_SKEWER_FOUND = ['win-fork', 'win-skewer'];
 
 // Held-out games (g.held) are kept in their own pair and are never added to a bot's totals: every per-bot figure
 // (games, moves, loss, mate chances, tag games) reads the 20 start positions only (T05 code review, round 1, Must 1).
-export function summarize(games) {
+// `positionCounts` ({ main, held }) is the number of positions in the positions file; it is carried to the results line only.
+export function summarize(games, positionCounts) {
   const pairs = new Map();
   const bots = new Map();
   const bot = (id) => {
@@ -226,7 +227,7 @@ export function summarize(games) {
     hiAvgLoss: p.side.hi.moves ? p.side.hi.lossSum / p.side.hi.moves : 0, loAvgLoss: p.side.lo.moves ? p.side.lo.lossSum / p.side.lo.moves : 0,
     hiAvgLossUnclamped: p.side.hi.moves ? p.side.hi.lossRawSum / p.side.hi.moves : 0, loAvgLossUnclamped: p.side.lo.moves ? p.side.lo.lossRawSum / p.side.lo.moves : 0,
   }));
-  return { games: games.length, cappedSearches: capped, pairs: pairList, bots: botList, positionsPlayed: { main: played.main.size, held: played.held.size } };
+  return { games: games.length, cappedSearches: capped, pairs: pairList, bots: botList, positionsPlayed: { main: played.main.size, held: played.held.size }, ...(positionCounts ? { positionsTotal: { main: positionCounts.main, held: positionCounts.held } } : {}) };
 }
 
 // The T04 marks. Each is { ok: true | false | null, text }; null means the run did not play enough to say.
@@ -270,8 +271,9 @@ export const T05 = { score: 0.6, games: 40, hangGames: 34, forkSkewer: 0.3, fork
 export const SPOTS = [[1600, 1400], [2000, 1800], [2400, 2200], [2800, 2600]];
 const bid = (r) => 'b' + String(r).padStart(4, '0');
 const steps = (from, to) => Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + 100 * i);
-// The pairs of the ladder: 300 v 100 up to 1300 v 1100, and the join, 1400 v 1300. A bot's own pairs are the ones it plays in.
-const LADDER = [...steps(300, 1300).map((r) => [r, r - 200]), [1400, 1300]];
+// The pairs of the ladder: 200 v 100 (it feeds the 100 and 200 bots' totals), 300 v 100 up to 1300 v 1100, and the join,
+// 1400 v 1300. A bot's own pairs are the ones it plays in.
+const LADDER = [[200, 100], ...steps(300, 1300).map((r) => [r, r - 200]), [1400, 1300]];
 export function evaluateT05(summary) {
   const find = (hi, lo, held = false) => summary.pairs.find((p) => p.hi === bid(hi) && p.lo === bid(lo) && !!p.held === held);
   const bot = (r) => summary.bots.find((b) => b.id === bid(r));
@@ -359,10 +361,13 @@ export function evaluateT05(summary) {
 }
 
 const pct = (x) => (x === null || x === undefined ? 'n/a' : (100 * x).toFixed(1) + '%');
-// How many start positions were really played (a pair ending in @N plays fewer than 20), and how many held-out ones.
+// How many start positions were really played (a pair ending in @N plays fewer than all of them), and how many held-out ones.
+// The totals are the real counts in the positions file the run used (summarize's second argument; meta.positionCounts).
 export function positionsLine(summary) {
   const pp = summary.positionsPlayed || { main: 0, held: 0 };
-  return 'Positions played: ' + pp.main + ' of the 20 start positions' + (pp.held ? ' and ' + pp.held + ' of the 5 held-out positions (held-out games are reported and never counted)' : '');
+  const tot = summary.positionsTotal;
+  const of = (k) => (tot && Number.isInteger(tot[k]) ? ' of the ' + tot[k] : ' of an unrecorded number of');
+  return 'Positions played: ' + pp.main + of('main') + ' start positions' + (pp.held ? ' and ' + pp.held + of('held') + ' held-out positions (held-out games are reported and never counted)' : '');
 }
 export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLiveEngines) {
   const L = [];
@@ -388,7 +393,7 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('');
   L.push('Cap draws are games that hit the ply cap; they score half a point and are shown apart from real draws.');
   L.push('');
-  L.push('## Bots (over every game in this run)');
+  L.push('## Bots (over the games from the start positions; held-out games are not counted)');
   L.push('');
   L.push('| Bot | Games | Moves | Avg loss clamped | Avg loss unclamped | Hang games (coach tag) | Line-based | Threat games | Trade games | Exchange games | Missed fork or skewer games | Fork or skewer chances (reported only) | Fork or skewer missed (reported only) | Pin or discovered games | Mate-in-1 chances | Missed | Miss rate |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
@@ -514,6 +519,7 @@ export function parseArgs(argv) {
     else if (a === '--sitting-file') o.sittingFile = need(i++);
     else throw new Error('unknown option ' + a);
   }
+  if (o.heldOut && o.heldPairs.length) throw new Error('--held-pairs and --held-out do not go together (a --held-out run already plays every pair from the held-out positions)');
   if (!(Number.isInteger(o.round) && o.round >= 1 && o.round <= SITTING_ROUNDS)) throw new Error('--round is required and must be 1, 2 or 3 (at most 3 tuning rounds a sitting)');
   if (!(o.maxMinutes > 0) || !(o.maxGames > 0) || !(o.plyCap >= 4)) throw new Error('--max-minutes, --max-games and --ply-cap must be positive numbers');
   if (o.resume && !o.name) throw new Error('--resume needs --name');
@@ -695,7 +701,7 @@ export async function runCalibration(opts, log = console.log) {
   mkdirSync(dir, { recursive: true });
   mkdirSync(lastRun.replace(/[\\/][^\\/]*$/, ''), { recursive: true });
 
-  let meta = { name, round: opts.round, sitting: record.sitting || 1, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, markSet: opts.marks || 't04', sourceCommit: commit, ...print, minutesUsed: 0 };
+  let meta = { name, round: opts.round, sitting: record.sitting || 1, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, markSet: opts.marks || 't04', sourceCommit: commit, ...print, positionCounts: { main: posDoc.positions.length, held: posDoc.heldOut.length }, minutesUsed: 0 };
   let done = [];
   if (opts.resume) {
     const old = JSON.parse(readFileSync(metaFile, 'utf8'));
@@ -739,7 +745,7 @@ export async function runCalibration(opts, log = console.log) {
     return line;
   };
   const writeTables = (state) => {
-    const summary = summarize(games);
+    const summary = summarize(games, meta.positionCounts);
     const ev = evaluateMarks(summary, opts.marks || 't04');
     meta.minutesUsed = minutesNow();
     writeFileSync(metaFile, JSON.stringify(meta, null, 2) + '\n');
