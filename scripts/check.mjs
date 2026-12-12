@@ -17,7 +17,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSupplyChain, checkWorkflowDir, chessJsFilesStatus } from './check-workflow.mjs';
-import { checkHtml, checkJs } from './lib/page-rules.mjs';
+import { checkSiteHtml, checkJs } from './lib/page-rules.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
 const ROOT = resolve(SITE, '..');
@@ -67,7 +67,7 @@ for (const icon of manifest.icons || []) {
 }
 
 // The page rules (T08): CSP, referrer, no inline code, no banned calls (PLAN 2.6).
-for (const msg of checkHtml(html)) problems.push(msg);
+for (const msg of checkSiteHtml(SITE)) problems.push(msg); // every .html file under site/, index.html included
 const jsFiles = walk(SITE).filter((f) => f.startsWith('js/') && f.endsWith('.js')).map((f) => ({ path: f, text: readFileSync(join(SITE, f), 'utf8') }));
 for (const msg of checkJs(jsFiles)) problems.push(msg);
 

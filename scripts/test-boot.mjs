@@ -769,7 +769,8 @@ await test('page rules: the allow-list is the two old files, by exact path', () 
 await test('page rules: check.mjs runs both rule sets on the real site', () => {
   const src = readFileSync(new URL('./check.mjs', import.meta.url), 'utf8');
   assert.match(src, /from '\.\/lib\/page-rules\.mjs'/);
-  assert.match(src, /checkHtml\(html\)/);
+  assert.match(src, /checkSiteHtml\(SITE\)/);
+  assert.ok(!/checkHtml\(html\)/.test(src), 'check.mjs must not check index.html alone');
   assert.match(src, /checkJs\(jsFiles\)/);
   assert.match(src, /problems\.push\(msg\)/);
 });
