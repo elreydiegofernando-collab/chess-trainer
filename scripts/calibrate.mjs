@@ -23,8 +23,10 @@
 // and a status line goes to calibration/last-run.txt (git-ignored). The roster used is saved
 // in the run folder as bots.json. The hang mark is the coach's own `hang` tag on the bot's move.
 //
-// Exit code: 0 the marks are met, 1 the marks are not met, 2 stopped before every game was
-// played, 3 an error or an engine search that the safety cap cut short.
+// Exit code: 0 every mark is met, 1 at least one mark is not met, 2 stopped before every game
+// was played, 3 an error or an engine search that the safety cap cut short, 4 every game was
+// played and no mark failed, but at least one mark could not be judged (too few chances).
+// Not met wins over not judged.
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -99,7 +101,7 @@ export function startEngine() {
 // { p ply, c color, b bot id, u uci, s san, l loss (cp, clamped at LOSS_CLAMP), lu loss unclamped,
 //   h the OLD line-based hang mark (reported only), t the coach's tag (the mark counts t === 'hang'),
 //   g grade, m mate-in-1 (0 none, 1 missed, 2 played), k how (the picker's word) }
-async function labelGame(g, white, black, picks, labelEngine) {
+export async function labelGame(g, white, black, picks, labelEngine) {
   const out = [];
   for (let i = 0; i < g.moves.length; i++) {
     const fen = g.fens[i];
@@ -255,7 +257,7 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const b of summary.bots) L.push('| ' + b.id + ' | ' + b.games + ' | ' + b.moves + ' | ' + b.avgLoss.toFixed(0) + ' | ' + b.avgLossUnclamped.toFixed(0) + ' | ' + b.hangGames + ' | ' + b.lineHangGames + ' | ' + b.threatGames + ' | ' + b.tradeGames + ' | ' + b.exchangeGames + ' | ' + b.mate1Chances + ' | ' + b.mate1Missed + ' | ' + pct(b.mate1MissRate) + ' |');
   L.push('');
-  L.push('## Label rates (the coach\'s tags on flagged bot moves: moves per 100 bot moves, then [games with at least one])');
+  L.push('## Label rates (the coach\'s tags on bot moves, good and bad: moves per 100 bot moves, then [games with at least one])');
   L.push('');
   const tags = [...new Set(summary.bots.flatMap((b) => Object.keys(b.tags)))].sort();
   if (tags.length) {
@@ -366,6 +368,14 @@ export function readGames(file) {
   return { games, dropped };
 }
 
+// The exit code of a run: a capped search first, then an unfinished run, then the marks (not met wins over not judged).
+export function exitCodeFor(complete, cappedSearches, markStatus) {
+  if (cappedSearches > 0) return 3;
+  if (!complete) return 2;
+  return markStatus === 'met' ? 0 : markStatus === 'not met' ? 1 : 4;
+}
+export const EXIT_WORDS = { 0: 'all marks met', 1: 'a mark not met', 2: 'stopped early', 3: 'error or capped search', 4: 'a mark could not be judged' };
+
 export async function runCalibration(opts, log = console.log) {
   const segmentStart = Date.now();
   const botsPath = opts.bots || ROOT + 'site/data/bots.json';
@@ -386,6 +396,18 @@ export async function runCalibration(opts, log = console.log) {
 
   if (existsSync(dir) && !opts.resume) throw new Error('the results folder ' + name + ' already exists (every run is kept; pick another --name or use --resume)');
   if (!existsSync(dir) && opts.resume) throw new Error('nothing to resume: ' + name);
+
+  // The schedule: pair by pair, position by position, the strong bot as white then as black.
+  // Built (and every pair checked) before the sitting record or any file is written, so a bad
+  // --pairs value uses up no round.
+  const schedule = [];
+  for (const pr of opts.pairs) {
+    const [hiR, loR] = pr.split(':').map(Number);
+    const hi = roster.byId[idOf(hiR)];
+    const lo = roster.byId[idOf(loR)];
+    if (!hi || !lo) throw new Error('no bot for pair ' + pr);
+    for (const pos of positions) for (const hiColor of ['w', 'b']) schedule.push({ id: hi.id + '-' + lo.id + '/' + pos.id + '/' + hiColor, hi, lo, pos, hiColor });
+  }
 
   // The sitting record: refuse a 4th round, and count minutes across the sitting.
   let record = existsSync(sittingFile) ? JSON.parse(readFileSync(sittingFile, 'utf8')) : null;
@@ -433,15 +455,6 @@ export async function runCalibration(opts, log = console.log) {
   };
   saveSitting();
 
-  // The schedule: pair by pair, position by position, the strong bot as white then as black.
-  const schedule = [];
-  for (const pr of opts.pairs) {
-    const [hiR, loR] = pr.split(':').map(Number);
-    const hi = roster.byId[idOf(hiR)];
-    const lo = roster.byId[idOf(loR)];
-    if (!hi || !lo) throw new Error('no bot for pair ' + pr);
-    for (const pos of positions) for (const hiColor of ['w', 'b']) schedule.push({ id: hi.id + '-' + lo.id + '/' + pos.id + '/' + hiColor, hi, lo, pos, hiColor });
-  }
   const doneIds = new Set(done.map((g) => g.id));
   const games = done.slice();
   const total = schedule.length;
@@ -502,11 +515,9 @@ export async function runCalibration(opts, log = console.log) {
     const { summary, ev } = writeTables('running');
     const complete = games.length >= total;
     const state = complete ? 'finished' : 'stopped (' + stopWhy + ')';
-    if (summary.cappedSearches > 0) { exit = 3; }
-    else if (!complete) exit = 2;
-    else exit = ev.status === 'met' ? 0 : 1;
+    exit = exitCodeFor(complete, summary.cappedSearches, ev.status);
     writeTables(state);
-    log(status(state, 'marks=' + ev.status + ' capped=' + summary.cappedSearches + ' exit=' + exit));
+    log(status(state, 'marks=' + ev.status + ' capped=' + summary.cappedSearches + ' exit=' + exit + ' (' + EXIT_WORDS[exit] + ')'));
     return { exit, summary, marks: ev, dir, state, games };
   } catch (e) {
     status('failed', 'error=' + String(e.message).slice(0, 120));

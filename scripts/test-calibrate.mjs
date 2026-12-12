@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { Chess } from '../site/vendor/chess.js';
 import { explainMove } from '../site/js/why.js';
 import { openEngine } from './lib/match.mjs';
-import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, readGames, MARKS } from './calibrate.mjs';
+import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, readGames, labelGame, exitCodeFor, LOSS_CLAMP, MARKS } from './calibrate.mjs';
 
 const started = Date.now();
 let failures = 0;
@@ -77,6 +77,10 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     check('hang tag: a missed mate while a piece is loose is tagged missedMate, not hang', f.tag === 'missedMate' && f.line === true, JSON.stringify(f));
     const g = await judge('r3k2r/1p1n1ppp/B2pb3/4P1q1/8/PNK5/1PP3PP/R2Q3R b kq - 0 17', 'g5f6');
     check('hang tag: a capture that removes a defender is tagged removeDefender, not hang', g.tag === 'removeDefender' && g.line === true, JSON.stringify(g));
+    // S5: a missed mate in 1 is recorded with its unclamped loss above the clamp, where labelGame writes it.
+    const mateFen = 'k7/7Q/1K6/8/8/8/8/8 w - - 0 1'; // Qa7# or Qb7# mates; Qc7 is stalemate
+    const recs = await labelGame({ moves: ['h7c7'], fens: [mateFen] }, { id: 'wbot' }, { id: 'bbot' }, [], rig.engine);
+    check('labelGame: a missed mate in 1 is recorded with lu above LOSS_CLAMP and l held at the clamp', recs.length === 1 && recs[0].m === 1 && recs[0].lu > LOSS_CLAMP && recs[0].l === LOSS_CLAMP, JSON.stringify(recs[0]));
   } finally {
     rig.close();
   }
@@ -109,6 +113,10 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   check('marks: 33 hang games is not met, 34 is met', evaluateMarks(summary({ hang: 33 })).status === 'not met' && evaluateMarks(summary({ hang: MARKS.hangGames })).status === 'met');
   check('marks: a mate-in-1 miss rate of 40% for the 300 bot is not met', evaluateMarks(summary({ badBot: 300 })).status === 'not met');
   check('marks: 39 games is not judged, and too few mate chances are not judged', evaluateMarks(summary({ games: 39 })).marks.score.ok === null && evaluateMarks(summary({ chances: 3 })).marks.mate100.ok === null && evaluateMarks(summary({ chances: 3 })).status === 'unknown');
+  // Exit codes: not met wins over not judged; not judged alone is 4; stopped and capped come first.
+  const failing = evaluateMarks({ ...summary({ score: 0.5, chances: 3 }) });
+  const unjudged = evaluateMarks(summary({ chances: 3 }));
+  check('exit codes: 0 all met, 1 a mark not met (even beside one not judged), 4 only not judged, 2 stopped, 3 capped', failing.status === 'not met' && unjudged.status === 'unknown' && exitCodeFor(true, 0, 'met') === 0 && exitCodeFor(true, 0, failing.status) === 1 && exitCodeFor(true, 0, unjudged.status) === 4 && exitCodeFor(false, 0, 'not met') === 2 && exitCodeFor(false, 0, 'unknown') === 2 && exitCodeFor(true, 2, 'met') === 3 && exitCodeFor(false, 1, 'met') === 3);
   const none = summarize([]);
   check('summarize of no games is empty, not an error', none.games === 0 && none.pairs.length === 0 && evaluateMarks(none).status === 'unknown');
 }
@@ -199,10 +207,29 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     writeFileSync(sitting2, JSON.stringify({ sitting: 1, rounds: [{ round: 1, name: 'old', started: 'x', minutes: 300 }] }));
     const e = await runCalibration(base(['--name', 'carry', '--round', '2', '--sitting-file', sitting2, '--max-games', '1']), quiet);
     check('smoke: --max-minutes counts earlier rounds of the sitting (300 used, so no game is played)', e.games.length === 0 && /max-minutes 240/.test(e.state), e.state);
-    // A new sitting keeps the old record beside the new one.
-    const f = await runCalibration(base(['--name', 'fresh', '--round', '1', '--new-sitting', '--max-minutes', '0.0000001']), quiet);
+    // A new sitting keeps the old record beside the new one. The STOP file is written first, so the stop
+    // does not depend on how many milliseconds pass; the sitting record is written before the STOP check.
+    writeFileSync(stopFile, 'stop\n');
+    const f = await runCalibration(base(['--name', 'fresh', '--round', '1', '--new-sitting']), quiet);
+    unlinkSync(stopFile);
     const fresh = JSON.parse(readFileSync(sitting, 'utf8'));
-    check('smoke: --new-sitting keeps the old record as sitting-1.json and starts round 1 again', f.games.length === 0 && existsSync(join(tmp, 'sitting-1.json')) && fresh.sitting === 2 && fresh.rounds.length === 1 && fresh.rounds[0].round === 1);
+    check('smoke: --new-sitting keeps the old record as sitting-1.json and starts round 1 again', f.games.length === 0 && f.exit === 2 && /STOP file/.test(f.state) && existsSync(join(tmp, 'sitting-1.json')) && fresh.sitting === 2 && fresh.rounds.length === 1 && fresh.rounds[0].round === 1, f.state);
+
+    // A bad --pairs value uses up no round: the sitting record is unchanged and nothing is created.
+    const sitting3 = join(tmp, 'p-sitting.json');
+    writeFileSync(sitting3, JSON.stringify({ sitting: 1, rounds: [{ round: 1, name: 'old', started: 'x', minutes: 1 }] }, null, 2) + '\n');
+    const before3 = readFileSync(sitting3, 'utf8');
+    const badPairs = await fails(base(['--name', 'badpairs', '--round', '2', '--sitting-file', sitting3, '--pairs', '999:200']), /no bot for pair/);
+    const badPairsNew = await fails(base(['--name', 'badpairs2', '--round', '1', '--new-sitting', '--sitting-file', sitting3, '--pairs', '999:200']), /no bot for pair/);
+    check('smoke: a bad --pairs value is an error and leaves the sitting record unchanged (no folder, no sitting-1 copy)', badPairs && badPairsNew && readFileSync(sitting3, 'utf8') === before3 && !existsSync(join(tmp, 'badpairs')) && !existsSync(join(tmp, 'badpairs2')) && !existsSync(join(tmp, 'p-sitting-1.json')));
+
+    // Exit 4 end to end: a finished run (1 position, both colors = 2 games) with marks that cannot be judged.
+    const onePos = join(tmp, 'one-position.json');
+    const posDoc = JSON.parse(readFileSync(new URL('../calibration/start-positions.json', import.meta.url), 'utf8'));
+    writeFileSync(onePos, JSON.stringify({ ...posDoc, positions: [posDoc.positions[0]] }));
+    const sitting4 = join(tmp, 'q-sitting.json');
+    const h = await runCalibration(base(['--name', 'unjudged', '--round', '1', '--sitting-file', sitting4, '--positions', onePos, '--ply-cap', '4']), quiet);
+    check('smoke: a finished run whose marks cannot be judged exits 4, and the status line says so', h.games.length === 2 && h.state === 'finished' && h.marks.status === 'unknown' && h.exit === 4 && /exit=4 \(a mark could not be judged\)/.test(readFileSync(lastRun, 'utf8')), h.state + ' exit ' + h.exit);
   } finally {
     // Tidy the temporary files one by one (no recursive delete).
     for (const entry of readdirSync(tmp)) {
