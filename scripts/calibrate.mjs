@@ -4,7 +4,7 @@
 //
 //   node scripts/calibrate.mjs [options]
 //     --pairs 400:200,200:100,300:200   strong:weak ratings, default the T04 set. A pair may end in @N (1600:1400@5) to play only
-//                                       the first N start positions (2 x N games), for spot checks
+//                                       the first N start positions (2 x N games), for spot checks. A pair given twice is refused
 //     --held-pairs 400:200,800:600      the same pairs played again from the 5 held-out positions (kept apart from the 20-position
 //                                       games; reported, never part of a mark), scheduled after every --pairs game
 //     --marks t04|t05                   which marks judge the run (default t04: the 400 bot; t05: 300 to 1300, the join, the spot checks)
@@ -15,11 +15,14 @@
 //     --max-games N                     stop after N games in this run (default no limit)
 //     --ply-cap N                       a game past N plies is a cap draw (default 300)
 //     --seed TEXT                       base seed for the game seeds (default t04)
-//     --held-out                        play from the 5 held-out positions instead of the 20
+//     --held-out                        play from the 5 held-out positions instead of the 20; every game of the run is a held-out game
+//                                       (marked `held`, reported, never counted in a mark)
 //     --resume                          continue the run called NAME; refused if bots.json, the positions, bots.js, why.js,
 //                                       match.mjs, calibrate.mjs, rng.js, engine.js, uci.js, node-engine.mjs, vendor/chess.js,
-//                                       the Stockfish build files or the pairs changed since it began (meta.json also records the
-//                                       source commit: git rev-parse HEAD in the repo, else FROZEN-FROM.txt in the copy's root)
+//                                       the Stockfish build files or the pairs changed since it began, or if --marks, --seed,
+//                                       --ply-cap, --held-out or --round differ (meta.json also records the sitting and the
+//                                       source commit: git rev-parse HEAD in the repo, else FROZEN-FROM.txt in the copy's root;
+//                                       a run whose source commit is unknown is refused)
 //     --new-sitting                     start a new sitting record (round 1 only); the old record is kept beside it as sitting-<n>.json,
 //                                       written only after the new round has been checked
 //     --bots FILE  --positions FILE     other data files (default site/data/bots.json, calibration/start-positions.json)
@@ -152,16 +155,26 @@ export async function labelGame(g, white, black, picks, labelEngine) {
 export const REPORT_TAGS = ['threat', 'trade', 'exchange'];
 
 const blankSide = () => ({ hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, fsGames: 0, pdGames: 0, moves: 0, lossSum: 0, lossRawSum: 0 });
+const blankBot = (id) => ({ id, games: 0, moves: 0, lossSum: 0, lossRawSum: 0, mate1Chances: 0, mate1Missed: 0, hangMoves: 0, hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, fsGames: 0, fsMissed: 0, fsFound: 0, pdGames: 0, tags: {}, tagGames: {}, mistakes: {}, points: 0 });
 
+// A fork or skewer "chance" is one bot move the coach tagged for it: missed (missedFork, missedSkewer) or found
+// (win-fork, win-skewer). The owner's ruling of 12/12/2026: the fork or skewer mark counts these, pooled over 800 to 1100.
+export const FORK_SKEWER_MISSED = ['missedFork', 'missedSkewer'];
+export const FORK_SKEWER_FOUND = ['win-fork', 'win-skewer'];
+
+// Held-out games (g.held) are kept in their own pair and are never added to a bot's totals: every per-bot figure
+// (games, moves, loss, mate chances, tag games) reads the 20 start positions only (T05 code review, round 1, Must 1).
 export function summarize(games) {
   const pairs = new Map();
   const bots = new Map();
   const bot = (id) => {
-    if (!bots.has(id)) bots.set(id, { id, games: 0, moves: 0, lossSum: 0, lossRawSum: 0, mate1Chances: 0, mate1Missed: 0, hangMoves: 0, hangGames: 0, lineHangGames: 0, threatGames: 0, tradeGames: 0, exchangeGames: 0, fsGames: 0, pdGames: 0, tags: {}, tagGames: {}, mistakes: {}, points: 0 });
+    if (!bots.has(id)) bots.set(id, blankBot(id));
     return bots.get(id);
   };
+  const played = { main: new Set(), held: new Set() };
   let capped = 0;
   for (const g of games) {
+    if (g.pos) played[g.held ? 'held' : 'main'].add(g.pos);
     capped += g.cappedSearches || 0;
     const key = g.hi + ' v ' + g.lo + (g.held ? ' (held out)' : '');
     if (!pairs.has(key)) pairs.set(key, { key, hi: g.hi, lo: g.lo, held: !!g.held, games: 0, hiPoints: 0, hiWins: 0, draws: 0, capDraws: 0, hiLosses: 0, plies: 0, side: { hi: blankSide(), lo: blankSide() } });
@@ -172,7 +185,7 @@ export function summarize(games) {
     p.hiPoints += pt;
     if (pt === 1) p.hiWins++; else if (pt === 0) p.hiLosses++; else if (g.capDraw) p.capDraws++; else p.draws++;
     for (const id of [g.hi, g.lo]) {
-      const b = bot(id);
+      const b = g.held ? blankBot(id) : bot(id); // a held-out game feeds a throwaway total, so the bot's own figures stay clean
       const s = p.side[id === g.hi ? 'hi' : 'lo'];
       b.games++;
       b.points += id === g.hi ? pt : 1 - pt;
@@ -189,6 +202,7 @@ export function summarize(games) {
         if (r.m) { b.mate1Chances++; if (r.m === 1) b.mate1Missed++; }
         if (r.h) { b.hangMoves++; line = true; }
         if (r.t) { b.tags[r.t] = (b.tags[r.t] || 0) + 1; seenTags.add(r.t); }
+        if (FORK_SKEWER_MISSED.includes(r.t)) b.fsMissed++; else if (FORK_SKEWER_FOUND.includes(r.t)) b.fsFound++;
         if (r.k === 'mistake' || (r.k && r.k.startsWith('mistake:'))) b.mistakes[r.k] = (b.mistakes[r.k] || 0) + 1;
       }
       for (const t of seenTags) b.tagGames[t] = (b.tagGames[t] || 0) + 1;
@@ -203,7 +217,7 @@ export function summarize(games) {
       add('pdGames', seenTags.has('pin') || seenTags.has('discovered'));
     }
   }
-  const botList = [...bots.values()].sort((a, b) => a.id.localeCompare(b.id)).map((b) => ({ ...b, avgLoss: b.moves ? b.lossSum / b.moves : 0, avgLossUnclamped: b.moves ? b.lossRawSum / b.moves : 0, mate1MissRate: b.mate1Chances ? b.mate1Missed / b.mate1Chances : null }));
+  const botList = [...bots.values()].sort((a, b) => a.id.localeCompare(b.id)).map((b) => ({ ...b, avgLoss: b.moves ? b.lossSum / b.moves : 0, avgLossUnclamped: b.moves ? b.lossRawSum / b.moves : 0, mate1MissRate: b.mate1Chances ? b.mate1Missed / b.mate1Chances : null, fsChances: b.fsMissed + b.fsFound }));
   const pairList = [...pairs.values()].map((p) => ({
     ...p,
     score: p.games ? p.hiPoints / p.games : 0,
@@ -212,7 +226,7 @@ export function summarize(games) {
     hiAvgLoss: p.side.hi.moves ? p.side.hi.lossSum / p.side.hi.moves : 0, loAvgLoss: p.side.lo.moves ? p.side.lo.lossSum / p.side.lo.moves : 0,
     hiAvgLossUnclamped: p.side.hi.moves ? p.side.hi.lossRawSum / p.side.hi.moves : 0, loAvgLossUnclamped: p.side.lo.moves ? p.side.lo.lossRawSum / p.side.lo.moves : 0,
   }));
-  return { games: games.length, cappedSearches: capped, pairs: pairList, bots: botList };
+  return { games: games.length, cappedSearches: capped, pairs: pairList, bots: botList, positionsPlayed: { main: played.main.size, held: played.held.size } };
 }
 
 // The T04 marks. Each is { ok: true | false | null, text }; null means the run did not play enough to say.
@@ -250,15 +264,23 @@ const statusOf = (marks) => {
 
 // The T05 marks (PRD 6.2, PLAN T05), from the coach's tags. Pairs are "bot r v bot r-200" over the 20 start positions
 // (40 games); the 5 held-out games and the spot checks are reported and never counted.
-export const T05 = { score: 0.6, games: 40, hangGames: 34, forkSkewer: 0.3, pinDiscovered: 0.25, joinLow: 0.2, joinHigh: 0.5 };
+// forkSkewer (ruled 12/12/2026): the 800 to 1100 bots, pooled, miss a fork or skewer on at least 30% of their chances
+// (a chance is a bot move the coach tagged missedFork, missedSkewer, win-fork or win-skewer); judged with at least 10 chances.
+export const T05 = { score: 0.6, games: 40, hangGames: 34, forkSkewer: 0.3, forkSkewerMinChances: 10, pinDiscovered: 0.25, joinLow: 0.2, joinHigh: 0.5 };
 export const SPOTS = [[1600, 1400], [2000, 1800], [2400, 2200], [2800, 2600]];
 const bid = (r) => 'b' + String(r).padStart(4, '0');
 const steps = (from, to) => Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + 100 * i);
+// The pairs of the ladder: 300 v 100 up to 1300 v 1100, and the join, 1400 v 1300. A bot's own pairs are the ones it plays in.
+const LADDER = [...steps(300, 1300).map((r) => [r, r - 200]), [1400, 1300]];
 export function evaluateT05(summary) {
   const find = (hi, lo, held = false) => summary.pairs.find((p) => p.hi === bid(hi) && p.lo === bid(lo) && !!p.held === held);
   const bot = (r) => summary.bots.find((b) => b.id === bid(r));
   const full = (p) => !!p && p.games === T05.games;
   const lack = (hi, lo) => hi + ' v ' + lo + ': ' + (find(hi, lo) ? find(hi, lo).games : 0) + ' of ' + T05.games + ' games played';
+  // A per-bot figure is judged only when every pair the bot plays in has its full 40 games (T05 code review, Should 5).
+  const ownPairs = (r) => LADDER.filter(([h, l]) => h === r || l === r);
+  const ownFull = (r) => ownPairs(r).every(([h, l]) => full(find(h, l)));
+  const ownLack = (rs) => rs.flatMap((r) => ownPairs(r).filter(([h, l]) => !full(find(h, l))).map(([h, l]) => lack(h, l))).filter((x, i, a) => a.indexOf(x) === i).join('; ');
   const marks = {};
   for (const r of steps(300, 1300)) {
     const p = find(r, r - 200);
@@ -268,7 +290,10 @@ export function evaluateT05(summary) {
   }
   // Average loss per move (clamped at LOSS_CLAMP; the unclamped figure is shown beside it) must drop at every step from 100 to 1300.
   const ladder = steps(100, 1300).map((r) => ({ r, b: bot(r) }));
-  if (ladder.some((x) => !x.b || !x.b.moves)) {
+  const unfinished = ladder.filter((x) => !ownFull(x.r)).map((x) => x.r);
+  if (unfinished.length) {
+    marks.lossDrops = { ok: null, text: 'average loss per move is judged when every bot\'s own pairs have their ' + T05.games + ' games; not yet for ' + unfinished.join(', ') + ' (' + ownLack(unfinished) + ')' };
+  } else if (ladder.some((x) => !x.b || !x.b.moves)) {
     marks.lossDrops = { ok: null, text: 'average loss per move: no moves for ' + ladder.filter((x) => !x.b || !x.b.moves).map((x) => x.r).join(', ') };
   } else {
     const flat = [];
@@ -295,16 +320,23 @@ export function evaluateT05(summary) {
     marks['fewerHang' + r] = full(p) && lowMin !== null
       ? { ok: p.hiHangGames < lowMin, text: 'the ' + r + ' bot hangs a piece (coach tag hang) in ' + p.hiHangGames + ' of ' + p.games + ' games, fewer than the lowest of 400 to 700 (' + lowMin + ')' }
       : { ok: null, text: lowMin === null ? '400 to 700 pairs are not all played, so there is nothing to compare with' : lack(r, r - 200) };
-    const b = bot(r);
-    marks['forkSkewer' + r] = b && b.games >= T05.games
-      ? { ok: b.fsGames / b.games >= T05.forkSkewer, text: 'the ' + r + ' bot misses a fork or skewer (coach tags missedFork, missedSkewer) in ' + b.fsGames + ' of ' + b.games + ' games (' + (100 * b.fsGames / b.games).toFixed(1) + '%, needs ' + 100 * T05.forkSkewer + '% or more)' }
-      : { ok: null, text: 'the ' + r + ' bot played ' + (b ? b.games : 0) + ' games (needs ' + T05.games + ' to judge)' };
+  }
+  // The fork or skewer mark: the 800 to 1100 bots pooled, per chance (owner's ruling, 12/12/2026).
+  {
+    const pool = steps(800, 1100);
+    const waiting = pool.filter((r) => !ownFull(r));
+    const bs = pool.map(bot).filter(Boolean);
+    const missed = bs.reduce((s, b) => s + b.fsMissed, 0);
+    const chances = bs.reduce((s, b) => s + b.fsMissed + b.fsFound, 0);
+    if (waiting.length) marks.forkSkewer = { ok: null, text: 'fork or skewer, 800 to 1100 pooled: every pair of those bots needs its ' + T05.games + ' games first (' + ownLack(waiting) + ')' };
+    else if (chances < T05.forkSkewerMinChances) marks.forkSkewer = { ok: null, text: 'fork or skewer, 800 to 1100 pooled: ' + chances + ' chances (needs ' + T05.forkSkewerMinChances + ' to judge)' };
+    else marks.forkSkewer = { ok: missed / chances >= T05.forkSkewer, text: 'the 800 to 1100 bots together miss a fork or skewer (coach tags missedFork, missedSkewer) on ' + missed + ' of ' + chances + ' chances (' + (100 * missed / chances).toFixed(1) + '%; a chance is a move tagged missedFork, missedSkewer, win-fork or win-skewer; needs ' + 100 * T05.forkSkewer + '% or more)' };
   }
   for (const r of [1200, 1300]) {
     const b = bot(r);
-    marks['pinDiscovered' + r] = b && b.games >= T05.games
+    marks['pinDiscovered' + r] = b && ownFull(r)
       ? { ok: b.pdGames / b.games >= T05.pinDiscovered, text: 'the ' + r + ' bot walks into a pin or discovered attack (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%, needs ' + 100 * T05.pinDiscovered + '% or more)' }
-      : { ok: null, text: 'the ' + r + ' bot played ' + (b ? b.games : 0) + ' games (needs ' + T05.games + ' to judge)' };
+      : { ok: null, text: 'the ' + r + ' bot\'s own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + ')' };
   }
   addMateMarks(summary, marks);
   // Reported only: the spot checks of the engine bots, the held-out games, and the group figures.
@@ -318,16 +350,26 @@ export function evaluateT05(summary) {
   for (const p of held) reports.push('held out ' + Number(p.hi.slice(1)) + ' v ' + Number(p.lo.slice(1)) + ': the ' + Number(p.hi.slice(1)) + ' bot scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games, hangs a piece (coach tag) in ' + p.hiHangGames + ' of them');
   const groupMean = (rs) => { const ps = rs.map((r) => find(r, r - 200)); return ps.every(full) ? (ps.reduce((s, p) => s + p.hiHangGames, 0) / ps.length).toFixed(1) : 'n/a'; };
   reports.push('hang games, mean per bot: 400 to 700 ' + groupMean(steps(400, 700)) + ', 800 to 1100 ' + groupMean(steps(800, 1100)) + ' (of 40)');
+  // Per bot, 800 to 1100: the per-chance counts and the per-game counts behind the pooled fork or skewer mark (reported only).
+  for (const r of steps(800, 1100)) {
+    const b = bot(r);
+    if (b) reports.push('fork or skewer, the ' + r + ' bot: missed ' + b.fsMissed + ' of ' + (b.fsMissed + b.fsFound) + ' chances, and missed one in ' + b.fsGames + ' of ' + b.games + ' games');
+  }
   return { set: 't05', marks, status: statusOf(marks), reports };
 }
 
 const pct = (x) => (x === null || x === undefined ? 'n/a' : (100 * x).toFixed(1) + '%');
+// How many start positions were really played (a pair ending in @N plays fewer than 20), and how many held-out ones.
+export function positionsLine(summary) {
+  const pp = summary.positionsPlayed || { main: 0, held: 0 };
+  return 'Positions played: ' + pp.main + ' of the 20 start positions' + (pp.held ? ' and ' + pp.held + ' of the 5 held-out positions (held-out games are reported and never counted)' : '');
+}
 export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLiveEngines) {
   const L = [];
   L.push('# Calibration results: ' + meta.name);
   L.push('');
   L.push('Status: ' + status + '. Games played: ' + summary.games + '. Round: ' + (meta.round || 'none') + '. Started ' + meta.started + '.');
-  L.push('Seed `' + meta.seed + '`, ply cap ' + meta.plyCap + ', label depth ' + LABEL_DEPTH + ', bots.json sha256 `' + meta.botsHash.slice(0, 12) + '` (the roster used is saved here as bots.json). Positions: ' + (meta.heldOut ? 'the 5 held out' : 'the 20 start positions') + ', both colors.');
+  L.push('Seed `' + meta.seed + '`, ply cap ' + meta.plyCap + ', label depth ' + LABEL_DEPTH + ', bots.json sha256 `' + meta.botsHash.slice(0, 12) + '` (the roster used is saved here as bots.json). ' + positionsLine(summary) + ', both colors.');
   L.push('Engines open at most at once: ' + engines + ' (limit 2). Bot searches cut short by the safety cap: ' + summary.cappedSearches + ' (must be 0).');
   L.push('Average loss is per bot move in centipawns at depth 12. "Clamped" counts each move at most ' + LOSS_CLAMP + ' (this is the figure T05 compares); "unclamped" counts a mate-sized blunder at its full size.');
   L.push('Hang mark: the coach\'s own `hang` tag on the bot\'s move. "Line-based" is the earlier reading (the opponent\'s best line starts with a capture netting 3 or more, and the bot\'s evaluation fell 200 or more). Threat, trade and exchange are other coach tags; they do not count toward the mark.');
@@ -348,9 +390,9 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('');
   L.push('## Bots (over every game in this run)');
   L.push('');
-  L.push('| Bot | Games | Moves | Avg loss clamped | Avg loss unclamped | Hang games (coach tag) | Line-based | Threat games | Trade games | Exchange games | Missed fork or skewer games | Pin or discovered games | Mate-in-1 chances | Missed | Miss rate |');
-  L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
-  for (const b of summary.bots) L.push('| ' + b.id + ' | ' + b.games + ' | ' + b.moves + ' | ' + b.avgLoss.toFixed(0) + ' | ' + b.avgLossUnclamped.toFixed(0) + ' | ' + b.hangGames + ' | ' + b.lineHangGames + ' | ' + b.threatGames + ' | ' + b.tradeGames + ' | ' + b.exchangeGames + ' | ' + b.fsGames + ' | ' + b.pdGames + ' | ' + b.mate1Chances + ' | ' + b.mate1Missed + ' | ' + pct(b.mate1MissRate) + ' |');
+  L.push('| Bot | Games | Moves | Avg loss clamped | Avg loss unclamped | Hang games (coach tag) | Line-based | Threat games | Trade games | Exchange games | Missed fork or skewer games | Fork or skewer chances (reported only) | Fork or skewer missed (reported only) | Pin or discovered games | Mate-in-1 chances | Missed | Miss rate |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const b of summary.bots) L.push('| ' + b.id + ' | ' + b.games + ' | ' + b.moves + ' | ' + b.avgLoss.toFixed(0) + ' | ' + b.avgLossUnclamped.toFixed(0) + ' | ' + b.hangGames + ' | ' + b.lineHangGames + ' | ' + b.threatGames + ' | ' + b.tradeGames + ' | ' + b.exchangeGames + ' | ' + b.fsGames + ' | ' + b.fsChances + ' | ' + b.fsMissed + ' | ' + b.pdGames + ' | ' + b.mate1Chances + ' | ' + b.mate1Missed + ' | ' + pct(b.mate1MissRate) + ' |');
   L.push('');
   L.push('## Label rates (the coach\'s tags on bot moves, good and bad: moves per 100 bot moves, then [games with at least one])');
   L.push('');
@@ -371,14 +413,33 @@ function csvOf(summary) {
   const rows = ['pair,games,score,wins,draws,cap_draws,losses,avg_plies,strong_avg_loss_clamped,strong_avg_loss_unclamped,weak_avg_loss_clamped,weak_avg_loss_unclamped,strong_hang_games_coach_tag,weak_hang_games_coach_tag,strong_line_based,strong_threat,strong_trade,strong_exchange'];
   for (const p of summary.pairs) rows.push([p.key.replace(' v ', '-v-'), p.games, p.score.toFixed(4), p.hiWins, p.draws, p.capDraws, p.hiLosses, p.avgPlies.toFixed(1), p.hiAvgLoss.toFixed(1), p.hiAvgLossUnclamped.toFixed(1), p.loAvgLoss.toFixed(1), p.loAvgLossUnclamped.toFixed(1), p.hiHangGames, p.loHangGames, p.side.hi.lineHangGames, p.side.hi.threatGames, p.side.hi.tradeGames, p.side.hi.exchangeGames].join(','));
   rows.push('');
-  rows.push('bot,games,moves,avg_loss_clamped,avg_loss_unclamped,hang_games_coach_tag,line_based_hang_games,threat_games,trade_games,exchange_games,missed_fork_or_skewer_games,pin_or_discovered_games,mate1_chances,mate1_missed,mate1_miss_rate');
-  for (const b of summary.bots) rows.push([b.id, b.games, b.moves, b.avgLoss.toFixed(1), b.avgLossUnclamped.toFixed(1), b.hangGames, b.lineHangGames, b.threatGames, b.tradeGames, b.exchangeGames, b.fsGames, b.pdGames, b.mate1Chances, b.mate1Missed, b.mate1MissRate === null ? '' : b.mate1MissRate.toFixed(4)].join(','));
+  rows.push('bot,games,moves,avg_loss_clamped,avg_loss_unclamped,hang_games_coach_tag,line_based_hang_games,threat_games,trade_games,exchange_games,missed_fork_or_skewer_games,fork_or_skewer_chances,fork_or_skewer_missed,pin_or_discovered_games,mate1_chances,mate1_missed,mate1_miss_rate');
+  for (const b of summary.bots) rows.push([b.id, b.games, b.moves, b.avgLoss.toFixed(1), b.avgLossUnclamped.toFixed(1), b.hangGames, b.lineHangGames, b.threatGames, b.tradeGames, b.exchangeGames, b.fsGames, b.fsChances, b.fsMissed, b.pdGames, b.mate1Chances, b.mate1Missed, b.mate1MissRate === null ? '' : b.mate1MissRate.toFixed(4)].join(','));
   return rows.join('\n') + '\n';
 }
 
 // ---- judging several runs of one sitting together ----
 // The code and data every run of a sitting must share before their games may be pooled.
-export const SAME_CODE_KEYS = ['positionsHash', 'botsJs', 'whyJs', 'matchMjs', 'rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild', 'seed', 'plyCap'];
+// calibrate.mjs is in the list because it holds the labels (labelGame, LOSS_CLAMP, LABEL_DEPTH); heldOut because a --held-out
+// run's games are all held-out games and must not be pooled with a run from the 20 positions.
+export const SAME_CODE_KEYS = ['positionsHash', 'botsJs', 'whyJs', 'matchMjs', 'calibrateMjs', 'rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild', 'seed', 'plyCap', 'heldOut'];
+
+// Runs may be pooled only when they come from one sitting and are judged by one mark set. Returns the reasons not to
+// (an empty list when it is fine). A run from before `sitting` was recorded cannot be told apart, so with 2 or more runs it is refused.
+export function combineProblems(runs) {
+  const bad = [];
+  if (runs.length > 1) {
+    const unknown = runs.filter((r) => r.meta.sitting === undefined || r.meta.sitting === null).map((r) => r.name);
+    if (unknown.length) bad.push('these runs do not record their sitting, so they cannot be pooled: ' + unknown.join(', '));
+    else {
+      const sittings = [...new Set(runs.map((r) => r.meta.sitting))];
+      if (sittings.length > 1) bad.push('the runs are from different sittings (' + runs.map((r) => r.name + ': sitting ' + r.meta.sitting).join(', ') + ')');
+    }
+  }
+  const sets = [...new Set(runs.map((r) => r.meta.markSet || 't04'))];
+  if (sets.length > 1) bad.push('the runs were judged with different mark sets (' + runs.map((r) => r.name + ': ' + (r.meta.markSet || 't04')).join(', ') + ')');
+  return bad;
+}
 
 // `runs` is [{ name, meta, botsText, games }] in the order they were played. For each pair (and the held-out
 // version of it) the games of the run with the most games for it are kept (the later run on a tie), but only
@@ -458,6 +519,8 @@ export function parseArgs(argv) {
   if (o.resume && !o.name) throw new Error('--resume needs --name');
   if (o.resume && o.newSitting) throw new Error('--resume and --new-sitting do not go together');
   for (const p of [...o.pairs, ...o.heldPairs]) if (!PAIR_SPEC.test(p)) throw new Error('bad pair ' + p + ' (use 400:200, or 1600:1400@5 for the first 5 positions)');
+  refuseDuplicatePairs(o.pairs);
+  refuseDuplicatePairs(o.heldPairs);
   if (o.marks !== 't04' && o.marks !== 't05') throw new Error('--marks must be t04 or t05');
   return o;
 }
@@ -470,6 +533,17 @@ export function parsePair(spec) {
   return { hi: Number(m[1]), lo: Number(m[2]), positions: m[3] ? Number(m[3]) : null };
 }
 
+// A pair given twice (400:200 and 400:200@5) would build the same game ids twice, so it is refused.
+export function refuseDuplicatePairs(specs) {
+  const seen = new Map();
+  for (const s of specs) {
+    const { hi, lo } = parsePair(s);
+    const key = hi + ':' + lo;
+    if (seen.has(key)) throw new Error('the pair ' + key + ' is given twice (' + seen.get(key) + ' and ' + s + '); give each pair once');
+    seen.set(key, s);
+  }
+}
+
 const idOf = (rating) => 'b' + String(rating).padStart(4, '0');
 const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
 const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -477,13 +551,13 @@ const fileHash = (relative) => sha(readFileSync(ROOT + relative));
 
 // The Stockfish build the run plays and labels with: the browser build in site/vendor/stockfish and the
 // npm package's lite single build that scripts/node-engine.mjs loads, one hash over their files.
-function stockfishBuildHash(root = ROOT) {
+export function stockfishBuildHash(root = ROOT) {
   const files = [];
   const vendor = root + 'site/vendor/stockfish/';
   for (const f of readdirSync(vendor).sort()) if (/\.(js|wasm)$/.test(f)) files.push(vendor + f);
   const pkgDir = root + 'node_modules/stockfish/';
   const pkg = JSON.parse(readFileSync(pkgDir + 'package.json', 'utf8'));
-  files.push(pkgDir + 'package.json');
+  files.push(pkgDir + 'package.json', pkgDir + 'index.js'); // index.js is what scripts/node-engine.mjs loads first
   for (const ext of ['.js', '.wasm']) files.push(pkgDir + 'bin/stockfish-' + pkg.buildVersion + '-lite-single' + ext);
   const h = createHash('sha256');
   for (const f of files) h.update(f.slice(root.length) + '\n').update(readFileSync(f));
@@ -583,8 +657,11 @@ export async function runCalibration(opts, log = console.log) {
   // Built (and every pair checked) before the sitting record or any file is written, so a bad
   // --pairs value uses up no round.
   // Held-out pairs come after every other game, so a brake cuts them first; their games are marked `held`.
+  const commit = opts.sourceCommit || sourceCommit();
+  if (commit === 'unknown' && !opts.allowUnknownCommit) throw new Error('the source commit is unknown (no git repository here and no FROZEN-FROM.txt in the root): a calibration run must record the commit its code came from');
   const schedule = [];
   const addPairs = (specs, list, held) => {
+    refuseDuplicatePairs(specs);
     for (const pr of specs) {
       const { hi: hiR, lo: loR, positions: n } = parsePair(pr);
       const hi = roster.byId[idOf(hiR)];
@@ -593,7 +670,8 @@ export async function runCalibration(opts, log = console.log) {
       for (const pos of n ? list.slice(0, n) : list) for (const hiColor of ['w', 'b']) schedule.push({ id: (held ? 'h:' : '') + hi.id + '-' + lo.id + '/' + pos.id + '/' + hiColor, hi, lo, pos, hiColor, held });
     }
   };
-  addPairs(opts.pairs, positions, false);
+  // A --held-out run plays only from the held-out positions, so every one of its games is a held-out game.
+  addPairs(opts.pairs, positions, !!opts.heldOut);
   addPairs(opts.heldPairs || [], posDoc.heldOut, true);
 
   // The sitting record: refuse a 4th round, and count minutes across the sitting. With --new-sitting the new
@@ -617,7 +695,7 @@ export async function runCalibration(opts, log = console.log) {
   mkdirSync(dir, { recursive: true });
   mkdirSync(lastRun.replace(/[\\/][^\\/]*$/, ''), { recursive: true });
 
-  let meta = { name, round: opts.round, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, markSet: opts.marks || 't04', sourceCommit: sourceCommit(), ...print, minutesUsed: 0 };
+  let meta = { name, round: opts.round, sitting: record.sitting || 1, started: new Date().toISOString(), seed: opts.seed, plyCap: opts.plyCap, heldOut: !!opts.heldOut, markSet: opts.marks || 't04', sourceCommit: commit, ...print, minutesUsed: 0 };
   let done = [];
   if (opts.resume) {
     const old = JSON.parse(readFileSync(metaFile, 'utf8'));
@@ -625,6 +703,7 @@ export async function runCalibration(opts, log = console.log) {
     if (bad.length) throw new Error('cannot resume: ' + bad.join(', ') + ' changed since this run began; start a new run instead');
     if (old.seed !== opts.seed || old.plyCap !== opts.plyCap || old.heldOut !== !!opts.heldOut) throw new Error('--seed, --ply-cap and --held-out must match the run being resumed');
     if (old.round !== opts.round) throw new Error('--round must match the run being resumed (' + old.round + ')');
+    if ((old.markSet || 't04') !== (opts.marks || 't04')) throw new Error('--marks must match the run being resumed (' + (old.markSet || 't04') + ')');
     meta = old;
     const r = readGames(gamesFile);
     done = r.games;

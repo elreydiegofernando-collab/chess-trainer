@@ -4,30 +4,42 @@
 //   node scripts/rejudge.mjs calibration/results/t04-round2
 //
 // Several runs of one sitting can be judged together (T05):
-//   node scripts/rejudge.mjs --combine <final bots.json> <output folder> <run folder> <run folder> ...
+//   node scripts/rejudge.mjs --combine [--overwrite] <final bots.json> <output folder> <run folder> <run folder> ...
 // It writes COMBINED.md and combined-summary.json in the output folder. For each pair it keeps the
 // run with the most games for it, and only when both bots are the same in that run as in the final
-// bots.json (see combineRuns in calibrate.mjs); what it left out is listed.
+// bots.json (see combineRuns in calibrate.mjs); what it left out is listed. It refuses (exit 3) runs from
+// different sittings (a run with no recorded sitting counts as unknown), runs judged with different mark
+// sets, and an existing COMBINED.md in the output folder unless --overwrite is given.
 //
 // Exit code, as calibrate.mjs (exitCodeFor): 0 every mark is met, 1 a mark is not met, 3 a usage
 // error or capped searches in the games, 4 no mark failed but at least one could not be judged.
 // The marks are the set named in the run's meta.json (markSet, t04 when it has none).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { summarize, evaluateMarks, tablesMarkdown, readGames, combineRuns, exitCodeFor } from './calibrate.mjs';
+import { summarize, evaluateMarks, tablesMarkdown, readGames, combineRuns, combineProblems, exitCodeFor } from './calibrate.mjs';
 
 const args = process.argv.slice(2);
 
 if (args[0] === '--combine') {
-  const [, botsFile, outDir, ...dirs] = args;
+  const overwrite = args.includes('--overwrite');
+  const [, botsFile, outDir, ...dirs] = args.filter((a) => a !== '--overwrite');
   if (!botsFile || !outDir || !dirs.length || !existsSync(botsFile) || dirs.some((d) => !existsSync(d + '/games.jsonl') || !existsSync(d + '/meta.json') || !existsSync(d + '/bots.json'))) {
-    console.error('usage: node scripts/rejudge.mjs --combine <final bots.json> <output folder> <run folder> ...');
+    console.error('usage: node scripts/rejudge.mjs --combine [--overwrite] <final bots.json> <output folder> <run folder> ...');
+    process.exit(3);
+  }
+  if (existsSync(outDir + '/COMBINED.md') && !overwrite) {
+    console.error(outDir + '/COMBINED.md already exists; pass --overwrite to replace it');
     process.exit(3);
   }
   const finalText = readFileSync(botsFile, 'utf8');
   const runs = dirs.map((d) => ({ name: d.replace(/[\\/]+$/, '').split(/[\\/]/).pop(), meta: JSON.parse(readFileSync(d + '/meta.json', 'utf8')), botsText: readFileSync(d + '/bots.json', 'utf8'), games: readGames(d + '/games.jsonl').games }));
+  const problems = combineProblems(runs);
+  if (problems.length) {
+    for (const p of problems) console.error('cannot combine: ' + p);
+    process.exit(3);
+  }
   const combined = combineRuns(runs, finalText);
-  const set = runs[runs.length - 1].meta.markSet || 't04';
+  const set = runs[0].meta.markSet || 't04'; // combineProblems made sure every run has the same one
   const summary = summarize(combined.games);
   const marks = evaluateMarks(summary, set);
   mkdirSync(outDir, { recursive: true });

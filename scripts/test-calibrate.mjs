@@ -15,9 +15,14 @@
 //      --resume continues (and is refused when any fingerprint key changed), the STOP file and --max-minutes stop before
 //      the first game, a run is never overwritten, --new-sitting (checked before it writes a copy, and any file name),
 //      a bad --pairs value, the exit 4 run, a held-out pair run with the T05 marks
-//   6. re-judging a saved run, and judging several runs together (--combine); the tactic positions by-product
+//      T05 fix round: held-out games never reach a bot's totals; a --held-out run marks its games held; the pooled fork or
+//      skewer mark (per chance, 800 to 1100); per-bot marks wait for the bot's own pairs; resume checks --marks; a run with an
+//      unknown source commit is refused; duplicate pairs are refused; the Stockfish hash covers index.js
+//   6. re-judging a saved run, and judging several runs together (--combine: one sitting, one mark set, no overwrite);
+//      the tactic positions by-product (the run's own positions file, the size limit)
 // The marks themselves are checked by the full run (npm run calibrate), saved under calibration/results/.
-import { readFileSync, existsSync, mkdtempSync, unlinkSync, rmdirSync, writeFileSync, appendFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, unlinkSync, rmdirSync, writeFileSync, appendFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,8 +30,8 @@ import { join } from 'node:path';
 import { Chess } from '../site/vendor/chess.js';
 import { explainMove } from '../site/js/why.js';
 import { openEngine } from './lib/match.mjs';
-import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, parsePair, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, sourceCommit, combineRuns, readGames, labelGame, exitCodeFor, LOSS_CLAMP, MARKS } from './calibrate.mjs';
-import { tacticPositions, toJsonl } from './tag-positions.mjs';
+import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, parsePair, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, sourceCommit, combineRuns, readGames, labelGame, exitCodeFor, combineProblems, stockfishBuildHash, positionsLine, SAME_CODE_KEYS, LOSS_CLAMP, MARKS } from './calibrate.mjs';
+import { tacticPositions, toJsonl, positionsMismatches, checkSize, MAX_BYTES } from './tag-positions.mjs';
 
 const started = Date.now();
 let failures = 0;
@@ -141,13 +146,13 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     for (const [hi, lo] of [[1600, 1400], [2000, 1800], [2400, 2200], [2800, 2600]]) pairs.push(mkPair(hi, lo, { games: 10, score: 0.8, hiPoints: 8 }));
     const bots = [];
     for (let r = 100; r <= 1300; r += 100) {
-      bots.push({ id: id(r), games: 80, moves: 3000, avgLoss: 500 - r * 0.3, avgLossUnclamped: 900 - r * 0.3, fsGames: 30, pdGames: 30, mate1Chances: 20, mate1Missed: 18, mate1MissRate: 0.9, ...(bot[r] || {}) });
+      bots.push({ id: id(r), games: 80, moves: 3000, avgLoss: 500 - r * 0.3, avgLossUnclamped: 900 - r * 0.3, fsGames: 30, pdGames: 30, mate1Chances: 20, mate1Missed: 18, mate1MissRate: 0.9, fsMissed: 8, fsFound: 12, ...(bot[r] || {}) });
     }
     return { games: 600, cappedSearches: 0, pairs: [...pairs, ...extra], bots };
   };
   const ev = (o) => evaluateMarks(build(o), 't05');
   const base = ev();
-  check('T05 marks: a full made-up sitting that does everything right is met, and the marks are named', base.status === 'met' && base.set === 't05' && ['score300', 'score1300', 'lossDrops', 'join', 'hang400', 'hang700', 'fewerHang800', 'forkSkewer1100', 'pinDiscovered1200', 'mate100'].every((k) => base.marks[k] && base.marks[k].ok === true), base.status);
+  check('T05 marks: a full made-up sitting that does everything right is met, and the marks are named', base.status === 'met' && base.set === 't05' && ['score300', 'score1300', 'lossDrops', 'join', 'hang400', 'hang700', 'fewerHang800', 'forkSkewer', 'pinDiscovered1200', 'mate100'].every((k) => base.marks[k] && base.marks[k].ok === true), base.status);
   check('T05 marks: 59.9% is not met and 60% is met for a pair (800 v 600)', ev({ pair: { 800: { score: 0.599 } } }).marks.score800.ok === false && ev({ pair: { 800: { score: 0.6 } } }).marks.score800.ok === true);
   check('T05 marks: the average loss must drop at every step; a flat step is named', (() => { const m = ev({ bot: { 800: { avgLoss: 500 - 700 * 0.3 } } }).marks.lossDrops; return m.ok === false && /700 to 800/.test(m.text); })());
   check('T05 marks: a bot that played no moves leaves the loss mark not judged', ev({ bot: { 600: { moves: 0 } } }).marks.lossDrops.ok === null);
@@ -155,7 +160,21 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   check('T05 marks: 400 to 700 need 34 hang games, 33 is not met', ev({ pair: { 500: { hiHangGames: 34 } } }).marks.hang500.ok === true && ev({ pair: { 500: { hiHangGames: 33 } } }).marks.hang500.ok === false);
   check('T05 marks: 800 to 1100 must hang in fewer games than the lowest of 400 to 700 (36): 35 is met, 36 is not', ev({ pair: { 900: { hiHangGames: 35 } } }).marks.fewerHang900.ok === true && ev({ pair: { 900: { hiHangGames: 36 } } }).marks.fewerHang900.ok === false);
   check('T05 marks: the fewer-hang comparison is not judged when a 400 to 700 pair is missing', ev({ drop: [600] }).marks.fewerHang800.ok === null && ev({ drop: [600] }).status === 'unknown');
-  check('T05 marks: a missed fork or skewer needs 30% of the bot\'s games (24 of 80 met, 23 not)', ev({ bot: { 900: { fsGames: 24 } } }).marks.forkSkewer900.ok === true && ev({ bot: { 900: { fsGames: 23 } } }).marks.forkSkewer900.ok === false);
+  // The fork or skewer mark, ruled 12/12/2026: the 800 to 1100 bots pooled, per chance (missed moves over missed plus found moves), at least 10 chances.
+  const zero = { fsMissed: 0, fsFound: 0 };
+  const pooled = (a) => ev({ bot: { 800: a, 900: zero, 1000: zero, 1100: zero } }).marks.forkSkewer;
+  check('T05 marks: fork or skewer per chance, pooled: 3 missed of 10 chances (30%) is met, 2 of 10 is not', pooled({ fsMissed: 3, fsFound: 7 }).ok === true && pooled({ fsMissed: 2, fsFound: 8 }).ok === false);
+  check('T05 marks: fork or skewer is judged with 10 chances and not with 9', pooled({ fsMissed: 5, fsFound: 5 }).ok === true && pooled({ fsMissed: 5, fsFound: 4 }).ok === null && /9 chances/.test(pooled({ fsMissed: 5, fsFound: 4 }).text));
+  const poolOnly = ev({ bot: { 800: { fsMissed: 0, fsFound: 20 }, 900: { fsMissed: 12, fsFound: 8 }, 1000: { fsMissed: 12, fsFound: 8 }, 1100: { fsMissed: 12, fsFound: 8 } } }).marks.forkSkewer;
+  check('T05 marks: fork or skewer is pooled, not per bot (one bot at 0% does not fail the group at 45%), and the text names the counts', poolOnly.ok === true && /on 36 of 80 chances \(45\.0%/.test(poolOnly.text), poolOnly.text);
+  check('T05 marks: only the 800 to 1100 bots count toward the fork or skewer pool (a 100 bot with misses changes nothing)', ev({ bot: { 100: { fsMissed: 50, fsFound: 0 }, 800: { fsMissed: 1, fsFound: 9 }, 900: zero, 1000: zero, 1100: zero } }).marks.forkSkewer.ok === false);
+  // Should 5: a per-bot mark is judged only when every pair the bot plays in has its 40 games.
+  check('T05 marks: fork or skewer is not judged while any pair of the four bots is short (1000 v 800 at 39 games)', ev({ pair: { 1000: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1300: { games: 39 } } }).marks.forkSkewer.ok === null && ev({ pair: { 1300: { games: 39 } } }).marks.forkSkewer.ok === null);
+  check('T05 marks: loss drop is not judged until every bot\'s pairs are complete, even the join', ev({ pair: { 1000: { games: 39 } } }).marks.lossDrops.ok === null && ev({ pair: { join: { games: 39 } } }).marks.lossDrops.ok === null && /1300 v 1400|1400 v 1300/.test(ev({ pair: { join: { games: 39 } } }).marks.lossDrops.text));
+  check('T05 marks: pin or discovered is judged on the bot\'s own pairs only (1200 v 1000 short blocks 1200; 1300 is still judged)', ev({ pair: { 1200: { games: 39 } } }).marks.pinDiscovered1200.ok === null && ev({ pair: { 1200: { games: 39 } } }).marks.pinDiscovered1300.ok === true);
+  check('T05 marks: pin or discovered for 1300 also waits for the join (1400 v 1300)', ev({ pair: { join: { games: 39 } } }).marks.pinDiscovered1300.ok === null && ev({ pair: { join: { games: 39 } } }).marks.pinDiscovered1200.ok === true);
+  check('T05 marks: a pair that is not one of the bot\'s own pairs does not hold it back (1100 v 900 short; 1200 is still judged)', ev({ pair: { 1100: { games: 39 } } }).marks.pinDiscovered1200.ok === true);
+  check('T05 marks: the per-bot fork or skewer chances and per-game counts are reported', base.reports.some((r) => /fork or skewer, the 800 bot: missed 8 of 20 chances, and missed one in \d+ of 80 games/.test(r)));
   check('T05 marks: a pin or discovered attack needs 25% (20 of 80 met, 19 not), for 1200 and 1300', ev({ bot: { 1300: { pdGames: 20 } } }).marks.pinDiscovered1300.ok === true && ev({ bot: { 1300: { pdGames: 19 } } }).marks.pinDiscovered1300.ok === false && ev({ bot: { 1200: { pdGames: 19 } } }).status === 'not met');
   check('T05 marks: the 100 to 300 mate-in-1 marks still apply (40% not met, 3 chances not judged)', ev({ bot: { 200: { mate1MissRate: 0.4 } } }).marks.mate200.ok === false && ev({ bot: { 100: { mate1Chances: 3 } } }).marks.mate100.ok === null);
   check('T05 marks: 39 games is not judged', ev({ pair: { 1000: { games: 39 } } }).marks.score1000.ok === null);
@@ -172,7 +191,26 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const g = (i, held, tags) => ({ id: 'g' + i, hi: 'b0800', lo: 'b0600', hiPoints: 1, plies: 2, capDraw: false, cappedSearches: 0, ...(held ? { held: true } : {}), mv: tags.map((t) => ({ b: 'b0800', l: 0, lu: 0, h: 0, t, m: 0 })) });
   const sm = summarize([g(1, false, ['missedFork']), g(2, false, ['missedSkewer', 'missedFork']), g(3, false, ['pin']), g(4, false, ['discovered', 'pin']), g(5, false, ['hang']), g(6, true, ['missedFork'])]);
   const b8 = sm.bots.find((x) => x.id === 'b0800');
-  check('summarize: held-out games form their own pair; missed fork or skewer games and pin or discovered games are counted once per game', sm.pairs.length === 2 && sm.pairs.filter((p) => p.held).length === 1 && sm.pairs.find((p) => !p.held).games === 5 && b8.fsGames === 3 && b8.pdGames === 2, JSON.stringify({ fs: b8.fsGames, pd: b8.pdGames }));
+  check('summarize: held-out games form their own pair; missed fork or skewer games and pin or discovered games are counted once per game, and a held-out game is not one of them', sm.pairs.length === 2 && sm.pairs.filter((p) => p.held).length === 1 && sm.pairs.find((p) => !p.held).games === 5 && b8.fsGames === 2 && b8.pdGames === 2 && b8.games === 5, JSON.stringify({ fs: b8.fsGames, pd: b8.pdGames, games: b8.games }));
+  check('summarize: a held-out pair keeps its own figures (the held pair counts its game) while the bots\' totals leave it out', sm.pairs.find((p) => p.held).games === 1 && sm.pairs.find((p) => p.held).side.hi.fsGames === 1 && b8.fsMissed === 3 && b8.fsFound === 0 && b8.moves === 7);
+  // Must 1: held-out games go through summarize and then evaluateT05, and no per-bot mark moves.
+  {
+    const ids = (r) => 'b' + String(r).padStart(4, '0');
+    const mvs = (bot, n, t) => Array.from({ length: n }, () => ({ b: bot, l: 100, lu: 100, h: 0, t, m: 0 }));
+    const counted = [];
+    for (let r = 300; r <= 1400; r += 100) {
+      const lo = r === 1400 ? 1300 : r - 200;
+      for (let i = 0; i < 40; i++) counted.push({ id: ids(r) + '-' + ids(lo) + i, hi: ids(r), lo: ids(lo), pos: 'sp' + (i % 20), hiPoints: i % 2 ? 1 : 0.5, plies: 2, capDraw: false, cappedSearches: 0, mv: [...mvs(ids(r), 3, 'missedFork'), ...mvs(ids(lo), 2, 'win-fork')] });
+    }
+    const heldGames = [];
+    for (let r = 100; r <= 1300; r += 100) for (let i = 0; i < 5; i++) heldGames.push({ id: 'h:' + r + '/' + i, hi: ids(Math.max(r, 300)), lo: ids(Math.max(r, 300) - 200), held: true, pos: 'h' + i, hiPoints: 0, plies: 2, capDraw: false, cappedSearches: 0, mv: [...mvs(ids(r), 30, 'pin'), ...mvs(ids(r), 30, 'hang'), ...mvs(ids(r), 4, 'missedSkewer')].map((x) => ({ ...x, l: 900, lu: 90000, m: 1 })) });
+    const without = summarize(counted);
+    const withHeld = summarize([...counted, ...heldGames]);
+    const evA = evaluateMarks(without, 't05');
+    const evB = evaluateMarks(withHeld, 't05');
+    check('summarize + T05: adding held-out games leaves every per-bot total, and so every mark, as it was', JSON.stringify(withHeld.bots) === JSON.stringify(without.bots) && JSON.stringify(evA.marks) === JSON.stringify(evB.marks) && evB.marks.lossDrops.ok !== null, evB.marks.lossDrops.text.slice(0, 80));
+    check('summarize + T05: the held-out games are still reported as pairs, and the played-position counts say so', withHeld.pairs.filter((p) => p.held).length > 0 && withHeld.positionsPlayed.main === 20 && withHeld.positionsPlayed.held === 5 && without.positionsPlayed.held === 0 && /Positions played: 20 of the 20 start positions and 5 of the 5 held-out/.test(positionsLine(withHeld)) && /Positions played: 20 of the 20 start positions$/.test(positionsLine(without)));
+  }
 }
 
 // ---- 4. Options ----
@@ -184,16 +222,24 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   check('defaults: 240 minutes, ply cap 300, the T04 pairs, the T04 marks, no held-out pairs', d.maxMinutes === 240 && d.plyCap === 300 && d.pairs[0] === '400:200' && d.marks === 't04' && d.heldPairs.length === 0);
   const t = parseArgs(['--round', '1', '--pairs', '300:100,1600:1400@5', '--held-pairs', '400:200@2', '--marks', 't05']);
   check('T05 options: a pair may end in @N, held-out pairs and the mark set are read', t.pairs.length === 2 && t.heldPairs[0] === '400:200@2' && t.marks === 't05' && parsePair('1600:1400@5').positions === 5 && parsePair('400:200').positions === null && parsePair('1600:1400@5').hi === 1600);
-  check('T05 options: @0, @x, a second @, an unknown mark set and a bad held-out pair are refused', bad(['--round', '1', '--pairs', '400:200@0']) && bad(['--round', '1', '--pairs', '400:200@x']) && bad(['--round', '1', '--pairs', '400:200@1@2']) && bad(['--round', '1', '--marks', 't06']) && bad(['--round', '1', '--held-pairs', '400-200']));
+  check('T05 options: a pair given twice (800:600 and 800:600@5) is refused, in --pairs and in --held-pairs, but the same pair in both lists is fine', bad(['--round', '1', '--pairs', '800:600,800:600@5']) && bad(['--round', '1', '--pairs', '800:600,800:600']) && bad(['--round', '1', '--held-pairs', '800:600@5,800:600']) && !bad(['--round', '1', '--pairs', '800:600,1000:800', '--held-pairs', '800:600']));
+  check('T05 options: @0, @x, a second @, an unknown mark set and a bad held-out pair are refused',bad(['--round', '1', '--pairs', '400:200@0']) && bad(['--round', '1', '--pairs', '400:200@x']) && bad(['--round', '1', '--pairs', '400:200@1@2']) && bad(['--round', '1', '--marks', 't06']) && bad(['--round', '1', '--held-pairs', '400-200']));
 }
 
 // The source commit: the repo's own commit, or the FROZEN-FROM.txt of a frozen copy.
 {
   const sha1 = 'a'.repeat(40);
   const tmp = mkdtempSync(join(tmpdir(), 'calib-src-'));
+  const repoRoot = fileURLToPath(new URL('../', import.meta.url));
   try {
-    const repoHead = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', cwd: fileURLToPath(new URL('../', import.meta.url)) }).trim();
-    check('source commit: in the repo it is git rev-parse HEAD', sourceCommit() === repoHead && /^[0-9a-f]{40}$/.test(repoHead), sourceCommit());
+    if (existsSync(repoRoot + '.git')) {
+      const repoHead = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', cwd: repoRoot }).trim();
+      check('source commit: in the repo it is git rev-parse HEAD', sourceCommit() === repoHead && /^[0-9a-f]{40}$/.test(repoHead), sourceCommit());
+    } else {
+      // A copy made with git archive has no .git: the commit is FROZEN-FROM.txt's, else "unknown".
+      const note = existsSync(repoRoot + 'FROZEN-FROM.txt') ? readFileSync(repoRoot + 'FROZEN-FROM.txt', 'utf8').trim().split(/\s+/)[0] : '';
+      check('source commit: with no .git it is the copy\'s FROZEN-FROM.txt, or "unknown" when there is none', sourceCommit() === (/^[0-9a-f]{40}$/.test(note) ? note : 'unknown'), sourceCommit());
+    }
     check('source commit: with no .git and no FROZEN-FROM.txt it is "unknown"', sourceCommit(tmp + '/') === 'unknown');
     writeFileSync(join(tmp, 'FROZEN-FROM.txt'), sha1 + '\n');
     check('source commit: a frozen copy reads FROZEN-FROM.txt', sourceCommit(tmp + '/') === sha1);
@@ -205,6 +251,28 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   }
   const fp = fingerprint('p', 'b', ['400:200']);
   check('fingerprint: it also covers rng.js, engine.js, uci.js, node-engine.mjs, chess.js, the Stockfish build and the held-out pairs', ['rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild'].every((k) => /^[0-9a-f]{64}$/.test(fp[k])) && Array.isArray(fp.heldPairs) && fingerprintProblems(fp, fingerprint('p', 'b', ['400:200'], ['400:200@1'])).join() === 'heldPairs');
+}
+
+// The Stockfish build hash covers the npm package's index.js (what node-engine.mjs loads first). Built on a made-up folder tree.
+{
+  const root = mkdtempSync(join(tmpdir(), 'calib-sf-'));
+  const files = ['site/vendor/stockfish/sf.js', 'site/vendor/stockfish/sf.wasm', 'node_modules/stockfish/package.json', 'node_modules/stockfish/index.js', 'node_modules/stockfish/bin/stockfish-9-lite-single.js', 'node_modules/stockfish/bin/stockfish-9-lite-single.wasm'];
+  const dirs = ['site', 'site/vendor', 'site/vendor/stockfish', 'node_modules', 'node_modules/stockfish', 'node_modules/stockfish/bin'];
+  try {
+    for (const d of dirs) mkdirSync(join(root, d));
+    for (const f of files) writeFileSync(join(root, f), f.endsWith('package.json') ? '{"buildVersion":"9"}' : 'one ' + f);
+    const h1 = stockfishBuildHash(root + '/');
+    check('Stockfish hash: a made-up build gives a 64-character hash, the same twice', /^[0-9a-f]{64}$/.test(h1) && stockfishBuildHash(root + '/') === h1);
+    writeFileSync(join(root, 'node_modules/stockfish/index.js'), 'two');
+    const h2 = stockfishBuildHash(root + '/');
+    check('Stockfish hash: a changed node_modules/stockfish/index.js changes it', h2 !== h1);
+    writeFileSync(join(root, 'node_modules/stockfish/bin/stockfish-9-lite-single.wasm'), 'changed');
+    check('Stockfish hash: a changed engine binary changes it too', stockfishBuildHash(root + '/') !== h2);
+  } finally {
+    for (const f of files) { try { unlinkSync(join(root, f)); } catch (_) { /* leave it */ } }
+    for (const d of [...dirs].reverse()) { try { rmdirSync(join(root, d)); } catch (_) { /* leave it */ } }
+    try { rmdirSync(root); } catch (_) { /* leave it */ }
+  }
 }
 
 {
@@ -233,7 +301,9 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const lastRun = join(tmp, 'last-run.txt');
   const stopFile = join(tmp, 'STOP');
   const sitting = join(tmp, 'sitting.json');
-  const base = (extra) => parseArgs(['--pairs', '400:200', '--ply-cap', '40', '--results-dir', tmp, '--last-run', lastRun, '--stop-file', stopFile, '--sitting-file', sitting, ...extra]);
+  // In a copy with no .git and no FROZEN-FROM.txt the source commit is "unknown", which a real run refuses; the test runs say they allow it.
+  const hasCommit = sourceCommit() !== 'unknown';
+  const base = (extra) => ({ ...parseArgs(['--pairs', '400:200', '--ply-cap', '40', '--results-dir', tmp, '--last-run', lastRun, '--stop-file', stopFile, '--sitting-file', sitting, ...extra]), allowUnknownCommit: !hasCommit });
   const quiet = () => {};
   const fails = async (opts, pattern) => { try { await runCalibration(opts, quiet); return false; } catch (e) { return pattern.test(e.message); } };
   try {
@@ -242,7 +312,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     check('smoke: the results were written after that game', existsSync(join(tmp, 'smoke', 'games.jsonl')) && existsSync(join(tmp, 'smoke', 'RESULTS.md')) && existsSync(join(tmp, 'smoke', 'results.csv')) && existsSync(join(tmp, 'smoke', 'summary.json')));
     check('smoke: last-run.txt carries the status line', /stopped \(max-games 1\)/.test(readFileSync(lastRun, 'utf8')));
     const meta = JSON.parse(readFileSync(join(tmp, 'smoke', 'meta.json'), 'utf8'));
-    check('smoke: meta.json records hashes of the roster, positions, bots.js, why.js, match.mjs, calibrate.mjs, rng.js, engine.js, uci.js, node-engine.mjs, chess.js and the Stockfish build, plus the pairs, the mark set and the source commit', ['botsHash', 'positionsHash', 'botsJs', 'whyJs', 'matchMjs', 'calibrateMjs', 'rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild'].every((k) => /^[0-9a-f]{64}$/.test(meta[k])) && JSON.stringify(meta.pairs) === '["400:200"]' && meta.markSet === 't04' && /^[0-9a-f]{40}$/.test(meta.sourceCommit) && meta.sourceCommit === sourceCommit());
+    check('smoke: meta.json records hashes of the roster, positions, bots.js, why.js, match.mjs, calibrate.mjs, rng.js, engine.js, uci.js, node-engine.mjs, chess.js and the Stockfish build, plus the pairs, the mark set and the source commit', ['botsHash', 'positionsHash', 'botsJs', 'whyJs', 'matchMjs', 'calibrateMjs', 'rngJs', 'engineJs', 'uciJs', 'nodeEngineMjs', 'chessJs', 'stockfishBuild'].every((k) => /^[0-9a-f]{64}$/.test(meta[k])) && JSON.stringify(meta.pairs) === '["400:200"]' && meta.markSet === 't04' && meta.sitting === 1 && meta.sourceCommit === sourceCommit() && (hasCommit ? /^[0-9a-f]{40}$/.test(meta.sourceCommit) : meta.sourceCommit === 'unknown'));
     // A resume is refused when any one of the code or data hashes changed (each key tried on its own, then put back).
     const metaPath = join(tmp, 'smoke', 'meta.json');
     const metaText = readFileSync(metaPath, 'utf8');
@@ -260,7 +330,8 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     writeFileSync(posCopy, readFileSync(new URL('../calibration/start-positions.json', import.meta.url), 'utf8') + ' ');
     check('smoke: --resume with a different positions file is refused (positionsHash)', await fails(base(['--name', 'smoke', '--round', '1', '--resume', '--positions', posCopy]), /positionsHash/));
     check('smoke: --resume with different pairs is refused (pairs)', await fails(base(['--name', 'smoke', '--round', '1', '--resume', '--pairs', '300:200']), /pairs/));
-    check('smoke: --resume with another seed is refused', await fails(base(['--name', 'smoke', '--round', '1', '--resume', '--seed', 'other']), /seed/));
+    check('smoke: --resume with a different --marks is refused (the run was judged with t04)', await fails(base(['--name', 'smoke', '--round', '1', '--resume', '--marks', 't05', '--max-games', '1']), /--marks must match the run being resumed \(t04\)/));
+    check('smoke: --resume with another seed is refused',await fails(base(['--name', 'smoke', '--round', '1', '--resume', '--seed', 'other']), /seed/));
     appendFileSync(join(tmp, 'smoke', 'games.jsonl'), '{"id":"half-writ');
     check('smoke: readGames skips a half-written last line, and refuses damage in the middle', readGames(join(tmp, 'smoke', 'games.jsonl')).games.length === 1 && readGames(join(tmp, 'smoke', 'games.jsonl')).dropped === 1);
     const minutesBefore = meta.minutesUsed;
@@ -331,6 +402,29 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     check('smoke: the T05 marks judge it (heading, mark set in meta, held-out pair kept apart and reported)', /## Marks \(T05\)/.test(t5md) && t5meta.markSet === 't05' && t5.summary.pairs.length === 2 && t5.summary.pairs.filter((p) => p.held).length === 1 && /held out 400 v 200/.test(t5md) && t5.exit === 4, 'exit ' + t5.exit);
     check('smoke: the held pairs are part of the fingerprint, so a resume with other held pairs is refused', await fails(base(['--name', 'held', '--round', '1', '--sitting-file', sitting6, '--pairs', '400:200@1', '--held-pairs', '400:200@2', '--marks', 't05', '--resume']), /heldPairs/));
 
+    // A --held-out run: every game is marked held, so the T05 marks (which never count held-out games) judge nothing (Must 2).
+    const sittingH = join(tmp, 'ho-sitting.json');
+    const ho = await runCalibration(base(['--name', 'heldrun', '--round', '1', '--sitting-file', sittingH, '--pairs', '400:200@1', '--held-out', '--marks', 't05']), quiet);
+    const hoGames = readFileSync(join(tmp, 'heldrun', 'games.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const hoSum = JSON.parse(readFileSync(join(tmp, 'heldrun', 'summary.json'), 'utf8'));
+    const hoMd = readFileSync(join(tmp, 'heldrun', 'RESULTS.md'), 'utf8');
+    check('smoke: --held-out marks every game held (and the id h:), and the run is recorded as held out', hoGames.length === 2 && hoGames.every((x) => x.held === true && x.id.startsWith('h:') && x.pos === heldDoc.heldOut[0].id) && hoSum.meta.heldOut === true && ho.summary.pairs.every((p) => p.held), hoGames.map((x) => x.id).join(' '));
+    check('smoke: --held-out --marks t05 judges nothing: every mark is "not judged", and the held-out pair is reported', Object.values(hoSum.marks.marks).every((m) => m.ok === null) && hoSum.marks.reports.some((r) => /held out 400 v 200/.test(r)) && ho.exit === 4, JSON.stringify(Object.entries(hoSum.marks.marks).filter(([, m]) => m.ok !== null).map(([k]) => k)));
+    check('smoke: RESULTS.md says how many start positions were really played (0 of 20, 1 of the 5 held-out) and not "the 20 start positions"', /Positions played: 0 of the 20 start positions and 1 of the 5 held-out/.test(hoMd) && /Positions played: 1 of the 20 start positions and 1 of the 5 held-out/.test(t5md), hoMd.match(/Positions played[^\n]*/)?.[0]);
+    const metaHeld = JSON.parse(readFileSync(join(tmp, 'heldrun', 'meta.json'), 'utf8'));
+    check('smoke: a held-out run and a 20-position run would not be pooled (heldOut differs)', combineProblems([]).length === 0 && SAME_CODE_KEYS.filter((k) => JSON.stringify(metaHeld[k]) !== JSON.stringify(t5meta[k])).join() === 'heldOut');
+
+    // Duplicate pairs and an unknown source commit are refused before anything is written (no round used, no folder).
+    const sittingD = join(tmp, 'dup-sitting.json');
+    check('smoke: a pair given twice is refused by the run, and uses up no round', await fails({ ...base(['--name', 'dup', '--round', '1', '--sitting-file', sittingD, '--max-games', '1']), pairs: ['400:200', '400:200@5'] }, /given twice/) && !existsSync(sittingD) && !existsSync(join(tmp, 'dup')));
+    const sittingU = join(tmp, 'u-sitting.json');
+    const refusedUnknown = await fails({ ...base(['--name', 'nocommit', '--round', '1', '--sitting-file', sittingU, '--max-games', '1']), sourceCommit: 'unknown', allowUnknownCommit: false }, /source commit is unknown/);
+    check('smoke: a real run whose source commit is "unknown" is refused, and uses up no round', refusedUnknown && !existsSync(sittingU) && !existsSync(join(tmp, 'nocommit')));
+    writeFileSync(stopFile, 'stop\n');
+    const allowedUnknown = await runCalibration({ ...base(['--name', 'nocommit2', '--round', '1', '--sitting-file', sittingU]), sourceCommit: 'unknown', allowUnknownCommit: true }, quiet);
+    unlinkSync(stopFile);
+    check('smoke: the test-only allowUnknownCommit lets such a run start, and meta.json says "unknown"', allowedUnknown.exit === 2 && JSON.parse(readFileSync(join(tmp, 'nocommit2', 'meta.json'), 'utf8')).sourceCommit === 'unknown');
+
     // Exit 4 end to end: a finished run (1 position, both colors = 2 games) with marks that cannot be judged.
     const onePos = join(tmp, 'one-position.json');
     const posDoc = JSON.parse(readFileSync(new URL('../calibration/start-positions.json', import.meta.url), 'utf8'));
@@ -373,7 +467,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const changed = JSON.parse(origText);
   changed.bots[4].profile.capturePull = 0.77; // b0500 retuned
   const changedText = JSON.stringify(changed, null, 2) + '\n';
-  const code = { positionsHash: 'p', botsJs: 'b', whyJs: 'w', matchMjs: 'm', rngJs: 'r', engineJs: 'e', uciJs: 'u', nodeEngineMjs: 'n', chessJs: 'c', stockfishBuild: 's', seed: 't05', plyCap: 300 };
+  const code = { positionsHash: 'p', botsJs: 'b', whyJs: 'w', matchMjs: 'm', calibrateMjs: 'c0', heldOut: false, rngJs: 'r', engineJs: 'e', uciJs: 'u', nodeEngineMjs: 'n', chessJs: 'c', stockfishBuild: 's', seed: 't05', plyCap: 300 };
   const games = (hi, lo, n, held = false) => Array.from({ length: n }, (_, i) => ({ id: hi + lo + i + (held ? 'h' : ''), hi: 'b0' + hi, lo: 'b0' + lo, ...(held ? { held: true } : {}), hiPoints: 1, plies: 2, mv: [] }));
   const runA = { name: 'A', meta: code, botsText: origText, games: [...games(500, 300, 40), ...games(700, 500, 40)] };
   const runB = { name: 'B', meta: code, botsText: changedText, games: games(500, 300, 40) };
@@ -387,6 +481,12 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const otherCode = { ...runA, name: 'C', meta: { ...code, rngJs: 'different' }, games: games(900, 700, 40) };
   const mixed = combineRuns([runA, otherCode], origText);
   check('combine: a run made with different code is left out and the difference is named', mixed.games.length === 80 && mixed.notes.length === 1 && /C is left out: rngJs differ/.test(mixed.notes[0]));
+  const otherCalib = combineRuns([runA, { ...runA, name: 'D', meta: { ...code, calibrateMjs: 'c1' }, games: games(900, 700, 40) }], origText);
+  check('combine: a run made with a different calibrate.mjs (the labels) is left out', otherCalib.games.length === 80 && otherCalib.notes.length === 1 && /D is left out: calibrateMjs differ/.test(otherCalib.notes[0]) && SAME_CODE_KEYS.includes('calibrateMjs') && Object.keys(fingerprint('p', 'b', ['400:200'])).includes('calibrateMjs'));
+  const heldRun = combineRuns([runA, { ...runA, name: 'E', meta: { ...code, heldOut: true }, games: games(900, 700, 40, true) }], origText);
+  check('combine: a --held-out run is left out of a 20-position run (heldOut differs)', heldRun.games.length === 80 && heldRun.notes.length === 1 && /E is left out: heldOut differ/.test(heldRun.notes[0]));
+  const mk = (name, sitting, markSet) => ({ name, meta: { sitting, markSet } });
+  check('combine: runs of different sittings, runs with no sitting, and different mark sets are named as problems; one sitting and one set is fine', combineProblems([mk('a', 1, 't05'), mk('b', 2, 't05')]).length === 1 && /different sittings/.test(combineProblems([mk('a', 1, 't05'), mk('b', 2, 't05')])[0]) && /do not record their sitting/.test(combineProblems([mk('a', 1, 't05'), mk('b', undefined, 't05')])[0]) && /different mark sets/.test(combineProblems([mk('a', 1, 't05'), mk('b', 1, undefined)])[0]) && combineProblems([mk('a', 1, 't05'), mk('b', 1, 't05')]).length === 0 && combineProblems([mk('a', undefined, undefined)]).length === 0);
   const heldMix = combineRuns([{ ...runA, games: [...games(500, 300, 40), ...games(500, 300, 10, true)] }], origText);
   check('combine: a held-out pair is its own pair', heldMix.sources.length === 2 && heldMix.games.length === 50);
 
@@ -402,6 +502,41 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
     check('combine: the command judges the runs together, writes COMBINED.md, and exits through exitCodeFor (round 2 is "not met": 1)', r.status === 1 && /# Calibration results: combined/.test(md) && /b0400 v b0200: 40 games from/.test(md) && existsSync(join(out, 'combined-summary.json')), 'exit ' + r.status);
     const none = spawnSync(process.execPath, [fileURLToPath(new URL('./rejudge.mjs', import.meta.url)), '--combine', join(tmp, 'bots.json'), out], { encoding: 'utf8', timeout: 60000 });
     check('combine: a missing run folder is a usage error (exit 3)', none.status === 3);
+    // An existing COMBINED.md is not overwritten unless --overwrite is given.
+    const rejudge = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('./rejudge.mjs', import.meta.url)), '--combine', ...a], { encoding: 'utf8', timeout: 60000 });
+    const stamp1 = readFileSync(join(out, 'COMBINED.md'), 'utf8');
+    writeFileSync(join(out, 'COMBINED.md'), 'old combined text\n');
+    const again = rejudge(join(tmp, 'bots.json'), out, tmp);
+    check('combine: an existing COMBINED.md is refused (exit 3) and left as it was', again.status === 3 && /already exists/.test(again.stderr) && readFileSync(join(out, 'COMBINED.md'), 'utf8') === 'old combined text\n');
+    const forced = rejudge('--overwrite', join(tmp, 'bots.json'), out, tmp);
+    check('combine: --overwrite replaces it', forced.status === 1 && /^# Calibration results: combined/.test(readFileSync(join(out, 'COMBINED.md'), 'utf8')) && stamp1.length > 100, 'exit ' + forced.status);
+    // Runs of different sittings, and runs judged with different mark sets, are refused (exit 3) and nothing is written.
+    const runDirs = [join(tmp, 'ra'), join(tmp, 'rb')];
+    const srcMeta = JSON.parse(readFileSync(new URL('meta.json', src), 'utf8'));
+    const mkRun = (dir, over) => {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'games.jsonl'), readFileSync(new URL('games.jsonl', src)));
+      writeFileSync(join(dir, 'bots.json'), readFileSync(new URL('bots.json', src)));
+      writeFileSync(join(dir, 'meta.json'), JSON.stringify({ ...srcMeta, ...over }));
+    };
+    const out2 = join(tmp, 'out2');
+    try {
+      mkRun(runDirs[0], { sitting: 1, markSet: 't05' });
+      mkRun(runDirs[1], { sitting: 2, markSet: 't05' });
+      const diffSitting = rejudge(join(tmp, 'bots.json'), out2, ...runDirs);
+      check('combine: runs from different sittings are refused (exit 3), and nothing is written', diffSitting.status === 3 && /different sittings/.test(diffSitting.stderr) && !existsSync(join(out2, 'COMBINED.md')), diffSitting.stderr.slice(0, 120));
+      writeFileSync(join(runDirs[1], 'meta.json'), JSON.stringify({ ...srcMeta, sitting: 1, markSet: 't04' }));
+      const diffSet = rejudge(join(tmp, 'bots.json'), out2, ...runDirs);
+      check('combine: runs judged with different mark sets are refused (exit 3), and nothing is written', diffSet.status === 3 && /different mark sets/.test(diffSet.stderr) && !existsSync(join(out2, 'COMBINED.md')), diffSet.stderr.slice(0, 120));
+      writeFileSync(join(runDirs[1], 'meta.json'), JSON.stringify({ ...srcMeta, markSet: 't05' }));
+      const noSitting = rejudge(join(tmp, 'bots.json'), out2, ...runDirs);
+      check('combine: a run with no recorded sitting cannot be pooled with another (exit 3)', noSitting.status === 3 && /do not record their sitting/.test(noSitting.stderr));
+      writeFileSync(join(runDirs[1], 'meta.json'), JSON.stringify({ ...srcMeta, sitting: 1, markSet: 't05' }));
+      const sameSitting = rejudge(join(tmp, 'bots.json'), out2, ...runDirs);
+      check('combine: runs of one sitting and one mark set are pooled (the marks come from the set the runs share)', sameSitting.status !== 3 && existsSync(join(out2, 'COMBINED.md')) && /Marks \(T05\)/.test(readFileSync(join(out2, 'COMBINED.md'), 'utf8')), 'exit ' + sameSitting.status + ' ' + sameSitting.stderr.slice(0, 120));
+    } finally {
+      for (const d of [...runDirs, out2]) { if (existsSync(d)) { for (const f of readdirSync(d)) { try { unlinkSync(join(d, f)); } catch (_) { /* leave it */ } } try { rmdirSync(d); } catch (_) { /* leave it */ } } }
+    }
     for (const d of [out]) for (const f of readdirSync(d)) unlinkSync(join(d, f));
     rmdirSync(out);
   } finally {
@@ -429,6 +564,57 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   const fenBefore = (n) => { const x = new Chess(pos.fen); for (let i = 0; i < n; i++) { const k = x.moves({ verbose: true })[0]; x.move(k); } return x.fen(); };
   check('tactic positions: only tactic tags are kept, each position once per tag, the fen is the one BEFORE the move, an unknown start is skipped', list.length === 3 && list.filter((x) => x.tag === 'missedFork').length === 2 && list.some((x) => x.tag === 'hang' && x.fen === fenBefore(1) && x.game === 'g1') && !list.some((x) => x.tag === '' || x.tag === 'positionalNote'), JSON.stringify(list.map((x) => x.tag)));
   check('tactic positions: each tag keeps at most the limit, and the lines are JSON', tacticPositions([run], doc, 1).filter((x) => x.tag === 'missedFork').length === 1 && toJsonl(list).split('\n').filter(Boolean).every((l) => JSON.parse(l).fen) && toJsonl([]) === '');
+}
+
+// ---- 6d. tag-positions.mjs: the run's own positions file, and the size limit ----
+{
+  const posPath = fileURLToPath(new URL('../calibration/start-positions.json', import.meta.url));
+  const posText = readFileSync(posPath, 'utf8');
+  const sha256 = (t) => createHash('sha256').update(t).digest('hex');
+  const doc = JSON.parse(posText);
+  const pos = doc.positions[0];
+  const c = new Chess(pos.fen);
+  const moves = [];
+  const mv = [];
+  for (const t of ['missedFork', 'hang']) {
+    const m = c.moves({ verbose: true })[0];
+    moves.push(m.from + m.to + (m.promotion || ''));
+    mv.push({ p: mv.length, b: 'b0800', s: m.san, l: 150, t });
+    c.move(m);
+  }
+  const tmp = mkdtempSync(join(tmpdir(), 'calib-tagpos-'));
+  const runDir = join(tmp, 'run');
+  const customPath = join(tmp, 'custom-positions.json');
+  const outFile = join(tmp, 'out.jsonl');
+  const tool = fileURLToPath(new URL('./tag-positions.mjs', import.meta.url));
+  const run = (...a) => spawnSync(process.execPath, [tool, ...a], { encoding: 'utf8', timeout: 60000 });
+  const setMeta = (hash) => writeFileSync(join(runDir, 'meta.json'), JSON.stringify({ positionsHash: hash }));
+  try {
+    mkdirSync(runDir);
+    writeFileSync(join(runDir, 'games.jsonl'), JSON.stringify({ id: 'g1', pos: pos.id, moves, mv }) + '\n');
+    setMeta(sha256(posText));
+    const ok = run(outFile, runDir);
+    check('tag-positions: a run that played from the repo\'s positions file is read and written (exit 0, 2 tagged positions)', ok.status === 0 && existsSync(outFile) && readFileSync(outFile, 'utf8').split('\n').filter(Boolean).length === 2, ok.stderr.slice(0, 120));
+    unlinkSync(outFile);
+    setMeta('0'.repeat(64));
+    const wrong = run(outFile, runDir);
+    check('tag-positions: a run whose positionsHash is not the positions file\'s is refused (exit 3), and nothing is written', wrong.status === 3 && /positionsHash differs/.test(wrong.stderr) && !existsSync(outFile) && positionsMismatches([runDir], posText).join() === 'run', wrong.stderr.slice(0, 160));
+    writeFileSync(customPath, posText + ' ');
+    setMeta(sha256(posText + ' '));
+    const custom = run('--positions', customPath, outFile, runDir);
+    const fallback = run(outFile, runDir);
+    check('tag-positions: --positions names the run\'s own file (the hash then matches); without it the repo file is refused', custom.status === 0 && existsSync(outFile) && fallback.status === 3 && positionsMismatches([runDir], posText + ' ').length === 0, custom.stderr.slice(0, 120));
+    unlinkSync(outFile);
+    const small = run('--positions', customPath, '--max-bytes', '10', outFile, runDir);
+    check('tag-positions: a file over the size limit is refused (exit 3, "too big"), and nothing is written', small.status === 3 && /too big/.test(small.stderr) && !existsSync(outFile), small.stderr.slice(0, 120));
+    let threw = false;
+    try { checkSize('x'.repeat(MAX_BYTES + 1)); } catch (e) { threw = /too big: 1000001 bytes \(limit 1000000\)/.test(e.message); }
+    check('tag-positions: checkSize refuses 1 MB plus 1 byte and accepts exactly 1 MB', threw && checkSize('x'.repeat(MAX_BYTES)) === MAX_BYTES);
+  } finally {
+    for (const f of [outFile, customPath, join(runDir, 'games.jsonl'), join(runDir, 'meta.json')]) { try { unlinkSync(f); } catch (_) { /* leave it */ } }
+    try { rmdirSync(runDir); } catch (_) { /* leave it */ }
+    try { rmdirSync(tmp); } catch (_) { /* leave it */ }
+  }
 }
 
 clearTimeout(watchdog);
