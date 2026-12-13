@@ -1,23 +1,23 @@
 {
-  "sitting": 2,
+  "sitting": 3,
   "rounds": [
     {
       "round": 1,
-      "name": "t05-round1",
-      "started": "2026-12-12T04:39:29.200Z",
-      "minutes": 87.60236666666667
+      "name": "t05s3-round1",
+      "started": "2026-12-13T01:01:26.296Z",
+      "minutes": 88.91805
     },
     {
       "round": 2,
-      "name": "t05-round2",
-      "started": "2026-12-12T21:53:07.748Z",
-      "minutes": 92.49198333333334
+      "name": "t05s3-round2",
+      "started": "2026-12-13T02:33:33.160Z",
+      "minutes": 52.26206666666667
     },
     {
       "round": 3,
-      "name": "t05-round3",
-      "started": "2026-12-12T23:27:50.416Z",
-      "minutes": 58.90181666666667
+      "name": "t05s3-round3",
+      "started": "2026-12-13T03:28:23.607Z",
+      "minutes": 73.01401666666666
     }
   ]
 }

@@ -83,7 +83,7 @@
       "tier": "starter",
       "kind": "random",
       "profile": {
-        "capturePull": 1.5
+        "capturePull": 0
       },
       "nodes": 0,
       "capMs": 0,
@@ -121,7 +121,7 @@
       "tier": "starter",
       "kind": "random",
       "profile": {
-        "capturePull": 5
+        "capturePull": 10
       },
       "nodes": 0,
       "capMs": 0,
@@ -141,11 +141,11 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.45,
+        "mistakeChance": 0.5,
         "mistakeKinds": {
-          "hangs": 5,
-          "mate1": 2,
-          "fork": 2,
+          "hangs": 11,
+          "mate1": 6,
+          "fork": 4,
           "pin": 1
         },
         "temperature": 60,
@@ -171,14 +171,14 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.52,
+        "mistakeChance": 0.47,
         "mistakeKinds": {
           "hangs": 5,
           "mate1": 2,
           "fork": 2,
           "pin": 1
         },
-        "temperature": 260,
+        "temperature": 80,
         "capturePull": 0.5,
         "seesThreats": false,
         "seesTwoMove": false
@@ -201,14 +201,14 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.45,
+        "mistakeChance": 0.41,
         "mistakeKinds": {
           "hangs": 4,
-          "mate1": 2,
+          "mate1": 0.5,
           "fork": 2,
           "pin": 1
         },
-        "temperature": 220,
+        "temperature": 50,
         "capturePull": 0.4,
         "seesThreats": false,
         "seesTwoMove": false
@@ -238,7 +238,7 @@
           "fork": 2,
           "pin": 1
         },
-        "temperature": 190,
+        "temperature": 60,
         "capturePull": 0.3,
         "seesThreats": false,
         "seesTwoMove": false
@@ -261,7 +261,7 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.3,
+        "mistakeChance": 0.24,
         "mistakeKinds": {
           "hangs": 3,
           "mate1": 1,
@@ -291,14 +291,14 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.25,
+        "mistakeChance": 0.22,
         "mistakeKinds": {
           "hangs": 3,
           "mate1": 1,
           "fork": 4,
           "pin": 2
         },
-        "temperature": 130,
+        "temperature": 165,
         "capturePull": 0.15,
         "seesThreats": true,
         "seesTwoMove": false
@@ -323,12 +323,12 @@
         "candidates": 6,
         "mistakeChance": 0.2,
         "mistakeKinds": {
-          "hangs": 2,
+          "hangs": 1.2,
           "mate1": 1,
           "fork": 4,
           "pin": 2
         },
-        "temperature": 105,
+        "temperature": 150,
         "capturePull": 0.1,
         "seesThreats": true,
         "seesTwoMove": false
@@ -381,12 +381,12 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.12,
+        "mistakeChance": 0.27,
         "mistakeKinds": {
-          "fork": 1,
-          "pin": 3,
+          "fork": 0.5,
+          "pin": 4,
           "pinNext": 2,
-          "discovered": 2
+          "discovered": 4
         },
         "temperature": 65,
         "capturePull": 0,
@@ -411,12 +411,12 @@
       "kind": "tuned",
       "profile": {
         "candidates": 6,
-        "mistakeChance": 0.08,
+        "mistakeChance": 0.29,
         "mistakeKinds": {
           "fork": 1,
-          "pin": 3,
+          "pin": 4,
           "pinNext": 2,
-          "discovered": 2
+          "discovered": 4
         },
         "temperature": 45,
         "capturePull": 0,

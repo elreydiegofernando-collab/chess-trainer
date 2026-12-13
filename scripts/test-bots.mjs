@@ -206,7 +206,8 @@ check('the line for Tilly reads as the approved example', bots[5].how === 'Takes
   };
   const [r1, r2, r3] = [await rate(bots[0]), await rate(bots[1]), await rate(bots[2])];
   check('the random bots pull harder toward captures as they rise (knob 100 < 200 < 300)', bots[0].profile.capturePull < bots[1].profile.capturePull && bots[1].profile.capturePull < bots[2].profile.capturePull);
-  check('and the picks show it: 100 < 200 < 300, all above chance', r1 < r2 && r2 < r3 && r1 > 1.3 / n, [r1, r2, r3].map((x) => (100 * x).toFixed(0) + '%').join(' / ') + ' vs ' + (100 / n).toFixed(0) + '% by chance');
+  // T05 final roster: the 100 bot has no pull at all (capturePull 0), so it picks at chance; the 200 and 300 bots are above chance.
+  check('and the picks show it: 100 at chance, 200 and 300 above it, 100 < 200 < 300', r1 < r2 && r2 < r3 && r1 < 1.3 / n && r1 > 0.7 / n && r2 > 1.3 / n, [r1, r2, r3].map((x) => (100 * x).toFixed(0) + '%').join(' / ') + ' vs ' + (100 / n).toFixed(0) + '% by chance');
 }
 
 // ---- 6 to 8. The games ----

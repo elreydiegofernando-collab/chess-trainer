@@ -290,18 +290,9 @@ export function evaluateT05(summary) {
       ? { ok: p.score >= T05.score, text: r + ' v ' + (r - 200) + ' scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games (needs ' + 100 * T05.score + '% or more)' }
       : { ok: null, text: lack(r, r - 200) };
   }
-  // Average loss per move (clamped at LOSS_CLAMP; the unclamped figure is shown beside it) must drop at every step from 100 to 1300.
+  // Average loss per move (clamped at LOSS_CLAMP; the unclamped figure is shown beside it) is REPORT ONLY (the owner's ruling of
+  // 12/13/2026): it is not a mark, so it can never make the overall verdict "not met" or "not judged". It is built below, with the reports.
   const ladder = steps(100, 1300).map((r) => ({ r, b: bot(r) }));
-  const unfinished = ladder.filter((x) => !ownFull(x.r)).map((x) => x.r);
-  if (unfinished.length) {
-    marks.lossDrops = { ok: null, text: 'average loss per move is judged when every bot\'s own pairs have their ' + T05.games + ' games; not yet for ' + unfinished.join(', ') + ' (' + ownLack(unfinished) + ')' };
-  } else if (ladder.some((x) => !x.b || !x.b.moves)) {
-    marks.lossDrops = { ok: null, text: 'average loss per move: no moves for ' + ladder.filter((x) => !x.b || !x.b.moves).map((x) => x.r).join(', ') };
-  } else {
-    const flat = [];
-    for (let i = 0; i + 1 < ladder.length; i++) if (!(ladder[i].b.avgLoss > ladder[i + 1].b.avgLoss)) flat.push(ladder[i].r + ' to ' + ladder[i + 1].r);
-    marks.lossDrops = { ok: flat.length === 0, text: 'average loss per move, clamped (unclamped): ' + ladder.map((x) => x.r + ' ' + x.b.avgLoss.toFixed(0) + ' (' + x.b.avgLossUnclamped.toFixed(0) + ')').join(', ') + (flat.length ? '. Does not drop at: ' + flat.join(', ') : '. Drops at every step') };
-  }
   // The join: the 1300 bot's own score against the 1400 bot.
   const join = find(1400, 1300);
   if (full(join)) {
@@ -337,6 +328,17 @@ export function evaluateT05(summary) {
   addMateMarks(summary, marks);
   // Reported only: the spot checks of the engine bots, the held-out games, and the group figures.
   const reports = [];
+  {
+    const oldRule = 'the old rule was that it must drop at every step from 100 to 1300; report only, not a mark';
+    const unfinished = ladder.filter((x) => !ownFull(x.r)).map((x) => x.r);
+    if (unfinished.length) reports.push('average loss per move: not shown yet, every bot\'s own pairs need their ' + T05.games + ' games first; not yet for ' + unfinished.join(', ') + ' (' + ownLack(unfinished) + ') (' + oldRule + ')');
+    else if (ladder.some((x) => !x.b || !x.b.moves)) reports.push('average loss per move: no moves for ' + ladder.filter((x) => !x.b || !x.b.moves).map((x) => x.r).join(', ') + ' (' + oldRule + ')');
+    else {
+      const flat = [];
+      for (let i = 0; i + 1 < ladder.length; i++) if (!(ladder[i].b.avgLoss > ladder[i + 1].b.avgLoss)) flat.push(ladder[i].r + ' to ' + ladder[i + 1].r);
+      reports.push('average loss per move, clamped (unclamped): ' + ladder.map((x) => x.r + ' ' + x.b.avgLoss.toFixed(0) + ' (' + x.b.avgLossUnclamped.toFixed(0) + ')').join(', ') + (flat.length ? '. Does not drop at: ' + flat.join(', ') : '. Drops at every step') + ' (' + oldRule + ')');
+    }
+  }
   // Pin or discovered for 1200 and 1300 is REPORT ONLY (owner's ruling, 12/12/2026): the figure is shown, but it is not a
   // mark, so it can never make the overall verdict "not met" or "not judged". The picker cannot reach it by weights.
   for (const r of [1200, 1300]) {
