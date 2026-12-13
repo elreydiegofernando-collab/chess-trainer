@@ -1,0 +1,10 @@
+pair,games,score,wins,draws,cap_draws,losses,avg_plies,strong_avg_loss_clamped,strong_avg_loss_unclamped,weak_avg_loss_clamped,weak_avg_loss_unclamped,strong_hang_games_coach_tag,weak_hang_games_coach_tag,strong_line_based,strong_threat,strong_trade,strong_exchange
+b0400-v-b0200,40,0.6375,14,22,1,3,140.4,187.4,3804.4,196.6,3872.4,37,35,40,36,18,5
+b0200-v-b0100,40,0.6375,11,16,13,0,225.1,266.3,10568.3,267.8,10170.0,34,36,40,39,30,9
+b0300-v-b0200,40,0.5250,2,36,2,0,206.3,190.1,5206.9,188.2,5064.3,37,38,40,34,33,5
+
+bot,games,moves,avg_loss_clamped,avg_loss_unclamped,hang_games_coach_tag,line_based_hang_games,threat_games,trade_games,exchange_games,missed_fork_or_skewer_games,fork_or_skewer_chances,fork_or_skewer_missed,pin_or_discovered_games,mate1_chances,mate1_missed,mate1_miss_rate
+b0100,40,4498,267.8,10170.0,36,40,38,18,8,10,21,16,5,20,20,1.0000
+b0200,120,11439,221.0,6938.7,107,120,112,75,22,27,39,37,13,163,149,0.9141
+b0300,40,4126,190.1,5206.9,37,40,34,33,5,10,13,11,4,29,27,0.9310
+b0400,40,2807,187.4,3804.4,37,40,36,18,5,5,17,8,3,27,13,0.4815

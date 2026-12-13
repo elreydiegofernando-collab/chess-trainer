@@ -345,7 +345,7 @@ export function evaluateT05(summary) {
     const b = bot(r);
     reports.push(b && ownFull(r)
       ? 'pin or discovered, the ' + r + ' bot walks into one (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%; the old goal was ' + 100 * T05.pinDiscovered + '% or more; report only, not a mark)'
-      : 'pin or discovered, the ' + r + ' bot: not shown yet, its own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + '); report only, not a mark)');
+      : 'pin or discovered, the ' + r + ' bot: not shown yet, its own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + '; report only, not a mark)');
   }
   for (const [hi, lo] of SPOTS) {
     const p = find(hi, lo);

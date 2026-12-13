@@ -4,17 +4,18 @@ This is the record of T05, written so that a reader can follow it without the ch
 
 ## Result in one paragraph
 
-After three tuning sittings the final roster (below) meets all 24 counted T05 marks, judged together in `t05s3-combined`. The loss drop and the pin or discovered figures are report only (the owner's rulings, below). The 400 bot changed in sitting 3, so its 400 v 200 pair must be run again as its own sitting; that is the last section, and it is still pending.
+After three tuning sittings the final roster (below) meets all 24 counted T05 marks, judged together in `t05s3-combined`. The loss drop and the pin or discovered figures are report only (the owner's rulings, below). The 400 bot changed in sitting 3, so its 400 v 200 pair was run again as its own sitting 4 on the final roster: 63.7%, 37 hang games, every T04 mark met (the section "400 v 200 confirmation (S3)"). T05 is complete.
 
 ## The sittings
 
-A sitting is at most 3 tuning rounds and 240 minutes of games, kept in `calibration/sitting.json` (the closed ones in `sitting-1.json`, `sitting-2.json`). The numbering below follows those records.
+A sitting is at most 3 tuning rounds and 240 minutes of games, kept in `calibration/sitting.json` (the closed ones in `sitting-1.json`, `sitting-2.json`, `sitting-3.json`). The numbering below follows those records.
 
 | Sitting | Rounds and results folders | Dates (start) | Minutes | Code (frozen copy) |
 |---|---|---|---|---|
 | 1 (T04) | `t04-round1`, `t04-round2`, `t04-round3`: the 400 v 200 pair and the random bots, before T05 | 12/11/2026 | 46.7 | the T04 commits |
 | 2 (T05) | `t05-round1` (521 games, stopped by the STOP file), `t05-round2` (13 pairs), `t05-round3` (5 pairs plus spot checks and held-out games); `t05-combined` pools rounds 2 and 3 | round 1 11:39 PM on 12/11, round 2 4:53 PM and round 3 6:27 PM on 12/12 | 87.6, 92.5, 58.9 (239.0 in all) | round 1 on commit 4525727; rounds 2 and 3 on commit 72966a1 (frozen copy of that commit). Round 1 ran on older code, so it is not pooled with rounds 2 and 3 |
 | 3 (T05) | `t05s3-round1` (13 pairs, 520 games), `t05s3-round2` (8 pairs, 320 games), `t05s3-round3` (8 pairs plus spot checks and held-out games); `t05s3-after-r2` is the interim combine of rounds 1 and 2; `t05s3-combined` is the final judgment | round 1 8:01 PM, round 2 9:33 PM and round 3 10:28 PM on 12/12 | 88.9, 52.3, 73.0 (214.2 in all) | commit f20c38d1e8698a35c68f4a6a6a8c913bffd19a42 (frozen copy of that commit) |
+| 4 (S3 confirmation) | `t05-confirm-400v200`: the 400 v 200 pair, 200 v 100 and 300 v 200 on the final roster (T04 marks, seed `t05-confirm`), 120 games | 3:01 PM on 12/13/2026 | 15.0 | commit 528e76d208e007e60a1986838ba2305f592a72a3 (frozen copy of that commit) |
 
 Seed `t05`, ply cap 300, label depth 12, two engines at most, 20 start positions both colors (40 games a pair), 5 held-out positions reported apart. Every run's meta.json records its source commit, its code hashes and its positions hash.
 
@@ -92,7 +93,21 @@ Held-out positions, 10 games each (the 5 positions never used to tune): 400 v 20
 
 ## 400 v 200 confirmation (S3)
 
-**Pending.** The 400 bot changed in sitting 3 (the hang kind weights and the mistake chance, above), so its 400 v 200 marks (the score of 60% or more and the hang games) must be confirmed on the final roster, as its own new sitting and as measurement only (not a tuning round). Sitting 3's own 400 v 200 pair scored 71.3% with the 400 bot hanging a piece in 36 of 40 games, but that was inside the tuning sitting. The result, the frozen-copy commit, the minutes and the verdict go here.
+**Done. Verdict: all T04 marks met on the final roster.** The 400 bot changed in sitting 3 (the hang kind weights and the mistake chance, above), so its 400 v 200 marks were run again on the final roster, as its own new sitting and as measurement only (not a tuning round).
+
+- Results folder: `t05-confirm-400v200`. Sitting 4, round 1 (the record is `calibration/sitting.json`; sitting 3's record was kept as `sitting-3.json`).
+- Frozen copy: commit 528e76d208e007e60a1986838ba2305f592a72a3 (the commit that holds the final roster and this record up to this point).
+- Started 3:01 PM ET on 12/13/2026; 15.0 minutes; 120 games; exit code 0, "all marks met".
+- Mark set T04 (`--marks t04`), seed `t05-confirm` (different games from the tuning sittings, which used seed `t05`), ply cap 300, the default T04 pairs: 400:200, 200:100 and 300:200, 40 games each. The roster's sha256 starts `7d24a52d45e2` at the start and in meta.json, the same as `site/data/bots.json` at that commit.
+
+Every T04 mark:
+- 400 v 200: the 400 bot scores 63.7% over 40 games (14 wins, 22 draws, 1 cap draw, 3 losses; needs 60% or more). MET.
+- The 400 bot hangs a piece (the coach's `hang` tag) in 37 of 40 games (needs 34 or more). MET.
+- Missed mate in 1 (needs 50% or more): the 100 bot 20 of 20 chances (100.0%), the 200 bot 149 of 163 (91.4%), the 300 bot 27 of 29 (93.1%). All MET.
+
+Compared with the tuning: sitting 3's 400 v 200 pair scored 71.3% (hang 36 of 40) and its held-out 400 v 200 games 65.0% (10 games). The confirmation's 63.7% is lower but still over 60%, in line with the held-out figure and within the noise of a 40-game score (about 7 points either side). It has about 4 points of room, so this mark is the closest to its edge of the ones this record shows besides the two at exactly 60.0%.
+
+**T05 is complete on the records:** 24 of 24 counted marks met in `t05s3-combined`, the T04 marks of the 400 bot confirmed on the final roster, and the report-only figures recorded above.
 
 ## By-product
 

@@ -1,23 +1,11 @@
 {
-  "sitting": 3,
+  "sitting": 4,
   "rounds": [
     {
       "round": 1,
-      "name": "t05s3-round1",
-      "started": "2026-12-13T01:01:26.296Z",
-      "minutes": 88.91805
-    },
-    {
-      "round": 2,
-      "name": "t05s3-round2",
-      "started": "2026-12-13T02:33:33.160Z",
-      "minutes": 52.26206666666667
-    },
-    {
-      "round": 3,
-      "name": "t05s3-round3",
-      "started": "2026-12-13T03:28:23.607Z",
-      "minutes": 73.01401666666666
+      "name": "t05-confirm-400v200",
+      "started": "2026-12-13T20:01:27.585Z",
+      "minutes": 15.021866666666666
     }
   ]
 }
