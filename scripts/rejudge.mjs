@@ -69,5 +69,6 @@ const md = tablesMarkdown({ ...meta, name: meta.name + ' (re-judged)' }, summary
 writeFileSync(dir + '/REJUDGED.md', md.replace('\n\n', '\n\n' + note));
 writeFileSync(dir + '/rejudged-summary.json', JSON.stringify({ summary, marks }, null, 2) + '\n');
 for (const [k, m] of Object.entries(marks.marks)) console.log((m.ok === true ? 'MET      ' : m.ok === false ? 'NOT MET  ' : 'not judged ') + m.text + ' [' + k + ']');
+for (const r of marks.reports || []) console.log('reported  ' + r);
 console.log('overall: ' + marks.status);
 process.exit(exitCodeFor(true, summary.cappedSearches, marks.status));

@@ -1,0 +1,44 @@
+{
+  "name": "t05-round3",
+  "round": 3,
+  "sitting": 2,
+  "started": "2026-12-12T23:27:50.417Z",
+  "seed": "t05",
+  "plyCap": 300,
+  "heldOut": false,
+  "markSet": "t05",
+  "sourceCommit": "72966a1f02c886abea294b91711830f3a6c51e3d",
+  "botsHash": "21648baef7070a4c9ef7870bdee653221872529f41eed0eff02006e2e56fe32b",
+  "positionsHash": "18fd51b84ce8fd41a5b7045e7e190cf3c723effbd1749f713d67b3327c399955",
+  "botsJs": "028ac469cc7834d997fe2e84a5d6755feffb9631e67a1030aac61860efa3cc4b",
+  "whyJs": "0d5afd1500d0479152cda37d8ad37340f42e6ff2c9f152b91050e6d574394058",
+  "matchMjs": "38463b3114fa009268950ce3b4b8f1b9e3d4c9989c8be2b79b52ff43c85b96aa",
+  "calibrateMjs": "4ea86464e5b8be6275cadc53a4702a7d110c24cdbd3e1591da91ecf45e6a1a8c",
+  "rngJs": "c0c0bba716cdf796cb6162217b35c343deca1ff24d70881777d3044d975669fd",
+  "engineJs": "ea8df38dfcff73dee622341af2899958e96fde056bd84fea95774357aaec8afe",
+  "uciJs": "85e2eae8a14dc681fbc83833ca8e6d7cd0bc36796e9e9f45fbea0088ac3f3815",
+  "nodeEngineMjs": "81f56e73783919803f8b621f6a2755b41446497b60c6a4e3e49a78bf6b8f8534",
+  "chessJs": "76c7c34f0e2e9ab076521a5d6fe786a9cce537bb1b6f29d32a9c9970b5b232d2",
+  "stockfishBuild": "a51bd2b0631a6692c481b5e7a254f7e8bae685408e7687690de2836ff112a579",
+  "pairs": [
+    "400:200",
+    "1300:1100",
+    "1400:1300",
+    "600:400",
+    "800:600",
+    "1600:1400@5",
+    "2000:1800@5",
+    "2400:2200@5",
+    "2800:2600@5"
+  ],
+  "heldPairs": [
+    "400:200",
+    "800:600",
+    "1300:1100"
+  ],
+  "positionCounts": {
+    "main": 20,
+    "held": 5
+  },
+  "minutesUsed": 58.901783333333334
+}

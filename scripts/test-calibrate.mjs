@@ -6,8 +6,8 @@
 //       and the unclamped loss of a missed mate recorded where labelGame writes it
 //   3. the T04 marks: each one passes and fails on made-up summaries, and "not judged" when too few games;
 //      the exit codes (0, 1, 2, 3, 4; not met wins over not judged)
-//   3b. the T05 marks: each one passes and fails on made-up summaries (scores, falling loss, the join, hang counts,
-//      fork or skewer, pin or discovered, mate in 1), held-out games and spot checks are reported and never counted
+//   3b. the T05 marks: each one passes and fails on made-up summaries (scores, the join, hang counts, fork or skewer,
+//      mate in 1); the loss ladder, pin or discovered, held-out games and spot checks are reported and never counted
 //   4. the options: --round is required, a 4th round, a resume without a name, an unknown option, a bad pair or
 //      mark set are refused; the sitting record, the run fingerprint (rng.js, engine.js, uci.js, node-engine.mjs,
 //      chess.js and the Stockfish build too), the source commit and the half-written last line
@@ -19,7 +19,7 @@
 //      skewer mark (per chance, 800 to 1100); per-bot marks wait for the bot's own pairs; resume checks --marks; a run with an
 //      unknown source commit is refused; duplicate pairs are refused; the Stockfish hash covers index.js
 //   6. re-judging a saved run, and judging several runs together (--combine: one sitting, one mark set, no overwrite);
-//      the tactic positions by-product (the run's own positions file, the size limit)
+//      the tactic positions by-product (the run's own positions file, the size limit); positions-by-tag.mjs (found, missed and allowed tactics, deduped by FEN, capped per tag)
 // The marks themselves are checked by the full run (npm run calibrate), saved under calibration/results/.
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, unlinkSync, rmdirSync, writeFileSync, appendFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -32,6 +32,7 @@ import { explainMove } from '../site/js/why.js';
 import { openEngine } from './lib/match.mjs';
 import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, parsePair, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, sourceCommit, combineRuns, readGames, labelGame, exitCodeFor, combineProblems, stockfishBuildHash, positionsLine, SAME_CODE_KEYS, LOSS_CLAMP, MARKS } from './calibrate.mjs';
 import { tacticPositions, toJsonl, positionsMismatches, checkSize, MAX_BYTES } from './tag-positions.mjs';
+import { positionsByTag, toJsonl as pbtJsonl } from './positions-by-tag.mjs';
 
 const started = Date.now();
 let failures = 0;
@@ -159,7 +160,7 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   check('T05 marks: a full made-up sitting that does everything right is met, and the marks are named', base.status === 'met' && base.set === 't05' && ['score300', 'score1300', 'join', 'hang400', 'hang700', 'fewerHang800', 'forkSkewer', 'mate100'].every((k) => base.marks[k] && base.marks[k].ok === true), base.status);
   check('T05 marks: 59.9% is not met and 60% is met for a pair (800 v 600)', ev({ pair: { 800: { score: 0.599 } } }).marks.score800.ok === false && ev({ pair: { 800: { score: 0.6 } } }).marks.score800.ok === true);
   check('T05 marks: a flat or rising average loss step is named in the report and leaves the status met', (() => { const e = ev({ bot: { 800: { avgLoss: 500 - 700 * 0.3 } } }); return e.status === 'met' && /Does not drop at: 700 to 800/.test(lossReport(e)) && /report only, not a mark/.test(lossReport(e)); })());
-  check('T05 marks: a bot that played no moves leaves the verdict alone, and the report says there are no moves', (() => { const e = ev({ bot: { 600: { moves: 0 } } }); return /no moves for 600/.test(lossReport(e)) && !Object.keys(e.marks).some((k) => /loss/i.test(k)); })());
+  check('T05 marks: a bot that played no moves leaves the verdict alone, and the report says there are no moves', (() => { const e = ev({ bot: { 600: { moves: 0 } } }); return e.status === 'met' && /no moves for 600/.test(lossReport(e)) && !Object.keys(e.marks).some((k) => /loss/i.test(k)); })());
   check('T05 marks: a loss ladder that rises at every step does not make the overall verdict not met', (() => { const e = ev({ bot: { 100: { avgLoss: 1 }, 200: { avgLoss: 2 }, 300: { avgLoss: 3 }, 400: { avgLoss: 4 } } }); return e.status === 'met' && /Does not drop at: 100 to 200, 200 to 300, 300 to 400/.test(lossReport(e)); })());
   check('T05 marks: the join needs the 1300 bot at 20% to 50% (both ends in), and 55% or 15% fail', ev({ pair: { join: { score: 0.5, hiPoints: 20 } } }).marks.join.ok === true && ev({ pair: { join: { score: 0.8, hiPoints: 32 } } }).marks.join.ok === true && ev({ pair: { join: { score: 0.45, hiPoints: 18 } } }).marks.join.ok === false && ev({ pair: { join: { score: 0.85, hiPoints: 34 } } }).marks.join.ok === false);
   check('T05 marks: 400 to 700 need 34 hang games, 33 is not met', ev({ pair: { 500: { hiHangGames: 34 } } }).marks.hang500.ok === true && ev({ pair: { 500: { hiHangGames: 33 } } }).marks.hang500.ok === false);
@@ -639,7 +640,65 @@ check('settledGain: a free queen is 9; a queen taken back is 0', settledGain('4k
   }
 }
 
+// ---- 6e. positions-by-tag.mjs: found, missed and allowed tactics, deduped by FEN, capped per tag ----
+{
+  const posPath = fileURLToPath(new URL('../calibration/start-positions.json', import.meta.url));
+  const posText = readFileSync(posPath, 'utf8');
+  const doc = JSON.parse(posText);
+  const pos = doc.positions[0];
+  // Five plies of a made-up game (the first legal move each time), tagged: found, missed, allowed then found by the reply, an ignored tag, an untagged move.
+  const c = new Chess(pos.fen);
+  const fens = [c.fen()];
+  const moves = [];
+  const sans = [];
+  for (let i = 0; i < 5; i++) { const m = c.moves({ verbose: true })[0]; moves.push(m.from + m.to + (m.promotion || '')); sans.push(m.san); c.move(m); fens.push(c.fen()); }
+  const tags = ['win-fork', 'missedPin', 'fork', 'win-fork', 'hang'];
+  const mv = tags.map((t, i) => ({ p: i, b: 'b0800', s: sans[i], l: 100, t }));
+  const game = (id, p) => ({ id, pos: p, moves, mv });
+  const run = { name: 'r1', games: [game('g1', pos.id), game('g2', pos.id), game('g3', 'no-such-position')] };
+  const list = positionsByTag([run], doc);
+  const at = (fen) => list.find((x) => x.fen === fen);
+  check('positions by tag: a found tactic is the position BEFORE the move, with the side to move, the tag and the winning move', at(fens[0]) && at(fens[0]).tags.join() === 'win-fork' && at(fens[0]).move === moves[0] && at(fens[0]).san === sans[0] && at(fens[0]).side === fens[0].split(' ')[1] && at(fens[0]).run === 'r1' && at(fens[0]).game === 'g1');
+  check('positions by tag: a missed tactic is the position BEFORE the move and has no winning move', at(fens[1]) && at(fens[1]).tags.join() === 'missedPin' && at(fens[1]).move === null && at(fens[1]).san === null);
+  check('positions by tag: an allowed tactic is the position AFTER the move (opponent to move), tagged allowed-, with the opponent\'s tagged reply as the winning move (the reply\'s own find is the same FEN, so one line with both tags)',at(fens[3]) && at(fens[3]).tags.join() === 'allowed-fork,win-fork' && at(fens[3]).move === moves[3] && at(fens[3]).san === sans[3] && at(fens[3]).side === fens[3].split(' ')[1]);
+  check('positions by tag: a tag that is not one of the lesson tactics (hang) is left out, the unknown start is skipped, and every FEN appears once (two identical games, 3 positions)', list.length === 3 && !list.some((x) => x.tags.includes('hang')) && new Set(list.map((x) => x.fen)).size === list.length);
+  // The same FEN reached with a second tag keeps one line with both tags, and a later found move fills in a missing one.
+  const mv2 = tags.map((t, i) => ({ p: i, b: 'b0800', s: sans[i], l: 100, t: i === 0 ? 'missedFork' : t }));
+  const merged = positionsByTag([{ name: 'r1', games: [game('g1', pos.id)] }, { name: 'r2', games: [{ id: 'g9', pos: pos.id, moves, mv: mv2 }] }], doc);
+  check('positions by tag: the same FEN found again adds its tag to the one line, and a missing winning move is filled in by the later find', merged.filter((x) => x.fen === fens[0]).length === 1 && merged.find((x) => x.fen === fens[0]).tags.join() === 'win-fork,missedFork' && merged.find((x) => x.fen === fens[0]).move === moves[0] && merged.find((x) => x.fen === fens[0]).run === 'r1');
+  // The per-tag cap: three games from different start positions, all tagged win-fork at ply 0; a cap of 2 keeps 2.
+  const caps = doc.positions.slice(0, 3).map((p, i) => { const k = new Chess(p.fen); const m = k.moves({ verbose: true })[0]; return { id: 'c' + i, pos: p.id, moves: [m.from + m.to + (m.promotion || '')], mv: [{ p: 0, b: 'b0800', s: m.san, l: 0, t: 'win-fork' }] }; });
+  check('positions by tag: each tag keeps at most the per-tag limit (cap 2 of 3 gives 2), and the lines are JSON', positionsByTag([{ name: 'r', games: caps }], doc, 2).length === 2 && positionsByTag([{ name: 'r', games: caps }], doc).length === 3 && pbtJsonl(list).split('\n').filter(Boolean).every((l) => JSON.parse(l).fen) && pbtJsonl([]) === '');
+  check('positions by tag: the output is deterministic (the same input twice gives the same text, sorted by first tag then FEN)', pbtJsonl(positionsByTag([run], doc)) === pbtJsonl(positionsByTag([run], doc)) && list.every((x, i) => i === 0 || list[i - 1].tags[0] <= x.tags[0]));
+  // The command line: a written file, a refusal of a run from another positions file, a refusal over the size limit.
+  const sha256 = (t) => createHash('sha256').update(t).digest('hex');
+  const tmp = mkdtempSync(join(tmpdir(), 'calib-pbt-'));
+  const runDir = join(tmp, 'run');
+  const outFile = join(tmp, 'out.jsonl');
+  const tool = fileURLToPath(new URL('./positions-by-tag.mjs', import.meta.url));
+  const runTool = (...a) => spawnSync(process.execPath, [tool, ...a], { encoding: 'utf8', timeout: 60000 });
+  try {
+    mkdirSync(runDir);
+    writeFileSync(join(runDir, 'games.jsonl'), JSON.stringify(game('g1', pos.id)) + '\n');
+    writeFileSync(join(runDir, 'meta.json'), JSON.stringify({ positionsHash: sha256(posText) }));
+    const ok = runTool(outFile, runDir);
+    check('positions by tag: the command writes the file (exit 0, 3 lines, the same text as the function)', ok.status === 0 && existsSync(outFile) && readFileSync(outFile, 'utf8') === pbtJsonl(positionsByTag([{ name: 'run', games: [game('g1', pos.id)] }], doc)) && readFileSync(outFile, 'utf8').split('\n').filter(Boolean).length === 3, ok.stderr.slice(0, 120));
+    unlinkSync(outFile);
+    const small = runTool('--max-bytes', '10', outFile, runDir);
+    check('positions by tag: a file over the size limit is refused (exit 3, "too big"), and nothing is written', small.status === 3 && /too big/.test(small.stderr) && !existsSync(outFile), small.stderr.slice(0, 120));
+    writeFileSync(join(runDir, 'meta.json'), JSON.stringify({ positionsHash: '0'.repeat(64) }));
+    const wrong = runTool(outFile, runDir);
+    check('positions by tag: a run from another positions file is refused (exit 3), and nothing is written', wrong.status === 3 && /positionsHash differs/.test(wrong.stderr) && !existsSync(outFile), wrong.stderr.slice(0, 120));
+    const usage = runTool(outFile);
+    check('positions by tag: no run folder is a usage error (exit 3)', usage.status === 3 && /usage/.test(usage.stderr));
+  } finally {
+    for (const f of [outFile, join(runDir, 'games.jsonl'), join(runDir, 'meta.json')]) { try { unlinkSync(f); } catch (_) { /* leave it */ } }
+    try { rmdirSync(runDir); } catch (_) { /* leave it */ }
+    try { rmdirSync(tmp); } catch (_) { /* leave it */ }
+  }
+}
+
 clearTimeout(watchdog);
-console.log('calibrate tests ' + ((Date.now() - started) / 1000).toFixed(1) + ' s');
+console.log('calibrate tests '+ ((Date.now() - started) / 1000).toFixed(1) + ' s');
 console.log(failures ? failures + ' FAILED' : 'calibrate tests passed');
 process.exit(failures ? 1 : 0);

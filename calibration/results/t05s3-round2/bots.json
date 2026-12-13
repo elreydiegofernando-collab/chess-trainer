@@ -1,0 +1,672 @@
+{
+  "version": 1,
+  "note": "Profile knobs and node budgets are untuned starting values (T03). T04, T05 and T30 set the final numbers. minReplyMs is the minimum total reply time from his move to the bot's move: 700 ms for the bots up to 1900, 0 above. The page waits out whatever the bot's own search did not already use.",
+  "styleWords": {
+    "Bold": "goes for attacks",
+    "Quick": "moves fast",
+    "Solid": "keeps a firm position",
+    "Patient": "takes its time",
+    "Tricky": "sets small traps",
+    "Greedy": "likes to win material",
+    "Careful": "plays safe, simple moves",
+    "Sharp": "looks for tactics"
+  },
+  "tiers": [
+    {
+      "id": "starter",
+      "name": "Starter",
+      "from": 100,
+      "to": 400,
+      "glyph": "pawn",
+      "color": "#4B6A88"
+    },
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "from": 500,
+      "to": 800,
+      "glyph": "knight",
+      "color": "#2F7D5B"
+    },
+    {
+      "id": "casual",
+      "name": "Casual",
+      "from": 900,
+      "to": 1200,
+      "glyph": "bishop",
+      "color": "#1F6F8B"
+    },
+    {
+      "id": "club",
+      "name": "Club",
+      "from": 1300,
+      "to": 1600,
+      "glyph": "rook",
+      "color": "#6B4FA0"
+    },
+    {
+      "id": "strong",
+      "name": "Strong",
+      "from": 1700,
+      "to": 2000,
+      "glyph": "queen",
+      "color": "#A0521D"
+    },
+    {
+      "id": "expert",
+      "name": "Expert",
+      "from": 2100,
+      "to": 2400,
+      "glyph": "king",
+      "color": "#B3263A"
+    },
+    {
+      "id": "master",
+      "name": "Master",
+      "from": 2500,
+      "to": 2800,
+      "glyph": "king-ring",
+      "color": "#1B1F2A",
+      "ring": "#E0B13A"
+    }
+  ],
+  "bots": [
+    {
+      "id": "b0100",
+      "rating": 100,
+      "name": "Pip",
+      "styles": [
+        "Quick",
+        "Greedy"
+      ],
+      "how": "Moves fast and likes to win material.",
+      "tier": "starter",
+      "kind": "random",
+      "profile": {
+        "capturePull": 0
+      },
+      "nodes": 0,
+      "capMs": 0,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0200",
+      "rating": 200,
+      "name": "Dot",
+      "styles": [
+        "Careful",
+        "Patient"
+      ],
+      "how": "Plays safe, simple moves and takes its time.",
+      "tier": "starter",
+      "kind": "random",
+      "profile": {
+        "capturePull": 3
+      },
+      "nodes": 0,
+      "capMs": 0,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0300",
+      "rating": 300,
+      "name": "Fizz",
+      "styles": [
+        "Bold",
+        "Quick"
+      ],
+      "how": "Goes for attacks and moves fast.",
+      "tier": "starter",
+      "kind": "random",
+      "profile": {
+        "capturePull": 10
+      },
+      "nodes": 0,
+      "capMs": 0,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0400",
+      "rating": 400,
+      "name": "Wobble",
+      "styles": [
+        "Greedy",
+        "Bold"
+      ],
+      "how": "Likes to win material and goes for attacks.",
+      "tier": "starter",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.48,
+        "mistakeKinds": {
+          "hangs": 11,
+          "mate1": 6,
+          "fork": 4,
+          "pin": 1
+        },
+        "temperature": 60,
+        "capturePull": 0.6,
+        "seesThreats": false,
+        "seesTwoMove": false
+      },
+      "nodes": 2000,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0500",
+      "rating": 500,
+      "name": "Nutmeg",
+      "styles": [
+        "Solid",
+        "Patient"
+      ],
+      "how": "Keeps a firm position and takes its time.",
+      "tier": "beginner",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.5,
+        "mistakeKinds": {
+          "hangs": 5,
+          "mate1": 2,
+          "fork": 2,
+          "pin": 1
+        },
+        "temperature": 80,
+        "capturePull": 0.5,
+        "seesThreats": false,
+        "seesTwoMove": false
+      },
+      "nodes": 2900,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0600",
+      "rating": 600,
+      "name": "Tilly",
+      "styles": [
+        "Patient",
+        "Careful"
+      ],
+      "how": "Takes its time and plays safe, simple moves.",
+      "tier": "beginner",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.41,
+        "mistakeKinds": {
+          "hangs": 4,
+          "mate1": 0.5,
+          "fork": 2,
+          "pin": 1
+        },
+        "temperature": 50,
+        "capturePull": 0.4,
+        "seesThreats": false,
+        "seesTwoMove": false
+      },
+      "nodes": 4300,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0700",
+      "rating": 700,
+      "name": "Jory",
+      "styles": [
+        "Quick",
+        "Tricky"
+      ],
+      "how": "Moves fast and sets small traps.",
+      "tier": "beginner",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.38,
+        "mistakeKinds": {
+          "hangs": 4,
+          "mate1": 2,
+          "fork": 2,
+          "pin": 1
+        },
+        "temperature": 60,
+        "capturePull": 0.3,
+        "seesThreats": false,
+        "seesTwoMove": false
+      },
+      "nodes": 6200,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0800",
+      "rating": 800,
+      "name": "Biscuit",
+      "styles": [
+        "Bold",
+        "Greedy"
+      ],
+      "how": "Goes for attacks and likes to win material.",
+      "tier": "beginner",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.24,
+        "mistakeKinds": {
+          "hangs": 3,
+          "mate1": 1,
+          "fork": 4,
+          "pin": 2
+        },
+        "temperature": 160,
+        "capturePull": 0.2,
+        "seesThreats": true,
+        "seesTwoMove": false
+      },
+      "nodes": 9100,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b0900",
+      "rating": 900,
+      "name": "Clover",
+      "styles": [
+        "Careful",
+        "Solid"
+      ],
+      "how": "Plays safe, simple moves and keeps a firm position.",
+      "tier": "casual",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.22,
+        "mistakeKinds": {
+          "hangs": 3,
+          "mate1": 1,
+          "fork": 4,
+          "pin": 2
+        },
+        "temperature": 120,
+        "capturePull": 0.15,
+        "seesThreats": true,
+        "seesTwoMove": false
+      },
+      "nodes": 13200,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1000",
+      "rating": 1000,
+      "name": "Hazel",
+      "styles": [
+        "Tricky",
+        "Patient"
+      ],
+      "how": "Sets small traps and takes its time.",
+      "tier": "casual",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.2,
+        "mistakeKinds": {
+          "hangs": 2,
+          "mate1": 1,
+          "fork": 4,
+          "pin": 2
+        },
+        "temperature": 105,
+        "capturePull": 0.1,
+        "seesThreats": true,
+        "seesTwoMove": false
+      },
+      "nodes": 19300,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1100",
+      "rating": 1100,
+      "name": "Rusty",
+      "styles": [
+        "Bold",
+        "Sharp"
+      ],
+      "how": "Goes for attacks and looks for tactics.",
+      "tier": "casual",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.16,
+        "mistakeKinds": {
+          "hangs": 2,
+          "mate1": 1,
+          "fork": 4,
+          "pin": 3
+        },
+        "temperature": 85,
+        "capturePull": 0.05,
+        "seesThreats": true,
+        "seesTwoMove": false
+      },
+      "nodes": 28200,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1200",
+      "rating": 1200,
+      "name": "Willa",
+      "styles": [
+        "Solid",
+        "Quick"
+      ],
+      "how": "Keeps a firm position and moves fast.",
+      "tier": "casual",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.27,
+        "mistakeKinds": {
+          "fork": 0.5,
+          "pin": 4,
+          "pinNext": 2,
+          "discovered": 4
+        },
+        "temperature": 65,
+        "capturePull": 0,
+        "seesThreats": true,
+        "seesTwoMove": true
+      },
+      "nodes": 41100,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1300",
+      "rating": 1300,
+      "name": "Maple",
+      "styles": [
+        "Patient",
+        "Solid"
+      ],
+      "how": "Takes its time and keeps a firm position.",
+      "tier": "club",
+      "kind": "tuned",
+      "profile": {
+        "candidates": 6,
+        "mistakeChance": 0.29,
+        "mistakeKinds": {
+          "fork": 1,
+          "pin": 4,
+          "pinNext": 2,
+          "discovered": 4
+        },
+        "temperature": 45,
+        "capturePull": 0,
+        "seesThreats": true,
+        "seesTwoMove": true
+      },
+      "nodes": 60000,
+      "capMs": 2000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1400",
+      "rating": 1400,
+      "name": "Otto",
+      "styles": [
+        "Greedy",
+        "Sharp"
+      ],
+      "how": "Likes to win material and looks for tactics.",
+      "tier": "club",
+      "kind": "engine",
+      "nodes": 20000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1500",
+      "rating": 1500,
+      "name": "Zane",
+      "styles": [
+        "Quick",
+        "Tricky"
+      ],
+      "how": "Moves fast and sets small traps.",
+      "tier": "club",
+      "kind": "engine",
+      "nodes": 25000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1600",
+      "rating": 1600,
+      "name": "Brisk",
+      "styles": [
+        "Quick",
+        "Bold"
+      ],
+      "how": "Moves fast and goes for attacks.",
+      "tier": "club",
+      "kind": "engine",
+      "nodes": 31500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1700",
+      "rating": 1700,
+      "name": "Sable",
+      "styles": [
+        "Careful",
+        "Sharp"
+      ],
+      "how": "Plays safe, simple moves and looks for tactics.",
+      "tier": "strong",
+      "kind": "engine",
+      "nodes": 40000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1800",
+      "rating": 1800,
+      "name": "Quill",
+      "styles": [
+        "Tricky",
+        "Patient"
+      ],
+      "how": "Sets small traps and takes its time.",
+      "tier": "strong",
+      "kind": "engine",
+      "nodes": 50000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b1900",
+      "rating": 1900,
+      "name": "Flint",
+      "styles": [
+        "Solid",
+        "Bold"
+      ],
+      "how": "Keeps a firm position and goes for attacks.",
+      "tier": "strong",
+      "kind": "engine",
+      "nodes": 63000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 700
+    },
+    {
+      "id": "b2000",
+      "rating": 2000,
+      "name": "Orla",
+      "styles": [
+        "Sharp",
+        "Careful"
+      ],
+      "how": "Looks for tactics and plays safe, simple moves.",
+      "tier": "strong",
+      "kind": "engine",
+      "nodes": 79500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2100",
+      "rating": 2100,
+      "name": "Bram",
+      "styles": [
+        "Bold",
+        "Greedy"
+      ],
+      "how": "Goes for attacks and likes to win material.",
+      "tier": "expert",
+      "kind": "engine",
+      "nodes": 100000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2200",
+      "rating": 2200,
+      "name": "Kestrel",
+      "styles": [
+        "Quick",
+        "Sharp"
+      ],
+      "how": "Moves fast and looks for tactics.",
+      "tier": "expert",
+      "kind": "engine",
+      "nodes": 126000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2300",
+      "rating": 2300,
+      "name": "Thorne",
+      "styles": [
+        "Solid",
+        "Tricky"
+      ],
+      "how": "Keeps a firm position and sets small traps.",
+      "tier": "expert",
+      "kind": "engine",
+      "nodes": 158500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2400",
+      "rating": 2400,
+      "name": "Vesper",
+      "styles": [
+        "Patient",
+        "Sharp"
+      ],
+      "how": "Takes its time and looks for tactics.",
+      "tier": "expert",
+      "kind": "engine",
+      "nodes": 199500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2500",
+      "rating": 2500,
+      "name": "Rowan",
+      "styles": [
+        "Careful",
+        "Solid"
+      ],
+      "how": "Plays safe, simple moves and keeps a firm position.",
+      "tier": "master",
+      "kind": "engine",
+      "nodes": 251000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2600",
+      "rating": 2600,
+      "name": "Ember",
+      "styles": [
+        "Bold",
+        "Sharp"
+      ],
+      "how": "Goes for attacks and looks for tactics.",
+      "tier": "master",
+      "kind": "engine",
+      "nodes": 315500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2700",
+      "rating": 2700,
+      "name": "Argent",
+      "styles": [
+        "Tricky",
+        "Careful"
+      ],
+      "how": "Sets small traps and plays safe, simple moves.",
+      "tier": "master",
+      "kind": "engine",
+      "nodes": 397500,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    },
+    {
+      "id": "b2800",
+      "rating": 2800,
+      "name": "Summit",
+      "styles": [
+        "Sharp",
+        "Solid"
+      ],
+      "how": "Looks for tactics and keeps a firm position.",
+      "tier": "master",
+      "kind": "engine",
+      "nodes": 500000,
+      "capMs": 4000,
+      "openings": [],
+      "minReplyMs": 0
+    }
+  ]
+}

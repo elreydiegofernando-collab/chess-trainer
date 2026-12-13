@@ -345,7 +345,7 @@ export function evaluateT05(summary) {
     const b = bot(r);
     reports.push(b && ownFull(r)
       ? 'pin or discovered, the ' + r + ' bot walks into one (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%; the old goal was ' + 100 * T05.pinDiscovered + '% or more; report only, not a mark)'
-      : 'pin or discovered, the ' + r + ' bot: not shown yet, its own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + ')');
+      : 'pin or discovered, the ' + r + ' bot: not shown yet, its own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + '); report only, not a mark)');
   }
   for (const [hi, lo] of SPOTS) {
     const p = find(hi, lo);
@@ -380,7 +380,7 @@ export function tablesMarkdown(meta, summary, evalMarks, status, engines = maxLi
   L.push('Status: ' + status + '. Games played: ' + summary.games + '. Round: ' + (meta.round || 'none') + '. Started ' + meta.started + '.');
   L.push('Seed `' + meta.seed + '`, ply cap ' + meta.plyCap + ', label depth ' + LABEL_DEPTH + ', bots.json sha256 `' + meta.botsHash.slice(0, 12) + '` (the roster used is saved here as bots.json). ' + positionsLine(summary) + ', both colors.');
   L.push('Engines open at most at once: ' + engines + ' (limit 2). Bot searches cut short by the safety cap: ' + summary.cappedSearches + ' (must be 0).');
-  L.push('Average loss is per bot move in centipawns at depth 12. "Clamped" counts each move at most ' + LOSS_CLAMP + ' (this is the figure T05 compares); "unclamped" counts a mate-sized blunder at its full size.');
+  L.push('Average loss is per bot move in centipawns at depth 12. "Clamped" counts each move at most ' + LOSS_CLAMP + ' (this is the figure in the T05 loss ladder, report only); "unclamped" counts a mate-sized blunder at its full size.');
   L.push('Hang mark: the coach\'s own `hang` tag on the bot\'s move. "Line-based" is the earlier reading (the opponent\'s best line starts with a capture netting 3 or more, and the bot\'s evaluation fell 200 or more). Threat, trade and exchange are other coach tags; they do not count toward the mark.');
   L.push('');
   L.push('## Marks (' + String(evalMarks.set || 't04').toUpperCase() + ')');

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Profile knobs and node budgets are untuned starting values (T03). T04, T05 and T30 set the final numbers. minReplyMs is the minimum total reply time from his move to the bot's move: 700 ms for the bots up to 1900, 0 above. The page waits out whatever the bot's own search did not already use.",
+  "note": "The profile knobs of the 100 to 1300 bots were tuned in T04 and T05 (the final roster is from T05 sitting 3). Their node budgets, and everything for the 1400 and up engine bots, are still the T03 starting values: the engine bots run at their rating with those node budgets, and T05 only spot-checked them (reported, not counted). T30 sets their final numbers. minReplyMs is the minimum total reply time from his move to the bot's move: 700 ms for the bots up to 1900, 0 above. The page waits out whatever the bot's own search did not already use.",
   "styleWords": {
     "Bold": "goes for attacks",
     "Quick": "moves fast",
