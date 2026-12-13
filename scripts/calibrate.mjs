@@ -334,15 +334,17 @@ export function evaluateT05(summary) {
     else if (chances < T05.forkSkewerMinChances) marks.forkSkewer = { ok: null, text: 'fork or skewer, 800 to 1100 pooled: ' + chances + ' chances (needs ' + T05.forkSkewerMinChances + ' to judge)' };
     else marks.forkSkewer = { ok: missed / chances >= T05.forkSkewer, text: 'the 800 to 1100 bots together miss a fork or skewer (coach tags missedFork, missedSkewer) on ' + missed + ' of ' + chances + ' chances (' + (100 * missed / chances).toFixed(1) + '%; a chance is a move tagged missedFork, missedSkewer, win-fork or win-skewer; needs ' + 100 * T05.forkSkewer + '% or more)' };
   }
-  for (const r of [1200, 1300]) {
-    const b = bot(r);
-    marks['pinDiscovered' + r] = b && ownFull(r)
-      ? { ok: b.pdGames / b.games >= T05.pinDiscovered, text: 'the ' + r + ' bot walks into a pin or discovered attack (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%, needs ' + 100 * T05.pinDiscovered + '% or more)' }
-      : { ok: null, text: 'the ' + r + ' bot\'s own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + ')' };
-  }
   addMateMarks(summary, marks);
   // Reported only: the spot checks of the engine bots, the held-out games, and the group figures.
   const reports = [];
+  // Pin or discovered for 1200 and 1300 is REPORT ONLY (owner's ruling, 12/12/2026): the figure is shown, but it is not a
+  // mark, so it can never make the overall verdict "not met" or "not judged". The picker cannot reach it by weights.
+  for (const r of [1200, 1300]) {
+    const b = bot(r);
+    reports.push(b && ownFull(r)
+      ? 'pin or discovered, the ' + r + ' bot walks into one (coach tags pin, discovered) in ' + b.pdGames + ' of ' + b.games + ' games (' + (100 * b.pdGames / b.games).toFixed(1) + '%; the old goal was ' + 100 * T05.pinDiscovered + '% or more; report only, not a mark)'
+      : 'pin or discovered, the ' + r + ' bot: not shown yet, its own pairs need their ' + T05.games + ' games first (' + ownLack([r]) + ')');
+  }
   for (const [hi, lo] of SPOTS) {
     const p = find(hi, lo);
     reports.push(p ? 'spot check ' + hi + ' v ' + lo + ': the ' + hi + ' bot scores ' + (100 * p.score).toFixed(1) + '% over ' + p.games + ' games (' + p.hiWins + ' wins, ' + p.draws + ' draws, ' + p.capDraws + ' cap draws, ' + p.hiLosses + ' losses)' : 'spot check ' + hi + ' v ' + lo + ': not played');
