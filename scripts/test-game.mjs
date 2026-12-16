@@ -1150,4 +1150,5 @@ if (failed.length) {
   console.log('Failed: ' + failed.join('; '));
   process.exit(1);
 }
-process.exit(0);
+// The service worker tests (T15) ride in this file's turn of the chain; test-sw.mjs sets the exit code itself.
+await import('./test-sw.mjs');

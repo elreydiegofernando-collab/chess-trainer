@@ -555,7 +555,7 @@ await test('check: with no kill switch file on disk nothing is skipped', () => {
 // ------------------------------------------------------------ sw-register.js
 
 // Runs sw-register.js on a made-up page. `serviceWorker` is a small event source with a controller and a register().
-function makePage({ secure = true, controller = true, waiting = false, registerFails = false, hasWorker = true } = {}) {
+function makePage({ secure = true, controller = true, waiting = false, installing = false, registerFails = false, hasWorker = true } = {}) {
   const log = { registered: [], reloads: 0, posted: [], registerCalls: 0 };
   const swListeners = {};
   const winListeners = {};
@@ -579,6 +579,10 @@ function makePage({ secure = true, controller = true, waiting = false, registerF
         },
       }
     : {};
+  if (installing) {
+    // The browser's update check already started the new worker, so updatefound fired before this page listened.
+    reg.installing = { state: 'installing', postMessage: (m) => log.posted.push(m), listeners: {}, addEventListener(t, fn) { this.listeners[t] = fn; } };
+  }
   const win = { isSecureContext: secure, addEventListener: (t, fn) => void (winListeners[t] = fn) };
   const location = { reload: () => void log.reloads++ };
   runInNewContext(REGISTER_SRC, { window: win, navigator, location, Promise });
@@ -663,7 +667,6 @@ await test('register: a worker that becomes redundant clears the update; a first
 await test('register: the tap posts SKIP_WAITING once; the page reloads once, only after the new worker takes over', async () => {
   const p = makePage({ waiting: true });
   await p.load();
-  p.controllerChange(); // before any tap: no reload
   assert.equal(p.log.reloads, 0);
   p.win.chessTrainerUpdate.apply();
   p.win.chessTrainerUpdate.apply(); // a second tap does nothing more
@@ -672,6 +675,44 @@ await test('register: the tap posts SKIP_WAITING once; the page reloads once, on
   p.controllerChange();
   p.controllerChange();
   assert.equal(p.log.reloads, 1);
+});
+
+await test('register: a worker already installing when the page loads is followed to installed and announced', async () => {
+  const p = makePage({ installing: true });
+  await p.load();
+  assert.equal(p.win.chessTrainerUpdate.isReady(), false);
+  p.reg.installing.state = 'installed';
+  p.reg.installing.listeners.statechange();
+  assert.equal(p.win.chessTrainerUpdate.isReady(), true);
+  // and one that is already installed by the time the page looks, under a controller
+  const q = makePage({ installing: true });
+  q.reg.installing.state = 'installed';
+  await q.load();
+  assert.equal(q.win.chessTrainerUpdate.isReady(), true);
+  // a first install (no controller) never announces
+  const first = makePage({ installing: true, controller: false });
+  first.reg.installing.state = 'installed';
+  await first.load();
+  assert.equal(first.win.chessTrainerUpdate.isReady(), false);
+});
+
+await test('register: another tab taps first: this tab drops the banner without reloading, and a worker that reaches activated clears it', async () => {
+  const p = makePage({ waiting: true });
+  await p.load();
+  assert.equal(p.win.chessTrainerUpdate.isReady(), true);
+  p.controllerChange(); // the other tab's tap made the new worker take control
+  assert.equal(p.win.chessTrainerUpdate.isReady(), false);
+  assert.equal(p.log.reloads, 0);
+  p.win.chessTrainerUpdate.apply(); // nothing waits: no dead tap
+  assert.deepEqual(p.log.posted, []);
+  // the same through the worker's own state change
+  const q = makePage();
+  await q.load();
+  const w = q.newWorker(['installed']);
+  assert.equal(q.win.chessTrainerUpdate.isReady(), true);
+  w.state = 'activated';
+  w.listeners.statechange();
+  assert.equal(q.win.chessTrainerUpdate.isReady(), false);
 });
 
 await test('register: a first install taking control (clients.claim) does not reload the page', async () => {
@@ -688,6 +729,12 @@ await test('register: a tap with nothing waiting does nothing', async () => {
   assert.deepEqual(p.log.posted, []);
   p.controllerChange();
   assert.equal(p.log.reloads, 0);
+});
+
+await test('banner css: the banner sits under the band and the title bar, so the title and Settings stay reachable', () => {
+  const css = readFileSync(join(SITE, 'css', 'components.css'), 'utf8');
+  const rule = css.match(/\.update-root \{[^}]*\}/)[0];
+  assert.match(rule, /top: calc\(max\(var\(--band-h\), env\(safe-area-inset-top, 0px\)\) \+ var\(--tab-h\)/);
 });
 
 await test('register: the page and the worker agree on the message and the cache scope rules', () => {

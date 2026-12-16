@@ -219,7 +219,8 @@
   position: fixed;
   left: var(--gutter);
   right: var(--gutter);
-  top: calc(env(safe-area-inset-top, 0px) + var(--sp-3));
+  /* Under the dark band and the title bar, so the title and the Settings gear stay reachable. */
+  top: calc(max(var(--band-h), env(safe-area-inset-top, 0px)) + var(--tab-h) + var(--sp-2));
   z-index: 30;
   display: flex;
   justify-content: center;
@@ -229,6 +230,14 @@
   pointer-events: auto;
   max-width: 560px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+@media (min-width: 900px) {
+  /* The band is hidden and the rail takes the left side. */
+  .update-root {
+    left: calc(var(--rail-w) + var(--gutter));
+    top: calc(var(--tab-h) + var(--sp-2));
+  }
 }
 
 /* ---- reduced motion: sheets fade in 100 ms, toasts just appear, nothing slides ---- */

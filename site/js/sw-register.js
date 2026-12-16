@@ -47,22 +47,32 @@
   // The page reloads only after a tap, and only once. A first install also takes
   // control (clients.claim), and that must not reload the page.
   navigator.serviceWorker.addEventListener('controllerchange', function () {
+    // Another tab's tap activated the new worker: nothing is waiting here any more,
+    // so the banner goes (a tap would post to a worker that is already active).
+    if (!tapped && waiting) setWaiting(null);
     if (!tapped || reloaded) return;
     reloaded = true;
     location.reload();
   });
 
+  function track(worker) {
+    function look() {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) setWaiting(worker);
+      else if ((worker.state === 'redundant' || worker.state === 'activated') && waiting === worker) setWaiting(null);
+    }
+    worker.addEventListener('statechange', look);
+    look();
+  }
+
   function watch(reg) {
     // A waiting worker counts only when an older worker controls this page: a
     // first install has nothing to update from.
     if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
+    // The browser's own update check can start the new worker before the load
+    // event, so updatefound has already fired: follow one that is installing now.
+    if (reg.installing) track(reg.installing);
     reg.addEventListener('updatefound', function () {
-      var worker = reg.installing;
-      if (!worker) return;
-      worker.addEventListener('statechange', function () {
-        if (worker.state === 'installed' && navigator.serviceWorker.controller) setWaiting(worker);
-        else if (worker.state === 'redundant' && waiting === worker) setWaiting(null);
-      });
+      if (reg.installing) track(reg.installing);
     });
   }
 
