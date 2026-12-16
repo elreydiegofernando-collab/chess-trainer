@@ -283,6 +283,7 @@ export const RULES = [
   'scripts-called-by-name',
   'test-script-chain',
   'check-script',
+  'openings-script',
   'script-hooks',
   'lockfile-resolved',
   'lockfile-integrity',
@@ -583,17 +584,19 @@ export const TEST_CHAIN = [
   'node scripts/test-srs.mjs',
   'node scripts/test-boot.mjs',
   'node scripts/test-game.mjs',
+  'node scripts/test-sw.mjs',
+  'node scripts/test-openings.mjs',
   'node scripts/check-workflow.mjs --self-test',
   'node scripts/leak-check.mjs --self-test',
 ];
 export const CHECK_SCRIPT = 'node scripts/check.mjs';
 
-// TODO(T11, T13): the `content` script (T11) and the `openings` script (T13)
-// do not exist yet, so nothing requires them. When each lands, add its rule
-// HERE, in checkPackage: package.json must hold that script, and the real
-// workflow must call it (the `scripts-called-by-name` rule in checkWorkflowText
-// then holds without the "when present" condition). Until then, deleting such
-// a script removes its requirement, so the lead reviews that change.
+// The `openings` script (T11) is required outright below: package.json must hold it exactly,
+// and the `scripts-called-by-name` rule in checkWorkflowText then makes the real workflow call
+// it. TODO(T13): the `content` script does not exist yet; when it lands, add its rule HERE the
+// same way. Until then, deleting a `content` script removes its requirement, so the lead
+// reviews that change.
+export const OPENINGS_SCRIPT = 'node scripts/test-openings.mjs';
 export function checkPackage(pkg) {
   const findings = [];
   const add = (rule, msg) => findings.push({ rule, msg });
@@ -605,6 +608,7 @@ export function checkPackage(pkg) {
   if (scripts.test !== TEST_CHAIN.join(' && ')) {
     add('test-script-chain', 'scripts.test must be exactly the listed test files joined by && (scripts/check-workflow.mjs, TEST_CHAIN)');
   }
+  if (scripts.openings !== OPENINGS_SCRIPT) add('openings-script', `scripts.openings must be exactly: ${OPENINGS_SCRIPT}`);
   if (scripts.check !== CHECK_SCRIPT) add('check-script', `scripts.check must be exactly: ${CHECK_SCRIPT}`);
   for (const k of Object.keys(scripts)) {
     if (/^(pre|post)(test|check|content|openings)(:.*)?$/.test(k)) add('script-hooks', `the script ${k} would run around a script the workflow calls`);

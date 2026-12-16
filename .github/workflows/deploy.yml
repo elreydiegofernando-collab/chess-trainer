@@ -41,6 +41,10 @@ jobs:
       - name: Run the tests
         run: npm test
 
+      # The opening list and the 16 practice lines (T11), called by name.
+      - name: Check the opening list and lines
+        run: npm run openings
+
       # No build step: site/ is served as is. This checks the offline file list,
       # the vendored files and the workflow itself.
       - name: Check the site files

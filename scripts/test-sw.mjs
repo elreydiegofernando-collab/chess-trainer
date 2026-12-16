@@ -465,6 +465,14 @@ await test('check: the real site/sw.js passes, and every site file is cached exc
   assert.ok(uncached.includes('sw.js'));
 });
 
+await test('check: a plain source note is not cached, but the opening list note (data/openings.SOURCE.md) is listed in sw.js, so leaving it out is a problem', () => {
+  for (const f of ['SOURCE.md', 'vendor/CHESSJS-SOURCE.md']) assert.ok(NOT_CACHED.test(f), f);
+  for (const f of ['data/openings.SOURCE.md', 'data/openings.json', 'data/notSOURCE.md', 'data/SOURCE.md.js', 'js/core/openings.js']) assert.equal(NOT_CACHED.test(f), false, f);
+  assert.ok(FILES.includes('data/openings.SOURCE.md'));
+  const p = problemsOf({ sw: swWithout("  'data/openings.SOURCE.md',\n") });
+  assert.ok(p.some((m) => /data\/openings\.SOURCE\.md is not in the sw\.js FILES list/.test(m)), p.join('\n'));
+});
+
 await test('check: a site file missing from the list is a problem (planted: js/ui/toast.js)', () => {
   const p = problemsOf({ sw: swWithout("  'js/ui/toast.js',\n") });
   assert.ok(p.some((m) => /js\/ui\/toast\.js is not in the sw\.js FILES list/.test(m)), p.join('\n'));

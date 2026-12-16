@@ -113,6 +113,9 @@ export const CASES = [
   c('commands: npm test twice', ['test-job-steps'], extraTestStep('npm test')),
   c('commands: the npm test step removed', ['test-job-steps'], swap('      - name: Run the tests\n        run: npm test\n\n', '')),
   c('commands: a content script the test job never calls', ['scripts-called-by-name'], withoutScriptSteps, ['content']),
+  c('commands: an openings script the test job never calls', ['scripts-called-by-name'], withoutScriptSteps, ['openings']),
+  c('commands: the openings step calls the script by another name', ['scripts-called-by-name', 'whole-line-command'], swap('run: npm run openings\n', 'run: node scripts/test-openings.mjs\n'), ['openings']),
+  c('commands: the openings step with || true', ['scripts-called-by-name', 'whole-line-command'], swap('run: npm run openings\n', 'run: npm run openings || true\n'), ['openings']),
 
   // Secrets and expressions.
   c('secrets: the word in a comment', ['no-secrets'], swap('permissions: {}\n', 'permissions: {}\n# uses secrets.EXAMPLE\n')),
@@ -190,6 +193,12 @@ export const PACKAGE_CASES = [
   { name: 'package: the self-test flag dropped', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('check-workflow.mjs --self-test', 'check-workflow.mjs'))) },
   { name: 'package: scripts.test is not text', expect: ['test-script-chain'], make: withScripts((s) => (s.test = ['node scripts/test-why.mjs'])) },
   { name: 'package: no scripts', expect: ['test-script-chain'], make: () => ({ name: 'x' }) },
+  { name: 'package: the openings script removed', expect: ['openings-script'], make: withScripts((s) => delete s.openings) },
+  { name: 'package: the openings script replaced by a command that always passes', expect: ['openings-script'], make: withScripts((s) => (s.openings = 'node scripts/test-openings.mjs || true')) },
+  { name: 'package: the openings script points at another file', expect: ['openings-script'], make: withScripts((s) => (s.openings = 'node scripts/test-other.mjs')) },
+  { name: 'package: test-openings.mjs removed from scripts.test', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-openings.mjs && ', ''))) },
+  { name: 'package: test-sw.mjs removed from scripts.test', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-sw.mjs && ', ''))) },
+  { name: 'package: test-sw.mjs and test-openings.mjs swapped', expect: ['test-script-chain'], make: withScripts((s) => (s.test = s.test.replace('node scripts/test-sw.mjs && node scripts/test-openings.mjs', 'node scripts/test-openings.mjs && node scripts/test-sw.mjs'))) },
   { name: 'package: scripts.check replaced', expect: ['check-script'], make: withScripts((s) => (s.check = 'node scripts/check.mjs || true')) },
   { name: 'package: a pretest script', expect: ['script-hooks'], make: withScripts((s) => (s.pretest = 'echo hi')) },
   { name: 'package: a posttest script', expect: ['script-hooks'], make: withScripts((s) => (s.posttest = 'echo hi')) },
