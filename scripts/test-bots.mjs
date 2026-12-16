@@ -44,7 +44,7 @@ const MIDDLE = 'r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - 
 // ---- 1. The roster ----
 const raw = JSON.parse(readFileSync(new URL('../site/data/bots.json', import.meta.url), 'utf8'));
 const APPROVED = [
-  [100, 'Pip', 'Quick', 'Greedy', 'pawn'], [200, 'Dot', 'Careful', 'Patient', 'pawn'], [300, 'Fizz', 'Bold', 'Quick', 'pawn'], [400, 'Wobble', 'Greedy', 'Bold', 'pawn'],
+  [100, 'Pip', 'Quick', 'Wild', 'pawn'], [200, 'Dot', 'Careful', 'Patient', 'pawn'], [300, 'Fizz', 'Bold', 'Quick', 'pawn'], [400, 'Wobble', 'Greedy', 'Bold', 'pawn'],
   [500, 'Nutmeg', 'Solid', 'Patient', 'knight'], [600, 'Tilly', 'Patient', 'Careful', 'knight'], [700, 'Jory', 'Quick', 'Tricky', 'knight'], [800, 'Biscuit', 'Bold', 'Greedy', 'knight'],
   [900, 'Clover', 'Careful', 'Solid', 'bishop'], [1000, 'Hazel', 'Tricky', 'Patient', 'bishop'], [1100, 'Rusty', 'Bold', 'Sharp', 'bishop'], [1200, 'Willa', 'Solid', 'Quick', 'bishop'],
   [1300, 'Maple', 'Patient', 'Solid', 'rook'], [1400, 'Otto', 'Greedy', 'Sharp', 'rook'], [1500, 'Zane', 'Quick', 'Tricky', 'rook'], [1600, 'Brisk', 'Quick', 'Bold', 'rook'],
@@ -94,7 +94,7 @@ check('tuned profiles start weaker at 400 than at 1300 (more mistakes, looser pi
 // ---- 2. "How it plays" ----
 const MISTAKE_WORDS = /\b(hang|hangs|hanging|hung|pin|pins|pinned|fork|forks|forked|skewer|skewers|mate|mates|checkmate|blunder|blunders|mistake|mistakes|miss|misses|missed|overlook|overlooks|drop|drops|trade|trades|slip|slips|error|errors|weak|weakness|discovered|loses|lose|leaves|leave|gives away|give away)\b/i;
 check('the word check catches a planted line', MISTAKE_WORDS.test('Likes to leave pieces hanging.') && MISTAKE_WORDS.test('Walks into a pin.') && !MISTAKE_WORDS.test('Likes to win material and sets small traps.'));
-check('there are 8 style words', Object.keys(roster.styleWords).length === 8);
+check('there are 9 style words', Object.keys(roster.styleWords).length === 9);
 const allWords = Object.entries(roster.styleWords).filter(([, phrase]) => MISTAKE_WORDS.test(phrase));
 check('no style phrase names a mistake kind', allWords.length === 0, allWords.map(([w]) => w).join(', '));
 const badHow = bots.filter((b) => MISTAKE_WORDS.test(b.how) || b.how !== howItPlays(b.styles, roster.styleWords));

@@ -9,7 +9,8 @@
     "Tricky": "sets small traps",
     "Greedy": "likes to win material",
     "Careful": "plays safe, simple moves",
-    "Sharp": "looks for tactics"
+    "Sharp": "looks for tactics",
+    "Wild": "plays almost any move"
   },
   "tiers": [
     {
@@ -77,9 +78,9 @@
       "name": "Pip",
       "styles": [
         "Quick",
-        "Greedy"
+        "Wild"
       ],
-      "how": "Moves fast and likes to win material.",
+      "how": "Moves fast and plays almost any move.",
       "tier": "starter",
       "kind": "random",
       "profile": {
