@@ -64,7 +64,7 @@
   pointer-events: none;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
-.ui-new .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.ui-new .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .ui-new .hint-line { display: none; }
 /* ==== end 2 ==== */
 

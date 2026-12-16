@@ -925,7 +925,7 @@ function reviewProgress(i, n) {
   reviewEl.innerHTML =
     '<div class="review-head">Reviewing your game…</div>' +
     `<div class="rv-bar" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${pct}%"></span></div>` +
-    `<div class="review-tip">Move ${i} of ${n}</div>`;
+    `<div class="review-tip">Move ${Math.min(i + 1, n)} of ${n}</div>`;
   if (reviewEl.classList.contains('hidden')) {
     reviewEl.classList.remove('hidden');
     reviewEl.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -1210,15 +1210,21 @@ function flashHint(msg) {
 // the panel is at the bottom of the page, off screen on a phone.
 let toastEl = null;
 let toastTimer = null;
-function showToast(msg) {
+// The live region is created empty at startup so screen readers already
+// watch it when the first message is set.
+function ensureToast() {
   if (!toastEl) {
     toastEl = document.createElement('div');
     toastEl.className = 'toast';
     toastEl.setAttribute('role', 'status');
     toastEl.setAttribute('aria-live', 'polite');
-    toastEl.addEventListener('click', () => toastEl.classList.remove('show'));
     document.body.appendChild(toastEl);
   }
+  return toastEl;
+}
+if (UI_NEW) ensureToast();
+function showToast(msg) {
+  ensureToast();
   if (toastTimer) clearTimeout(toastTimer);
   toastEl.textContent = msg;
   toastEl.classList.toggle('show', !!msg);
@@ -1285,7 +1291,19 @@ if (chkCct) chkCct.addEventListener('change', () => { cctOn = chkCct.checked; re
 const SETTINGS_KEY = 'chessTrainer.settings';
 function saveSettings() {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ mode, side: playerColor, diff: diffIndex, coach: coachMode, cct: cctOn }));
+    // Practice forces the opponent and side, and no engine forces pass and
+    // play. Those forced values are not the person's choice, so keep the
+    // saved ones.
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (_) {}
+    if (!old || typeof old !== 'object') old = {};
+    const next = { diff: diffIndex, coach: coachMode, cct: cctOn };
+    if (!practiceMode && hasEngine) { next.mode = mode; next.side = playerColor; }
+    else {
+      if (old.mode !== undefined) next.mode = old.mode;
+      if (old.side !== undefined) next.side = old.side;
+    }
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   } catch (_) {}
 }
 function restoreSettings() {
