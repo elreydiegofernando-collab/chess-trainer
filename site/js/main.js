@@ -195,6 +195,7 @@ function onView(entry, { how }) {
   if (entry.uid !== shownUid) {
     const def = SCREENS[entry.screen];
     shownUid = entry.uid;
+    for (const old of screenRoot.children) if (typeof old.teardown === 'function') old.teardown(); // a screen stops listening
     screenRoot.replaceChildren(def.render(entry.params));
     screenRoot.scrollTop = 0;
     shell.classList.toggle('no-tabs', Boolean(def.hideTabs));

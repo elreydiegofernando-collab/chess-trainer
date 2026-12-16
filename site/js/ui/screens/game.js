@@ -81,12 +81,17 @@ export function renderGame(ctx) {
   function renderNotice(v) {
     const cards = [];
     if (v.engine === 'loading') {
+      // No byte count on purpose: the engine cannot report one without a network call, which the rules forbid.
+      // The animated bar with the spec's words stays until T15 (the service worker).
       const bar = el('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Getting the chess engine ready' }, el('div', { class: 'bar-fill' }));
       cards.push(noticeCard('Getting the chess engine ready.', 'This takes a moment the first time. After this, the app works without internet.', null, null, bar));
     } else if (v.engine === 'offline') {
       cards.push(noticeCard('No internet', 'The first visit needs the internet, about 7 MB. Connect and try again.', 'Try again', () => session.retry()));
     } else if (v.engine === 'failed') {
       cards.push(noticeCard('The chess engine did not start.', 'Lessons still work. Games against bots need the engine.', 'Retry', () => session.retry()));
+    }
+    else if (v.engine === 'botFailed') {
+      cards.push(noticeCard('The bot could not make its move.', 'Your game is kept. Try again.', 'Retry', () => session.retry()));
     }
     if (v.saveProblem) {
       const [t, l] = SAVE_WORDS[v.saveProblem] || SAVE_OTHER;
@@ -131,7 +136,7 @@ export function renderGame(ctx) {
   function update() {
     const v = session.view();
     if (!v.rec) {
-      status.textContent = 'No game is open.';
+      if (status.textContent !== 'No game is open.') status.textContent = 'No game is open.';
       return;
     }
     const { rec, chess, bot } = v;
@@ -153,7 +158,8 @@ export function renderGame(ctx) {
       motion: motionOn(ctx.getSettings(), ctx.win),
       label: 'Chess board, you play ' + (rec.side === 'w' ? 'White' : 'Black') + ' against ' + bot.name,
     });
-    status.textContent = statusText({ rec, outcome: v.outcome, check: inCheck, thinking: v.thinking, botName: bot.name, engine: v.engine });
+    const words = statusText({ rec, outcome: v.outcome, check: inCheck, thinking: v.thinking, botName: bot.name, engine: v.engine });
+    if (status.textContent !== words) status.textContent = words;
     unrated.hidden = rec.rated;
     const taken = capturedPieces(chess);
     const mine = rec.side;
@@ -196,7 +202,9 @@ export function renderGame(ctx) {
     update();
   }
 
-  // The page replaces this screen when he leaves it: stop listening once it has been on the page and is gone.
+  // Stop listening when the screen is gone: the router calls root.teardown() when it replaces the screen, and a
+  // session event that finds the root off the page unsubscribes too (attached or not).
+  // (An event before the screen is first put on the page, such as the bot starting, is not a sign it is gone.)
   let attached = false;
   const stop = session.subscribe(() => {
     if (root.isConnected) attached = true;
@@ -206,6 +214,7 @@ export function renderGame(ctx) {
     }
     update();
   });
+  root.teardown = stop;
   update();
   // The bot moves here if it is its turn (a new game with him as Black, or a game that was open when the page closed).
   session.ensureBotMove();

@@ -385,11 +385,54 @@ await test('a save that fails halfway: the game goes on in memory, the problem s
   assert.equal(s.view().saveProblem, 'full');
   assert.deepEqual(seen, ['full']);
   assert.equal(store.read('v2.game').value.moves.length, 0); // the old copy is still what was stored
+  await s.ensureBotMove(); // the bot finishes while saves still fail
+  assert.deepEqual(s.view().rec.moves.slice(0, 1), ['e2e4']); // his move was not dropped for the older stored copy
+  assert.equal(s.view().rec.moves.length, 2); // and the bot replied
+  assert.equal(s.view().rec.pending, 'me');
+  assert.equal(s.view().saveProblem, 'full'); // the notice stays until a save works
   failing = false;
   await s.retry();
   assert.equal(s.view().saveProblem, null);
   assert.equal(store.read('v2.game').value.moves[0], 'e2e4');
+  assert.equal(store.read('v2.game').value.moves.length, 2);
   assert.ok(backend.ops.length > 0);
+});
+
+await test('a random bot that throws is not blamed on the engine', async () => {
+  const { store } = makeStore();
+  const boom = async () => { throw new Error('boom'); };
+  const s = session(store, { chooseMove: boom });
+  s.start({ botId: 'b0100', side: 'black' });
+  await s.ensureBotMove();
+  assert.equal(s.view().engine, 'botFailed');
+  assert.equal(s.view().rec.moves.length, 0);
+});
+
+await test('a bot that finishes late: a stored game with more moves, other moves or another id wins; one with fewer does not', async () => {
+  const cases = [
+    { name: 'more moves', mk: (r) => ({ ...r, moves: ['e2e4', 'e7e5', 'g1f3'], grades: [null, null, null], events: [], replyMs: [0, 0, 0], pending: 'bot' }), wins: true },
+    { name: 'same count, other moves', mk: (r) => ({ ...r, moves: ['d2d4'], pending: 'bot' }), wins: true },
+    { name: 'another game id', mk: (r) => ({ ...r, id: 'other' }), wins: true },
+    { name: 'fewer moves (our own failed save)', mk: (r) => ({ ...r, moves: [], grades: [], events: [], replyMs: [], pending: 'me' }), wins: false },
+  ];
+  for (const c of cases) {
+    const { store } = makeStore();
+    // his move made, the bot search held, another tab writes, then the bot finishes
+    const { store: st2 } = makeStore();
+    let release;
+    const hold = new Promise((r) => { release = r; });
+    const slow = async (bot, o) => { await hold; return scripted()(bot, o); };
+    const s2 = session(st2, { chooseMove: slow });
+    s2.start({ botId: 'b0400', side: 'white' });
+    s2.move('e2e4');
+    const base = st2.read('v2.game').value;
+    st2.write('v2.game', c.mk(base));
+    release();
+    await s2.ensureBotMove();
+    const n = s2.view().rec.moves.length;
+    if (c.wins) assert.notEqual(n, 2, c.name + ': the bot must not add its move on top of a game that moved on');
+    else assert.equal(n, 2, c.name + ': the bot replies');
+  }
 });
 
 // ---------------------------------------------------------------- finishing and the rating
@@ -914,6 +957,10 @@ await test('game screen: a failed save shows "Could not save." with Try again, a
   const text = byClass(root, 'game-notice')[0].textContent;
   assert.match(text, /Could not save\./);
   assert.match(text, /Your last change was not kept\./);
+  await s.ensureBotMove(); // the bot's run reaches its check while saves still fail
+  assert.equal(s.view().rec.moves[0], 'e2e4'); // his move survives
+  assert.equal(s.view().rec.moves.length, 2);
+  assert.match(byClass(root, 'game-notice')[0].textContent, /Could not save\./);
   failing = false;
   byText(root, 'Try again')[0].click();
   await new Promise((r) => setTimeout(r, 0));
@@ -925,12 +972,42 @@ await test('game screen: leaving the screen stops it listening (the bot still fi
   const { store } = makeStore();
   store.write('v2.game', rec400('b'));
   const { s, ctx } = gameScreen(store);
+  let subs = 0;
+  let unsubs = 0;
+  const realSub = s.subscribe;
+  s.subscribe = (fn) => {
+    subs++;
+    const off = realSub(fn);
+    return () => { unsubs++; return off(); };
+  };
   s.open();
   const root = mount(renderGame(ctx));
-  body.replaceChildren(); // the screen is replaced
+  assert.equal(subs, 1);
+  assert.equal(typeof root.teardown, 'function');
+  body.replaceChildren(); // the screen is replaced, before any event after it was on the page
+  root.teardown(); // what the router does when it replaces the screen
+  assert.equal(unsubs, 1);
   await s.ensureBotMove();
   assert.equal(s.view().rec.moves.length, 1); // the move was made and saved
   assert.equal(store.read('v2.game').value.moves.length, 1);
+  assert.equal(root.isConnected, false);
+  assert.equal(unsubs, 1); // no second unsubscribe, and no redraw after leaving
+});
+
+await test('game screen: an event that finds the screen gone after it was shown also unsubscribes', async () => {
+  const { store } = makeStore();
+  const { s, ctx } = gameScreen(store);
+  s.start({ botId: 'b0400', side: 'white' });
+  let unsubs = 0;
+  const realSub = s.subscribe;
+  s.subscribe = (fn) => { const off = realSub(fn); return () => { unsubs++; return off(); }; };
+  const root = mount(renderGame(ctx));
+  sqEl(root, 'e2').click(); sqEl(root, 'e4').click(); // events while the screen is on the page
+  await s.ensureBotMove();
+  assert.equal(unsubs, 0);
+  body.replaceChildren();
+  s.view().rec && s.start({ botId: 'b0400', side: 'white' }); // an event after it left
+  assert.equal(unsubs, 1);
   assert.equal(root.isConnected, false);
 });
 

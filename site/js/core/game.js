@@ -306,12 +306,17 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
         emit('engine', { state: 'loading' });
       }
       if (bot.kind !== 'random' && engine && engine.ready) await engine.ready();
-      if (bot.kind !== 'random') everLoaded = true;
+      if (bot.kind !== 'random') { everLoaded = true; engineState = 'ready'; }
       pick = await chooseMove(bot, { fen: chess.fen(), seed: rec.seed, ply: startedPly, engine });
       engineState = 'ready';
     } catch (_) {
-      engineState = engineProblem(everLoaded, online());
-      emit('engine', { state: engineState });
+      if (bot.kind === 'random') {
+        engineState = 'botFailed'; // the engine was never involved: a different message
+        emit('engine', { state: engineState });
+      } else {
+        engineState = engineProblem(everLoaded, online());
+        emit('engine', { state: engineState });
+      }
       busy = false;
       botRun = null;
       emit('state', {});
@@ -321,10 +326,16 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
       if (!pick) return; // no legal move: the game is over already
       const remaining = bot.minReplyMs - (now() - t0);
       if (remaining > 0) await wait(remaining);
-      // A game that moved on while the bot thought (a second tab, a new game) wins.
+      // A game that moved on while the bot thought (a second tab, a new game) wins. "Moved on" means the stored
+      // game is a different game, or holds more moves, or the same count with different moves. Fewer moves
+      // is never "newer": it is the old copy left behind by a failed save of our own move, so while a save
+      // problem is set the stored game is not compared by moves at all.
       const stored = store.read('v2.game');
-      if (!rec || rec.id !== gameId || (stored.status === 'ok' && stored.value.moves.length !== startedPly)) {
-        if (stored.status === 'ok' && stored.value.id === gameId) adopt(stored.value);
+      const sv = stored.status === 'ok' ? stored.value : null;
+      const movedOn = !rec || rec.id !== gameId || (sv && (sv.id !== gameId
+        || (!saveProblem && (sv.moves.length > startedPly || (sv.moves.length === startedPly && sv.moves.some((u, i) => u !== rec.moves[i]))))));
+      if (movedOn) {
+        if (sv && sv.id === gameId && rec && rec.id === gameId) adopt(sv);
         return;
       }
       const made = playMove(rec, pick.uci, { now: now(), by: 'bot', ms: now() - t0, capped: pick.capped });
