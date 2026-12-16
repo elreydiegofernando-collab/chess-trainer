@@ -777,10 +777,10 @@ function selfTest(part, parts) {
         const sha = c.sh('rev-parse', 'HEAD:site/data.bin');
         fs.rmSync(path.join(c.repo, '.git', 'objects', sha.slice(0, 2), sha.slice(2)));
       },
-      expect: [
-        ['commit-unreadable', /data\.bin object is missing/],
-        ['commit-unreadable', /content/], // git cannot read the blob for the diff either
-      ],
+      // Older git prints two findings (the object and the diff content), newer git
+      // only one. At least one must be printed, and nothing of any other kind.
+      expect: [],
+      expectAny: [['commit-unreadable', /data\.bin object is missing|content/]],
     },
     {
       name: 'a submodule entry (gitlink) is a finding, not a missing object',
@@ -1048,9 +1048,42 @@ function selfTest(part, parts) {
     },
   ];
 
+  // Judges one case against the findings it got. expect: every entry required.
+  // expectAny: optional entries, but at least one finding must match one of them.
+  // Any finding that matches neither list is a problem.
+  const judge = (tc, got) => {
+    const any = tc.expectAny || [];
+    const hit = (f, [cls, re]) => f.cls === cls && re.test(f.where);
+    const problems = [];
+    for (const [cls, re] of tc.expect) {
+      if (!got.some((f) => hit(f, [cls, re]))) problems.push(`expected ${cls} was not printed`);
+    }
+    if (any.length && !got.some((f) => any.some((e) => hit(f, e)))) problems.push(`none of the expected ${any.map((e) => e[0]).join('/')} findings was printed`);
+    for (const f of got) {
+      if (!tc.expect.some((e) => hit(f, e)) && !any.some((e) => hit(f, e))) problems.push(`unexpected ${f.cls} | ${f.where}`);
+    }
+    return problems;
+  };
+
   let failed = 0;
   let ran = 0;
   try {
+    // Self-test of the self-test: the optional-finding rule must still fail when it should.
+    const probe = { expect: [], expectAny: [['commit-unreadable', /data\.bin object is missing|content/]] };
+    const f = (cls, where) => ({ cls, where });
+    const probes = [
+      ['one commit-unreadable finding passes', [f('commit-unreadable', 'data.bin object is missing')], true],
+      ['two commit-unreadable findings pass', [f('commit-unreadable', 'data.bin object is missing'), f('commit-unreadable', 'content')], true],
+      ['zero findings fail', [], false],
+      ['a finding of another kind alone fails', [f('gitlink', 'vendor-sub')], false],
+      ['an extra finding of another kind fails', [f('commit-unreadable', 'content'), f('gitlink', 'x')], false],
+    ];
+    for (const [label, findings, shouldPass] of probes) {
+      if ((judge(probe, findings).length === 0) !== shouldPass) {
+        failed++;
+        console.log(`FAIL self-test of the self-test: ${label}`);
+      }
+    }
     for (const [index, tc] of cases.entries()) {
       if (index % parts !== part) continue;
       ran++;
@@ -1063,16 +1096,11 @@ function selfTest(part, parts) {
         continue;
       }
       const got = result.findings;
-      const problems = [];
-      for (const [cls, re] of tc.expect) {
-        if (!got.some((f) => f.cls === cls && re.test(f.where))) problems.push(`expected ${cls} was not printed`);
-      }
-      for (const f of got) {
-        if (!tc.expect.some(([cls, re]) => f.cls === cls && re.test(f.where))) problems.push(`unexpected ${f.cls} | ${f.where}`);
-      }
+      const problems = judge(tc, got);
       if (problems.length) {
         failed++;
-        console.log(`FAIL ${tc.name}: ${problems.join('; ')}`);
+        const gotText = got.length ? got.map((f) => `${f.cls} | ${f.where}`).join('; ') : '0 findings';
+        console.log(`FAIL ${tc.name}: ${problems.join('; ')} (got: ${gotText})`);
       } else {
         const why = got.length ? got.map((f) => `${f.cls} | ${f.where}`).join('; ') : '0 findings';
         console.log(`ok   ${tc.name}: ${why}`);
