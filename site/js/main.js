@@ -11,6 +11,7 @@ import { createRouter } from './ui/router.js';
 import { TABS, createTabbar } from './ui/tabbar.js';
 import { createSheetHost } from './ui/sheet.js';
 import { createToast } from './ui/toast.js';
+import { createUpdateBanner } from './ui/update-banner.js';
 import { applyAppearance, startAppearance } from './ui/appearance.js';
 import { buildSettings } from './ui/settings-sheet.js';
 import { loadBots, chooseMove } from './core/bots.js';
@@ -26,6 +27,8 @@ const tabbarRoot = byId('tabbar');
 const screenRoot = byId('screen');
 
 const toast = createToast({ root: byId('toast-root') });
+// "Update available": shown only on a tab's first screen (see onView).
+const updateBanner = createUpdateBanner({ root: byId('update-root'), getApi: () => window.chessTrainerUpdate });
 
 // ---- settings: the one key this ticket reads and writes ----
 let store = null;
@@ -205,6 +208,7 @@ function onView(entry, { how }) {
       if (h) h.focus();
     }
   }
+  updateBanner.setFirstScreen(entry.screen === rootOf(entry.tab) && !entry.sheet);
   if (entry.sheet && !sheets.isOpen()) sheets.show(SHEETS[entry.sheet.id], entry.sheet.params);
   else if (!entry.sheet && sheets.isOpen()) sheets.hide();
 }

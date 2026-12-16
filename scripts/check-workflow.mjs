@@ -583,6 +583,7 @@ export const TEST_CHAIN = [
   'node scripts/test-srs.mjs',
   'node scripts/test-boot.mjs',
   'node scripts/test-game.mjs',
+  'node scripts/test-sw.mjs',
   'node scripts/check-workflow.mjs --self-test',
   'node scripts/leak-check.mjs --self-test',
 ];

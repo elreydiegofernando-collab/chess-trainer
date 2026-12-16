@@ -2,7 +2,10 @@
 //  - every file listed in site/sw.js exists,
 //  - every file the app loads is listed (so it also works offline),
 //  - every file index.html and the manifest point to exists,
-//  - sw.js still has the VERSION line the deploy workflow stamps.
+//  - sw.js still has the VERSION line the deploy workflow stamps, scoped cache names,
+//    the engine cache named for the stockfish version, and no skipWaiting on install
+//    (scripts/lib/sw-rules.mjs; a site/sw.js equal to tools/kill-switch/sw.js skips only
+//    the cache list and the cache names),
 //  - the vendored engine and chess.js files match the checksums in their notes,
 //  - the license files are present,
 //  - index.html says noindex and sw.js does not cache itself,
@@ -18,6 +21,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSupplyChain, checkWorkflowDir, chessJsFilesStatus } from './check-workflow.mjs';
 import { checkSiteHtml, checkJs } from './lib/page-rules.mjs';
+import { checkServiceWorker } from './lib/sw-rules.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
 const ROOT = resolve(SITE, '..');
@@ -33,26 +37,23 @@ function walk(dir) {
   return out;
 }
 
-// Files the browser never needs at run time: the service worker itself,
-// robots.txt, and the license and source notes kept next to vendored files.
-const NOT_CACHED = /^(sw\.js|robots\.txt)$|(^|\/)(Copying\.txt|OFL\.txt|SOURCE\.md|CHESSJS-SOURCE\.md|chess\.js\.LICENSE\.txt)$/;
-
-const sw = readFileSync(join(SITE, 'sw.js'), 'utf8');
-if (!/^const VERSION = 'dev';$/m.test(sw)) problems.push("sw.js: missing the line `const VERSION = 'dev';` that the deploy workflow stamps");
-const listMatch = sw.match(/const FILES = \[([\s\S]*?)\];/);
-if (!listMatch) problems.push('sw.js: FILES list not found');
-const listed = listMatch ? [...listMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
-
-for (const f of listed) {
-  if (f === './') continue;
-  if (!existsSync(join(SITE, f))) problems.push(`sw.js lists ${f}, which does not exist`);
-}
-if (listed.some((f) => f === 'sw.js' || f.endsWith('/sw.js'))) problems.push('sw.js lists itself in FILES (the service worker must not cache itself)');
-const listedSet = new Set(listed);
-for (const f of walk(SITE)) {
-  if (NOT_CACHED.test(f)) continue;
-  if (!listedSet.has(f)) problems.push(`${f} is not in the sw.js FILES list (it would not work offline)`);
-}
+// The service worker: the VERSION line, the cache list and the cache names (scripts/lib/sw-rules.mjs).
+// A site/sw.js that is byte for byte the kill switch (tools/kill-switch/sw.js) skips only the cache list
+// and the cache names (PLAN 2.5); every other check below still runs.
+const swBytes = readFileSync(join(SITE, 'sw.js'));
+const killSwitchFile = join(ROOT, 'tools', 'kill-switch', 'sw.js');
+const stockfishVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).devDependencies.stockfish;
+const swResult = checkServiceWorker({
+  sw: swBytes.toString('utf8'),
+  swBytes,
+  killSwitch: existsSync(killSwitchFile) ? readFileSync(killSwitchFile) : null,
+  siteFiles: walk(SITE),
+  exists: (f) => existsSync(join(SITE, f)),
+  engineVersion: stockfishVersion,
+});
+for (const msg of swResult.problems) problems.push(msg);
+const listed = swResult.listed;
+if (swResult.isKillSwitch) console.log('note: site/sw.js is the kill switch; the cache list and cache name checks were skipped.');
 
 // Local references in index.html and the manifest.
 const html = readFileSync(join(SITE, 'index.html'), 'utf8');

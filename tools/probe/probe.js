@@ -9,18 +9,29 @@
 // Reports nodes per second at 10 set positions and the time for depth 10, 12
 // and 14, then the engine's own UCI_Elo range. Numbers only: it writes to the
 // page with textContent and never sends anything out.
-import { ENGINE_CANDIDATES } from './engine-paths.js';
+import { ENGINE_CANDIDATES, pickImportError } from './engine-paths.js';
 
+// True when the path answers 404 (the file is simply not in this layout).
+async function isNotFound(path) {
+  try {
+    const r = await fetch(new URL(path, import.meta.url), { method: 'HEAD' });
+    return r.status === 404;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Tries each path and keeps every import error; shows the first one that is not a not-found.
 async function loadEngine() {
-  let lastError = null;
+  const items = [];
   for (const path of ENGINE_CANDIDATES) {
     try {
       return (await import(path)).engine;
     } catch (e) {
-      lastError = e;
+      items.push({ error: e, notFound: await isNotFound(path) });
     }
   }
-  throw lastError || new Error('The engine file was not found');
+  throw pickImportError(items);
 }
 
 // The same 10 positions as scripts/engine-probe.mjs (keep the two lists equal).

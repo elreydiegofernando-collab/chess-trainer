@@ -214,6 +214,23 @@
   }
 }
 
+/* ---- update banner: under the header, on a tab's first screen only ---- */
+.update-root {
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  top: calc(env(safe-area-inset-top, 0px) + var(--sp-3));
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.update-banner {
+  pointer-events: auto;
+  max-width: 560px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
 /* ---- reduced motion: sheets fade in 100 ms, toasts just appear, nothing slides ---- */
 @media (prefers-reduced-motion: reduce) {
   .sheet {

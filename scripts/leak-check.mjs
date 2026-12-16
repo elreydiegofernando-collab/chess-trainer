@@ -18,9 +18,10 @@
 //   - the identity is not the allowed handle and noreply address, or does not
 //     come from the repo's own .git/config,
 //   - the origin fetch or push URL holds a user or a token,
-//   - any image, PDF or ZIP file is added or changed outside site/icons/ (by
-//     extension or by the first bytes of the file); site/icons/ is matched
-//     case-sensitively,
+//   - any image, PDF, ZIP, gzip, 7z, RAR or old Office file is added or changed
+//     outside site/icons/ (by extension or by the first bytes of the file);
+//     site/icons/ is matched case-sensitively,
+//   - a symbolic link (mode 120000) is added or changed anywhere,
 //   - a file is added or changed under site/icons/ that is not one of the
 //     listed icons (exact path) with its listed SHA-256 (ICON_LIST),
 //   - a gitlink (a submodule entry, mode 160000) is added or changed,
@@ -126,6 +127,10 @@ function looksLikeImage(head) {
   if (head.length >= 2 && h(0x42, 0x4d)) return true; // BMP ("BM")
   if (head.length >= 4 && h(0x25, 0x50, 0x44, 0x46)) return true; // PDF (%PDF)
   if (head.length >= 4 && h(0x38, 0x42, 0x50, 0x53)) return true; // PSD (8BPS)
+  if (head.length >= 2 && h(0x1f, 0x8b)) return true; // gzip
+  if (head.length >= 6 && h(0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c)) return true; // 7z
+  if (head.length >= 6 && h(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07)) return true; // RAR (Rar!, versions 4 and 5)
+  if (head.length >= 8 && h(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return true; // old Office (.doc, .xls, .ppt)
   if (head.length >= 4 && h(0x50, 0x4b, 0x03, 0x04)) return true; // ZIP (PK\x03\x04), also Office files
   return false;
 }
@@ -325,6 +330,10 @@ export function runCheck(repo, opts = {}) {
                   add('gitlink', `commit ${short} ${label}`);
                   continue;
                 }
+                if (newMode === '120000') {
+                  // A symbolic link can point outside the repository: the project has none.
+                  add('symlink', `commit ${short} ${label}`);
+                }
                 if (IMAGE_EXT.test(p) && !inIcons) add('image-outside-icons', `commit ${short} ${label}`);
                 if (inIcons) {
                   // Only the exact listed icons, with their exact bytes.
@@ -484,6 +493,10 @@ function selfTest(part, parts) {
   const PDF = Buffer.from('%PDF-1.7\n', 'latin1');
   const PSD = Buffer.from([0x38, 0x42, 0x50, 0x53, 0x00, 0x01]);
   const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+  const GZIP = Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00]);
+  const SEVENZ = Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0x00, 0x04]);
+  const RAR = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00, 0xcf]);
+  const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00]);
   // The self-test's own made-up icon list: one name and the hash of PNG.
   const TEST_ICONS = { 'site/icons/ok.png': createHash('sha256').update(PNG).digest('hex') };
   const FTYP = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypheic', 'latin1'), Buffer.from([0x00, 0x00, 0x00, 0x00])]);
@@ -845,6 +858,60 @@ function selfTest(part, parts) {
         c.commit('Add a file');
       },
       expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a gzip file renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', GZIP);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a 7z archive renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', SEVENZ);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a RAR archive renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', RAR);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'an old Office file (.doc) renamed to .bin',
+      setup: (c) => {
+        c.write('site/data.bin', OLE);
+        c.commit('Add a file');
+      },
+      expect: [['image-outside-icons', /data\.bin/]],
+    },
+    {
+      name: 'a new symbolic link (mode 120000) is a finding',
+      setup: (c) => {
+        c.write('target.txt', 'made-up link target');
+        const blob = c.sh('hash-object', '-w', 'target.txt');
+        c.sh('update-index', '--add', '--cacheinfo', `120000,${blob},site/link-to-target`);
+        c.sh('commit', '-q', '-m', 'Add a link');
+      },
+      expect: [['symlink', /site\/link-to-target/]],
+    },
+    {
+      name: 'a regular file changed into a symbolic link is a finding',
+      setup: (c) => {
+        c.write('site/app.js', 'x\n');
+        c.commit('Add a file');
+        c.write('target.txt', 'made-up link target');
+        const blob = c.sh('hash-object', '-w', 'target.txt');
+        c.sh('update-index', '--cacheinfo', `120000,${blob},site/app.js`);
+        c.sh('commit', '-q', '-m', 'Turn it into a link');
+      },
+      expect: [['symlink', /site\/app\.js/]],
     },
     {
       name: 'a real icon under its listed name passes (the real list)',
