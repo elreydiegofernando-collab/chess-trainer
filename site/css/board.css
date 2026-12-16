@@ -1,0 +1,330 @@
+/* Board and game screen (T09). Marks and colors come from the palette roles in tokens.css
+   (SCREEN-SPEC 2.2); sizes from spec P4. Nothing here draws a color that is not a named role. */
+
+@font-face {
+  font-family: "Chess Glyphs";
+  src: url("../vendor/fonts/noto-sans-symbols-2-chess.woff2") format("woff2");
+  font-display: block;
+}
+
+/* ---- chip (14 bold, the closed list) ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--sp-3);
+  border: 2px solid currentColor;
+  border-radius: 14px;
+  font: 700 var(--fs-label) / 1 var(--font);
+  white-space: nowrap;
+}
+.chip.neu {
+  color: var(--neu);
+  background: var(--neu-bg);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.card .chip {
+  align-self: flex-start;
+}
+
+/* ---- game screen layout ---- */
+.game {
+  gap: var(--sp-2);
+}
+.game-head {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.game-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 700 var(--fs-body) / 1.2 var(--font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.game-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.strip {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+.strip .cap {
+  margin-left: auto;
+  display: flex;
+}
+.strip .cap .pc {
+  position: static;
+  display: block;
+  inset: auto;
+  font-size: 22px;
+  line-height: 1;
+}
+.bwrap {
+  width: 100%;
+  max-width: 560px;
+}
+
+/* ---- the board ---- */
+.board {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: 8px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.sq {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sq.l {
+  background: var(--sq-l);
+}
+.sq.d {
+  background: var(--sq-d);
+}
+.sq:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  z-index: 3;
+}
+
+/* pieces: the six filled glyphs for both colors, with an outline (white pieces get a dark one) */
+.pc {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chess Glyphs", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+  font-size: 10.5cqw;
+  line-height: 1;
+  font-variant-emoji: text;
+  pointer-events: none;
+}
+.pc.w {
+  color: var(--pw);
+  text-shadow: -1px -1px 0 var(--pw-line), 1px -1px 0 var(--pw-line), -1px 1px 0 var(--pw-line), 1px 1px 0 var(--pw-line), 0 0 2px var(--pw-line);
+}
+.pc.k {
+  color: var(--pb);
+  text-shadow: -0.5px -0.5px 0 var(--pb-line), 0.5px -0.5px 0 var(--pb-line), -0.5px 0.5px 0 var(--pb-line), 0.5px 0.5px 0 var(--pb-line);
+}
+.pc.slide {
+  z-index: 2;
+  animation: piece-slide 180ms ease-out;
+}
+@keyframes piece-slide {
+  from {
+    transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%));
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* coordinates: a to h along the bottom row, 1 to 8 down the left column; full strength, 14 bold */
+.coord {
+  position: absolute;
+  font: 700 var(--fs-label) / 1 var(--font);
+  pointer-events: none;
+  z-index: 1;
+}
+.coord.rk {
+  left: 3px;
+  top: 3px;
+}
+.coord.fl {
+  right: 3px;
+  bottom: 2px;
+}
+.sq.l .coord {
+  color: var(--c-l);
+}
+.sq.d .coord {
+  color: var(--c-d);
+}
+
+/* marks: last move (thin double ring), check (dashed ring), picked (thick double ring, dark edge outside) */
+.sq.last {
+  box-shadow: inset 0 0 0 3px var(--ringA), inset 0 0 0 5px var(--ringB);
+}
+.sq.check {
+  outline: 3px dashed var(--ringA);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 6px var(--ringB);
+}
+.sq.pick {
+  box-shadow: inset 0 0 0 4px var(--ringA), inset 0 0 0 7px var(--ringB);
+}
+
+/* move dots (a ring on a capture): about 65 percent on the dark squares and 45 percent on the light ones,
+   so a dot reads on both and does not shout on the pale squares. The dark theme flips the dot on the dark
+   squares to the light ring color, which is the one that reaches 3 to 1 there. */
+.sq.dot::after,
+.sq.hit::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+  box-sizing: border-box;
+  opacity: 0.45;
+}
+.sq.d.dot::after,
+.sq.d.hit::after {
+  opacity: 0.65;
+}
+.sq.dot::after {
+  width: 30%;
+  height: 30%;
+  margin: -15% 0 0 -15%;
+  background: var(--ringA);
+  border: 3px solid var(--ringB);
+}
+.sq.hit::after {
+  width: 90%;
+  height: 90%;
+  margin: -45% 0 0 -45%;
+  background: transparent;
+  border: 5px solid var(--ringA);
+  box-shadow: 0 0 0 2px var(--ringB);
+}
+.theme-dark .sq.d.dot::after {
+  background: var(--ringB);
+  border-color: var(--ringA);
+}
+.theme-dark .sq.d.hit::after {
+  border-color: var(--ringB);
+  box-shadow: 0 0 0 2px var(--ringA);
+}
+
+/* ---- notices, the result card, the loading bar ---- */
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 40%;
+  border-radius: 4px;
+  background: var(--accent);
+  animation: bar-run 1.4s ease-in-out infinite;
+}
+@keyframes bar-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* ---- promotion picker ---- */
+.promo-row {
+  display: flex;
+  gap: var(--sp-3);
+  justify-content: center;
+  padding: var(--sp-3) 0;
+}
+.promo-btn {
+  width: 72px;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.promo-btn .pc {
+  position: static;
+  display: block;
+  font-size: 40px;
+}
+.promo-word {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* ---- laptop: the board on the left, the notices and result on the right ---- */
+@media (min-width: 900px) {
+  .game.page {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(260px, 1fr);
+    column-gap: var(--sp-5);
+    align-items: start;
+  }
+  .game-head {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc.slide {
+    animation: none;
+  }
+  .bar-fill {
+    animation: none;
+    width: 100%;
+  }
+}

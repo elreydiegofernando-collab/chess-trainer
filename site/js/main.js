@@ -13,6 +13,12 @@ import { createSheetHost } from './ui/sheet.js';
 import { createToast } from './ui/toast.js';
 import { applyAppearance, startAppearance } from './ui/appearance.js';
 import { buildSettings } from './ui/settings-sheet.js';
+import { loadBots, chooseMove } from './core/bots.js';
+import { engine } from './engine.js';
+import { createSession } from './core/game.js';
+import { renderGame } from './ui/screens/game.js';
+import { renderPlayTemp } from './ui/screens/play-temp.js';
+import { buildPromotion, PROMOTION_TITLE } from './ui/promotion.js';
 
 const byId = (id) => document.getElementById(id);
 const shell = byId('shell');
@@ -28,7 +34,8 @@ try {
     backend: window.localStorage,
     pathname: location.pathname,
     onEvent: (ev) => {
-      if (ev && ev.type === 'saveFailed') toast.show('Could not save your settings.');
+      // A failed save of the game is shown by the game screen, with its own Try again.
+      if (ev && ev.type === 'saveFailed' && ev.key === 'v2.settings') toast.show('Could not save your settings.');
     },
   });
 } catch (_) {
@@ -37,7 +44,7 @@ try {
 // A good read is applied. Any other result leaves the classes boot.js set (see startAppearance).
 let settings = startAppearance(document.documentElement, store ? store.read('v2.settings') : null, defaultSettings());
 
-const SETTING_KEYS = ['theme', 'textSize'];
+const SETTING_KEYS = ['theme', 'textSize', 'lastSide'];
 function setSetting(key, value) {
   if (!SETTING_KEYS.includes(key)) return;
   settings = { ...settings, [key]: value };
@@ -48,6 +55,21 @@ function setSetting(key, value) {
   }
   store.write('v2.settings', settings);
 }
+
+// ---- bots and the game session ----
+let bots = null;
+try {
+  bots = await loadBots();
+} catch (_) {
+  bots = null; // the Play screen says the list is not available
+}
+const session = store && bots ? createSession({ store, bots, chooseMove, engine, online: () => navigator.onLine !== false }) : null;
+const sheetActions = { promote: null }; // the game screen sets this while a promotion sheet is open
+const readRating = () => {
+  if (!store) return null;
+  const r = store.read('v2');
+  return r.status === 'ok' ? r.value.progress.rating : null;
+};
 
 // ---- screens and sheets ----
 const ROOT_SCREEN = { play: 'play-home', training: 'training-home', lessons: 'lessons-home' };
@@ -97,14 +119,63 @@ function placeholderSample() {
   );
 }
 
+function renderGameScreen() {
+  return renderGame({
+    session,
+    getSettings: () => settings,
+    getEstimate: () => {
+      const r = readRating();
+      return r ? Math.round(r.value) : null;
+    },
+    back: () => router.back(),
+    openPromotion: (color, onPick) => {
+      sheetActions.promote = onPick;
+      router.openSheet('promotion', { color });
+    },
+    win: window,
+  });
+}
+
+function renderPlay() {
+  return renderPlayTemp({
+    titleBar,
+    session,
+    bots,
+    getSettings: () => settings,
+    setSetting,
+    getRating: readRating,
+    openGame: () => router.push('game', {}),
+    startGame: (side) => {
+      session.start({ botId: 'b0400', side });
+      router.push('game', {});
+    },
+  });
+}
+
 const SCREENS = {
-  'play-home': { render: () => placeholderHome('play') },
+  'play-home': { render: renderPlay },
+  game: { render: renderGameScreen, hideTabs: true },
   'training-home': { render: () => placeholderHome('training') },
   'lessons-home': { render: () => placeholderHome('lessons') },
   sample: { render: placeholderSample, hideTabs: true },
 };
 
 const SHEETS = {
+  promotion: {
+    title: PROMOTION_TITLE,
+    build: (body, params) => {
+      const color = params.color === 'b' ? 'b' : 'w';
+      buildPromotion(body, {
+        color,
+        onPick: (type) => {
+          const act = sheetActions.promote;
+          sheetActions.promote = null;
+          router.back(); // closes the sheet; the screen stays
+          if (act) act(type);
+        },
+      });
+    },
+  },
   settings: {
     title: 'Settings',
     build: (body) => buildSettings(body, { getSettings: () => settings, setSetting }),
@@ -133,9 +204,21 @@ function onView(entry, { how }) {
       if (h) h.focus();
     }
   }
-  if (entry.sheet && !sheets.isOpen()) sheets.show(SHEETS[entry.sheet.id]);
+  if (entry.sheet && !sheets.isOpen()) sheets.show(SHEETS[entry.sheet.id], entry.sheet.params);
   else if (!entry.sheet && sheets.isOpen()) sheets.hide();
 }
 
 const router = createRouter({ win: window, rootOf, onView });
 router.start('play');
+
+// A game that was open when the page closed comes back on its screen; if it was the bot's turn the
+// screen asks for the bot's move, once (the session guards that).
+if (session) {
+  const open = session.open();
+  if (open.status === 'ok') {
+    router.push('game', {});
+    if (!open.over) toast.show('Back in your game');
+  } else if (open.status === 'corrupt') {
+    toast.show('Your saved game could not be read, so it was left alone.');
+  }
+}

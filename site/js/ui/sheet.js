@@ -39,8 +39,9 @@ export function createSheetHost({ root, inertTargets = [], onRequestClose }) {
     isOpen() {
       return open !== null;
     },
-    // def: { title, doneLabel = 'Done', build(body) }. build fills the body (and may redraw it later).
-    show(def) {
+    // def: { title, doneLabel = 'Done', build(body, params) }. build fills the body (and may redraw it later).
+    // params are the ones the screen gave to openSheet (a sheet that needs none gets {}).
+    show(def, params) {
       if (open) this.hide();
       const opener = document.activeElement;
       const scrim = el('div', { class: 'scrim' });
@@ -64,7 +65,7 @@ export function createSheetHost({ root, inertTargets = [], onRequestClose }) {
         }
         trapTab(ev, panel);
       });
-      def.build(body);
+      def.build(body, params || {});
       for (const t of inertTargets) t.setAttribute('inert', '');
       root.append(wrap);
       open = { wrap, opener };
