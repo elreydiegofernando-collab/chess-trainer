@@ -780,7 +780,7 @@ function selfTest(part, parts) {
       // Older git prints two findings (the object and the diff content), newer git
       // only one. At least one must be printed, and nothing of any other kind.
       expect: [],
-      expectAny: [['commit-unreadable', /data\.bin object is missing|content/]],
+      expectAny: [['commit-unreadable', /data\.bin object is missing|^commit [0-9a-f]{7} content$/]],
     },
     {
       name: 'a submodule entry (gitlink) is a finding, not a missing object',
@@ -1049,7 +1049,7 @@ function selfTest(part, parts) {
   ];
 
   // Judges one case against the findings it got. expect: every entry required.
-  // expectAny: optional entries, but at least one finding must match one of them.
+  // expectAny: at least one finding must match one of these entries.
   // Any finding that matches neither list is a problem.
   const judge = (tc, got) => {
     const any = tc.expectAny || [];
@@ -1069,14 +1069,16 @@ function selfTest(part, parts) {
   let ran = 0;
   try {
     // Self-test of the self-test: the optional-finding rule must still fail when it should.
-    const probe = { expect: [], expectAny: [['commit-unreadable', /data\.bin object is missing|content/]] };
+    const missingCase = cases.find((c) => c.name === 'a file object missing from the repository is reported');
+    if (!missingCase) throw new Error('self-test of the self-test: the missing-object case was not found');
+    const probe = { expect: [], expectAny: missingCase.expectAny };
     const f = (cls, where) => ({ cls, where });
     const probes = [
       ['one commit-unreadable finding passes', [f('commit-unreadable', 'data.bin object is missing')], true],
-      ['two commit-unreadable findings pass', [f('commit-unreadable', 'data.bin object is missing'), f('commit-unreadable', 'content')], true],
+      ['two commit-unreadable findings pass', [f('commit-unreadable', 'data.bin object is missing'), f('commit-unreadable', 'commit 1234abc content')], true],
       ['zero findings fail', [], false],
       ['a finding of another kind alone fails', [f('gitlink', 'vendor-sub')], false],
-      ['an extra finding of another kind fails', [f('commit-unreadable', 'content'), f('gitlink', 'x')], false],
+      ['an extra finding of another kind fails', [f('commit-unreadable', 'commit 1234abc content'), f('gitlink', 'x')], false],
     ];
     for (const [label, findings, shouldPass] of probes) {
       if ((judge(probe, findings).length === 0) !== shouldPass) {
