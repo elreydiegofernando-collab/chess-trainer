@@ -4,7 +4,7 @@
 // The mistake history stays in this browser (store.js).
 import { CURRICULUM } from './curriculum.js';
 import { getStore, update, ensure } from './store.js';
-import { TAG_INFO } from './why.js';
+import { TAG_INFO } from './coach/why.js';
 
 ensure({ learned: {}, tips: { n: 0 }, mistakes: [] });
 

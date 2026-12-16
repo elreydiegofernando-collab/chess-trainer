@@ -28,7 +28,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Chess } from '../site/vendor/chess.js';
-import { explainMove } from '../site/js/why.js';
+import { explainMove } from '../site/js/coach/why.js';
 import { openEngine } from './lib/match.mjs';
 import { mateInOneAvailable, settledGain, hangsPieceMark, evaluateMarks, summarize, parseArgs, parsePair, runCalibration, startEngine, sittingAfter, sittingMinutes, fingerprint, fingerprintProblems, sourceCommit, combineRuns, readGames, labelGame, exitCodeFor, combineProblems, stockfishBuildHash, positionsLine, SAME_CODE_KEYS, LOSS_CLAMP, MARKS } from './calibrate.mjs';
 import { tacticPositions, toJsonl, positionsMismatches, checkSize, MAX_BYTES } from './tag-positions.mjs';

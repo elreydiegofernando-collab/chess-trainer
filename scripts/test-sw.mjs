@@ -484,12 +484,12 @@ await test('check: a license file missing from the list is a problem (planted: v
 });
 
 await test('check: a listed file that does not exist is a problem', () => {
-  const p = problemsOf({ sw: SW_SRC.replace("'js/why.js',", "'js/why.js',\n  'js/ghost.js',") });
+  const p = problemsOf({ sw: SW_SRC.replace("'js/coach/why.js',", "'js/coach/why.js',\n  'js/ghost.js',") });
   assert.ok(p.some((m) => /lists js\/ghost\.js, which does not exist/.test(m)));
 });
 
 await test('check: sw.js listing itself is a problem', () => {
-  const p = problemsOf({ sw: SW_SRC.replace("'js/why.js',", "'js/why.js',\n  'sw.js',") });
+  const p = problemsOf({ sw: SW_SRC.replace("'js/coach/why.js',", "'js/coach/why.js',\n  'sw.js',") });
   assert.ok(p.some((m) => /lists itself/.test(m)));
 });
 

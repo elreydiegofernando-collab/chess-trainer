@@ -6,7 +6,7 @@ import { Chess } from '../vendor/chess.js';
 import { update, ensure } from './store.js';
 import { matchOpening } from './openings.js';
 import { engine } from './engine.js';
-import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText, GRADE_LABEL, GRADE_MARK } from './why.js';
+import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText, GRADE_LABEL, GRADE_MARK } from './coach/why.js';
 import { startTip, repeatTip, recordMistake, findLesson } from './tips.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
@@ -738,7 +738,7 @@ async function coachMove(preFen, mv) {
   try {
     exp = explainMove({ fen: preFen, move: uciOf(mv), pre: pre.lines, post: post && post.lines[0] });
   } catch (_) {}
-  if (!exp) { setWhy(null); return maybeEngineMove(); }
+  if (!exp || !exp.grade) { setWhy(null); return maybeEngineMove(); }
   if (isFlagged(exp.grade) && exp.tag) noteMistake(exp.tag, gid, ply);
   const nudge = !game.isGameOver() && exp.loss >= NUDGE_LOSS && (exp.grade === 'mistake' || exp.grade === 'blunder' || (isFlagged(exp.grade) && !!exp.tag));
   setWhy({ kind: 'coach', exp, fen: preFen, nudge });

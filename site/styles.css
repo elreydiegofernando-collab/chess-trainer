@@ -411,6 +411,7 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   line-height: 1.45;
 }
 .g-best { --grade: var(--good); }
+.g-excellent { --grade: var(--good); }
 .g-good { --grade: #8cc9a0; }
 .g-inaccuracy { --grade: #d4bd66; }
 .g-mistake { --grade: var(--warn); }

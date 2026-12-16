@@ -8,7 +8,7 @@ import { runUpgrade, markUpgradeNoteShown, newDropped } from '../site/js/core/up
 import {
   MISTAKE_TAGS, TAG_CATEGORY, categoryOf, LESSON_ID_MAX, GRADE_CODES, RESTORE_ID, hashString, validateKey, emptyProgress, defaultSettings, CAPS, KEYS,
 } from '../site/js/core/schema.js';
-import { TAG_INFO } from '../site/js/why.js';
+import { TAG_INFO } from '../site/js/coach/why.js';
 
 const fixture = (n) => readFileSync(new URL('../test/fixtures/' + n, import.meta.url), 'utf8');
 const NOW = Date.UTC(2026, 11, 11, 15, 0, 0);

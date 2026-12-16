@@ -14,15 +14,16 @@
 //
 // Pure functions on top of chess.js, so the Node tests (scripts/test-why.mjs)
 // run exactly this code against the real engine.
-import { Chess } from '../vendor/chess.js';
+import { Chess } from '../../vendor/chess.js';
+import { bandOf, milder, isBook, preLineFor, isSingleLegalMove, NOT_GRADED_LABEL } from '../core/grades.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const MATE = 100000;
 const HORIZON = 7; // plies of an engine line trusted when counting material
 
-export const GRADE_LABEL = { best: 'Best', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
-export const GRADE_MARK = { best: '', good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
+export const GRADE_LABEL = { book: 'Book', best: 'Best', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
+export const GRADE_MARK = { book: '', best: '', excellent: '', good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
 export const isFlagged = (grade) => grade === 'inaccuracy' || grade === 'mistake' || grade === 'blunder';
 
 // Each confirmed reason maps to a blunder category (the exact name in
@@ -119,14 +120,14 @@ export function fmtScore(s) {
 
 // Winning chances from -1 to 1 for a centipawn score (the scale Lichess uses).
 const chances = (cp) => 2 / (1 + Math.exp(-0.00368208 * cp)) - 1;
-const SEVERITY = ['best', 'good', 'inaccuracy', 'mistake', 'blunder'];
-const milder = (a, b) => (SEVERITY.indexOf(a) <= SEVERITY.indexOf(b) ? a : b);
 
 // Grades a move from the best score before it and the score after it (both
-// from the mover's side). Centipawn loss: 300 blunder, 150 mistake, 90
-// inaccuracy, as the game review always used. In a game that is already won
+// from the mover's side). Centipawn loss bands (core/grades.js): Best up to
+// 10, Excellent 11 to 30, Good 31 to 89, Inaccuracy 90 to 149, Mistake 150 to
+// 299, Blunder 300 or more. In a game that is already won
 // or lost, a big centipawn drop can change nothing, so the grade is capped by
-// how much the winning chances drop (0.3 / 0.2 / 0.1). Mates follow the usual
+// how much the winning chances drop (0.3 / 0.2 / 0.1); the order the cap uses runs
+// Best, Excellent, Good, Inaccuracy, Mistake, Blunder. Mates follow the usual
 // rule: losing a forced mate while still far ahead is only an inaccuracy.
 export function gradeMove(before, after, isTop) {
   const loss = Math.max(0, toCp(before) - toCp(after));
@@ -146,9 +147,9 @@ export function gradeMove(before, after, isTop) {
   } else if (bm != null && am != null) {
     // Still mating, or still being mated: fine unless it lets go of a lot.
     grade = isTop || am <= bm ? 'best' : 'good';
-  } else if (isTop || loss <= 10) grade = 'best';
+  } else if (isTop) grade = 'best';
   else {
-    const byCp = loss >= 300 ? 'blunder' : loss >= 150 ? 'mistake' : loss >= 90 ? 'inaccuracy' : 'good';
+    const byCp = bandOf(loss);
     const drop = chances(toCp(before)) - chances(toCp(after));
     const byChances = drop >= 0.3 ? 'blunder' : drop >= 0.2 ? 'mistake' : drop >= 0.1 ? 'inaccuracy' : 'good';
     grade = milder(byCp, byChances);
@@ -656,7 +657,17 @@ function lossWords(t, ctx) {
 //     better: { uci, san, why } | null, tag, info: TAG_INFO[tag] | null,
 //     lines: { played: [uci..], better: [uci..] } }
 // `hint: true` explains the engine's own top move (the Hint arrow).
-export function explainMove({ fen, move, pre, post, hint = false }) {
+//
+// Grading rules added in T12 (PRD 6.4):
+//   - a single legal move is Best, with no search needed;
+//   - when his move is one of the `pre` lines the loss is taken from that line (no post-search needed);
+//     otherwise from `post`;
+//   - `capped: true` (a search used came back unfinished) or missing engine results give "Not graded"
+//     (grade: null, label "Not graded"), never a grade from an unfinished depth;
+//   - Book is checked first: `practice: true` (the move stays on a practice line) is always Book; a listed
+//     `opening` ({ eco, name } for the position after the move) with a loss under 90 is Book. The listed
+//     name is returned as `opening` either way.
+export function explainMove({ fen, move, pre, post, hint = false, capped = false, practice = false, opening = null }) {
   const ch = new Chess(fen);
   const me = ch.turn();
   const opp = other(me);
@@ -668,12 +679,23 @@ export function explainMove({ fen, move, pre, post, hint = false }) {
   const isTop = !!top && top.pv[0] === uci;
   const afterCh = new Chess(mv.after);
   const before = top ? top.score : null;
+  const single = isSingleLegalMove(fen);
+  const preLine = preLineFor(lines, uci);
   let after;
   if (afterCh.isCheckmate()) after = { mate: 1 };
   else if (afterCh.isDraw()) after = { cp: 0 };
+  else if (preLine) after = preLine.score;
   else if (post && post.score) after = flip(post.score);
-  else after = isTop ? before : null;
-  let { grade, loss } = after ? gradeMove(before, after, isTop) : { grade: isTop ? 'best' : 'good', loss: 0 };
+  else after = null;
+  const engineOk = !capped && !!after && (!!top || afterCh.isCheckmate());
+  let grade = null;
+  let loss = 0;
+  if (engineOk) ({ grade, loss } = gradeMove(before, after, isTop));
+  if (single && engineOk) { grade = 'best'; loss = 0; }
+  // Book is checked first (the loss counts only when a search finished).
+  if (isBook({ onPracticeLine: practice, listed: !!opening, loss: engineOk ? loss : null })) return bookResult(mv, uci, opening, engineOk ? loss : 0, practice);
+  if (single && !engineOk) return { ...simpleResult(mv, uci, opening, 'best'), headline: 'This is your only legal move.' };
+  if (!engineOk && !single) return notGradedResult(mv, uci, opening);
 
   const playedLine = [uci, ...(post && post.pv ? post.pv : [])];
   const played = walk(fen, playedLine);
@@ -694,7 +716,7 @@ export function explainMove({ fen, move, pre, post, hint = false }) {
   };
 
   const out = {
-    grade, label: GRADE_LABEL[grade], mark: GRADE_MARK[grade], loss: Math.round(loss),
+    grade, label: GRADE_LABEL[grade], mark: GRADE_MARK[grade], loss: Math.round(loss), opening: opening || null,
     san: mv.san, uci, headline: '', why: [], better: null, tag: null, info: null, lesson: null,
     lines: { played: playedLine.slice(0, 9), better: top ? top.pv.slice(0, 9) : [] },
   };
@@ -707,7 +729,7 @@ export function explainMove({ fen, move, pre, post, hint = false }) {
   out.lesson = out.info ? out.info.lesson : (out.tag && GOOD_LESSON[out.tag]) || null;
 
   if (bestMv) {
-    const bw = isFlagged(grade) || grade === 'good' ? betterWhy(ctx, res) : null;
+    const bw = isFlagged(grade) || grade === 'good' || grade === 'excellent' ? betterWhy(ctx, res) : null;
     out.better = { uci: uciOf(bestMv), san: bestSan, why: bw };
   }
   if (hint && lines[1] && lines[1].pv.length) {
@@ -720,6 +742,25 @@ export function explainMove({ fen, move, pre, post, hint = false }) {
   }
   out.why = out.why.slice(0, 3);
   return out;
+}
+
+// The result shapes that carry no engine reasons.
+function simpleResult(mv, uci, opening, grade, loss = 0) {
+  return {
+    grade, label: grade === null ? NOT_GRADED_LABEL : GRADE_LABEL[grade], mark: grade === null ? '' : GRADE_MARK[grade], loss: Math.round(loss),
+    opening: opening || null, san: mv.san, uci, headline: '', why: [], better: null, tag: null, info: null, lesson: null,
+    lines: { played: [uci], better: [] },
+  };
+}
+// The engine failed, was cut short, or gave nothing for this move: no grade, never a guess.
+function notGradedResult(mv, uci, opening) {
+  return { ...simpleResult(mv, uci, opening, null), headline: NOT_GRADED_LABEL, notGraded: true };
+}
+// Book: a practice-line move, or a listed opening move that loses under 90. No engine reason is given.
+function bookResult(mv, uci, opening, loss, practice) {
+  const name = opening && opening.name;
+  const headline = practice && name ? `This is a book move: ${name}.` : name ? `This is a known opening: ${name}.` : 'This stays on the practice line.';
+  return { ...simpleResult(mv, uci, opening, 'book', loss), headline };
 }
 
 // Why a flagged move was bad. Always returns something; the last resort is the

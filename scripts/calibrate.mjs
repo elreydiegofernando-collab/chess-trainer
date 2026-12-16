@@ -1,5 +1,5 @@
 // Calibration: plays bot pairs over the start positions with both colors, labels every bot
-// move with the coach's own finders (site/js/why.js, fixed depth 12), and writes a results
+// move with the coach's own finders (site/js/coach/why.js, fixed depth 12), and writes a results
 // table after every game. Used by T04 (the 400 bot's marks), T05 (the 100 to 1300 marks) and later T30.
 //
 //   node scripts/calibrate.mjs [options]
@@ -45,7 +45,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Chess } from '../site/vendor/chess.js';
 import { parseBots } from '../site/js/core/bots.js';
-import { explainMove } from '../site/js/why.js';
+import { explainMove } from '../site/js/coach/why.js';
 import { openEngine, playGame } from './lib/match.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -600,7 +600,7 @@ export function fingerprint(positionsText, botsText, pairs, heldPairs = []) {
     botsHash: sha(botsText),
     positionsHash: sha(positionsText),
     botsJs: fileHash('site/js/core/bots.js'),
-    whyJs: fileHash('site/js/why.js'),
+    whyJs: fileHash('site/js/coach/why.js'),
     matchMjs: fileHash('scripts/lib/match.mjs'),
     calibrateMjs: fileHash('scripts/calibrate.mjs'),
     rngJs: fileHash('site/js/core/rng.js'),
