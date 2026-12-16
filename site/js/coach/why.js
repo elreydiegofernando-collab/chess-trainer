@@ -662,12 +662,21 @@ function lossWords(t, ctx) {
 //   - a single legal move is Best, with no search needed;
 //   - when his move is one of the `pre` lines the loss is taken from that line (no post-search needed);
 //     otherwise from `post`;
-//   - `capped: true` (a search used came back unfinished) or missing engine results give "Not graded"
-//     (grade: null, label "Not graded"), never a grade from an unfinished depth;
+//   - `capped: true`, or an engine result object with `capped: true` passed as `pre` or `post`, gives "Not graded"
+//     (grade: null, label "Not graded"), never a grade from an unfinished depth; so does a missing engine result.
+//     A checkmating move needs no engine to grade, but the capped flag still wins: it is Not graded then,
+//     as the ticket says (a capped search never gives a grade);
+//   - `pre` is the pre-search lines (an array) or the whole engine result ({ lines, capped }); `post` is one line
+//     ({ score, pv }) or the whole engine result of the post-search;
 //   - Book is checked first: `practice: true` (the move stays on a practice line) is always Book; a listed
 //     `opening` ({ eco, name } for the position after the move) with a loss under 90 is Book. The listed
-//     name is returned as `opening` either way.
-export function explainMove({ fen, move, pre, post, hint = false, capped = false, practice = false, opening = null }) {
+//     name is returned as `opening` either way, and a listed move that is not Book still names the opening in
+//     its headline (PRD 6.4);
+//   - `practice` is true, or the practice line object (its name is then used in the Book message).
+export function explainMove({ fen, move, pre: preIn, post: postIn, hint = false, capped: cappedIn = false, practice = false, opening = null }) {
+  const pre = Array.isArray(preIn) ? preIn : (preIn && preIn.lines) || [];
+  const post = postIn && Array.isArray(postIn.lines) ? postIn.lines[0] || null : postIn || null;
+  const capped = !!cappedIn || !!(preIn && preIn.capped) || !!(postIn && postIn.capped);
   const ch = new Chess(fen);
   const me = ch.turn();
   const opp = other(me);
@@ -697,7 +706,9 @@ export function explainMove({ fen, move, pre, post, hint = false, capped = false
   if (single && !engineOk) return { ...simpleResult(mv, uci, opening, 'best'), headline: 'This is your only legal move.' };
   if (!engineOk && !single) return notGradedResult(mv, uci, opening);
 
-  const playedLine = [uci, ...(post && post.pv ? post.pv : [])];
+  // The played line: his move, then the post-search's reply line; with no post-search (his move was one of the
+  // pre-search lines) the pre-search line already holds the whole continuation.
+  const playedLine = post && post.pv ? [uci, ...post.pv] : preLine ? preLine.pv.slice() : [uci];
   const played = walk(fen, playedLine);
   const better = top && !isTop ? walk(fen, top.pv) : null;
   // In a won or lost game the grade is gentle, but a piece given away for
@@ -723,6 +734,8 @@ export function explainMove({ fen, move, pre, post, hint = false, capped = false
 
   const res = isFlagged(grade) ? badReason(ctx) : goodReason(ctx, played, mv);
   out.headline = res.headline;
+  // A listed opening move that loses too much to be Book keeps its normal grade, and the message names the opening.
+  if (opening && opening.name && out.headline) out.headline += ` It is the ${opening.name}.`;
   out.why = res.why || [];
   out.tag = res.tag || null;
   out.info = out.tag && TAG_INFO[out.tag] ? TAG_INFO[out.tag] : null;
@@ -759,7 +772,10 @@ function notGradedResult(mv, uci, opening) {
 // Book: a practice-line move, or a listed opening move that loses under 90. No engine reason is given.
 function bookResult(mv, uci, opening, loss, practice) {
   const name = opening && opening.name;
-  const headline = practice && name ? `This is a book move: ${name}.` : name ? `This is a known opening: ${name}.` : 'This stays on the practice line.';
+  const lineName = practice && typeof practice === 'object' && practice.name ? practice.name : null;
+  const headline = practice && name ? `This is a book move: ${name}.`
+    : name ? `This is a known opening: ${name}.`
+    : lineName ? `This stays on the ${lineName} practice line.` : 'This stays on the practice line.';
   return { ...simpleResult(mv, uci, opening, 'book', loss), headline };
 }
 

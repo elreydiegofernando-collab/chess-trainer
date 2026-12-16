@@ -37,6 +37,14 @@ export function isBook({ onPracticeLine, listed, loss }) {
   return !!listed && Number.isFinite(loss) && loss < BOOK_LOSS_LIMIT;
 }
 
+// The position keys of a line, built once per parsed line object (about 16 moves each).
+const KEY_CACHE = new WeakMap();
+function keysOf(line) {
+  let k = KEY_CACHE.get(line);
+  if (!k) { k = lineKeys(line.moves); KEY_CACHE.set(line, k); }
+  return k;
+}
+
 // The practice line (from `lines`, a list from parseLines) that the position after `fen` + `move` is on, or null.
 // The position may sit at the same point or a later point of the line, so a transposition is not "leaving".
 // `move` is SAN or UCI. Returns null for an illegal move.
@@ -45,7 +53,7 @@ export function practiceLineFor(lines, fen, move) {
   if (!after || !Array.isArray(lines)) return null;
   const key = positionKey(after);
   for (const line of lines) {
-    const keys = lineKeys(line.moves);
+    const keys = keysOf(line);
     for (let i = 1; i < keys.length; i++) if (keys[i] === key) return line;
   }
   return null;
@@ -109,7 +117,7 @@ export function readGameGrades(rec) {
 // The plies of his moves that carry no grade yet ('N'), for a review that re-grades them from the moves.
 export const regradePlies = (rec) => readGameGrades(rec).filter((g) => g.grade === 'notGraded').map((g) => g.ply);
 
-// The one-character code for a grade name (the other way round), or throws for a name that is not a grade.
+// The one-character code for a grade name (the other way around), or throws for a name that is not a grade.
 const CODE_OF = Object.freeze(Object.fromEntries(Object.entries(GRADE_CODES).filter(([, v]) => v).map(([k, v]) => [v, k])));
 export function gradeCode(grade) {
   if (grade === null || grade === undefined || grade === 'notGraded') return 'N';

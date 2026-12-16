@@ -14,7 +14,8 @@ import { parseOpenings, parseLines } from '../site/js/core/openings.js';
 import { newGame, playMove, doneRecord } from '../site/js/core/game.js';
 import { readFileSync } from 'node:fs';
 import { CURRICULUM } from '../site/js/curriculum.js';
-import { startEngine } from './node-engine.mjs';
+import { startEngine, nodeTransport } from './node-engine.mjs';
+import { createEngine } from '../site/js/engine.js';
 
 // tag: the reason the coach must name. null = no confirmed reason, so the
 // honest "The engine prefers X. It keeps ... (+a instead of +b)." line.
@@ -338,7 +339,21 @@ async function gradeLikeApp(fen, move, depth, { practice = true, forcePost = fal
   return { e, searched, inPre: !!preLineFor(pre, uci) };
 }
 const seq = (moves) => { const c = new Chess(); for (const m of moves.split(' ').filter(Boolean)) c.move(m); return c.fen(); };
-// [name, fen, move, wanted grade, loss band the case sits in (center of the band, at least 20 from an edge where the band allows it)]
+// [name, fen, move, wanted grade, options]
+// MARGIN is how far inside its band a case's loss must sit, at both depths (checked in the loop below, never by hand).
+// The ticket asks for 20 points from any edge; Best (0 to 10) and Excellent (11 to 30) are too narrow for that, so they
+// use the most the band allows: 2 from the 10/11 edge for Best (loss 0 to 8), 5 from each edge for Excellent (16 to 25).
+// This is a PROPOSED ruling: the lead records it in the ticket. Cases that sit on a won or lost cap, a mate or Book carry
+// { noMargin: true }, because their grade is not set by the loss band.
+const BAND = { best: [0, 10], excellent: [11, 30], good: [31, 89], inaccuracy: [90, 149], mistake: [150, 299], blunder: [300, Infinity] };
+const MARGIN = { best: 2, excellent: 5, good: 20, inaccuracy: 20, mistake: 20, blunder: 20 };
+function marginProblem(grade, loss) {
+  const [lo, hi] = BAND[grade];
+  const m = MARGIN[grade];
+  if (grade !== 'best' && loss < lo + m) return `loss ${loss} is under ${lo + m}`;
+  if (loss > hi - m) return `loss ${loss} is over ${hi - m}`;
+  return null;
+}
 const P1 = 'r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9';
 const P2 = 'r1bq1rk1/1pp2ppp/p1np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQR1K1 w - - 0 8';
 const P3 = 'rn1qk2r/1p2bppp/p2pbn2/4p3/4P3/1NN1BP2/PPP3PP/R2QKB1R w KQkq - 1 9';
@@ -370,10 +385,10 @@ const GOLD = [
   // Book, and the openings.
   ['Practice-line move: 3.Bc4 in the Italian', seq('e4 e5 Nf3 Nc6'), 'Bc4', 'book'],
   ["King's Gambit 2.f4 on its practice line is Book", seq('e4 e5'), 'f4', 'book'],
-  ['1.f3 is in the list (Barnes Opening) but loses too much: not Book', seq(''), 'f3', 'inaccuracy', { notBook: true }],
+  ['1.f3 is in the list (Barnes Opening) but loses too much: not Book', seq(''), 'f3', 'inaccuracy', { notBook: true, noMargin: true }],
   // Won and lost games.
   ['Won position: a lost knight is flagged but a won game stays gentle', 'rnb1kbn1/ppp2ppp/3p4/4p3/8/5N2/PPPPPPPP/RNBQKB1R w KQq - 0 1', 'Nxe5', { 12: 'good', 14: 'inaccuracy' }],
-  ['Lost position: a lost bishop does not read as a collapse', 'rnb1kbn1/ppp2ppp/8/3pp3/3P4/2N2N2/PPP1PPPP/R1BQKB1R b KQq - 0 1', 'Bc5', 'good'],
+  ['Lost position: a lost bishop does not read as a collapse', 'rnb1kbn1/ppp2ppp/8/3pp3/3P4/2N2N2/PPP1PPPP/R1BQKB1R b KQq - 0 1', 'Bc5', 'good', { noMargin: true }],
   // Mate.
   ['A move into mate in one', '4r1k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'Ra2', 'blunder'],
 ];
@@ -387,13 +402,37 @@ for (const [name, fen, move, want, opt = {}] of GOLD) {
     got.push(`d${depth} ${e.grade}/${e.loss}`);
     const wanted = typeof want === 'object' ? want[depth] : want;
     if (e.grade !== wanted) ok = fail(`${name} (depth ${depth}): expected ${wanted}, got ${e.grade} (loss ${e.loss})`);
+    // PRD 6.4: a listed move that loses 90 or more keeps its normal grade, and the shown message still names the opening.
     if (opt.notBook && (e.grade === 'book' || !e.opening || e.opening.name !== 'Barnes Opening')) ok = fail(`${name} (depth ${depth}): must name the opening but not be Book`);
+    if (opt.notBook && !textOf(e).some((t) => t.includes('Barnes Opening'))) ok = fail(`${name} (depth ${depth}): the shown text does not name the opening: ${textOf(e).join(' ')}`);
+    if (typeof want === 'string' && BAND[want] && !opt.noMargin) {
+      const bad = marginProblem(want, e.loss);
+      if (bad) ok = fail(`${name} (depth ${depth}): not far enough inside the ${want} band: ${bad}`);
+    }
     if (e.grade && !checkWords(`${name} d${depth}`, e)) ok = false;
     if (!e.headline) ok = fail(`${name} (depth ${depth}): empty headline`);
   }
   goldenSummary.push(`${name}: ${got.join('  ')}`);
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(64)} ${got.join('  ')}`);
   if (!ok) goldenOk = false;
+}
+
+// A move that is one of the pre-search lines runs no post-search, yet its reason still comes from the engine's full line.
+{
+  const PRE_ONLY = [
+    ['takes a free queen', 'r4rk1/ppp2ppp/8/3q4/8/2N5/PPP2PPP/R4RK1 w - - 0 1', 'Nxd5', 'win-free'],
+    ['a fork', 'r3k3/5ppp/8/1N6/8/8/5PPP/4K3 w - - 0 1', 'Nc7', 'win-fork'],
+  ];
+  for (const [name, fen, move, tag] of PRE_ONLY) {
+    let ok = true;
+    for (const depth of DEPTHS) {
+      const r = await gradeLikeApp(fen, move, depth, { practice: false, listed: false });
+      if (r.searched || !r.inPre) ok = fail(`pre-search-only reason (${name}, depth ${depth}): the move must be a pre-search line with no post-search`);
+      if (r.e.tag !== tag) ok = fail(`pre-search-only reason (${name}, depth ${depth}): expected "${tag}", got "${r.e.tag}" (${r.e.headline})`);
+      if (r.e.lines.played.length < 2) ok = fail(`pre-search-only reason (${name}, depth ${depth}): the played line holds only his move`);
+    }
+    console.log(`${ok ? 'PASS' : 'FAIL'}  Reason "${tag}" comes through the pre-search-only path (${name})`);
+  }
 }
 
 // Every grade has at least 3 cases, and the cases the ticket names are all there.
@@ -407,7 +446,9 @@ for (const [name, fen, move, want, opt = {}] of GOLD) {
 
 // ---- 4c. The same move graded once from the pre-search and once from a post-search: same grade (QA M5) ----
 // "In the 3 pre-search lines": the loss comes from the pre-search line, no post-search runs.
-// "Not in the 3 lines": the pre-search holds only the top line, so the loss comes from a post-search of the position after his move.
+// "Not in the 3 lines": the pre-search is cut down to its top line, so the loss comes from a post-search of the position
+// after his move. The move is never outside a real 3-line search (that would need a move worse than the third line);
+// this meets the ticket by making the app's other path run on the same move.
 const M5 = [
   ['Excellent move, second pre-search line', P1, 'd2d4'],
   ['Excellent move, third pre-search line', P8, 'c2c4'],
@@ -436,6 +477,23 @@ for (const [name, fen, move] of M5) {
   const pre = await eng.analyze(P1, { depth: 12, multipv: 3 });
   const capped = explainMove({ fen: P1, move: 'b1a3', pre, post: pre[0], capped: true });
   if (capped.grade !== null || capped.label !== 'Not graded') ok = fail('a capped search must give Not graded');
+  // A real capped engine result (site/js/engine.js: { best, score, lines, capped }) handed over whole, as the app does.
+  {
+    const insts = [];
+    const w = createEngine(nodeTransport((i) => insts.push(i)), true);
+    const cappedPre = await w.search(P1, { nodes: 2e9, multipv: 3, capMs: 300, kind: 'grade' });
+    const okPre = await w.search(P1, { depth: 8, multipv: 3, kind: 'grade' });
+    const after = new Chess(P1); after.move('Na3');
+    const okPost = await w.search(after.fen(), { depth: 8, multipv: 1, kind: 'grade' });
+    if (!cappedPre.capped || okPre.capped || okPost.capped) ok = fail('the cap trial: only the 300 ms search should come back capped');
+    const viaPre = explainMove({ fen: P1, move: 'b1a3', pre: cappedPre, post: null });
+    if (viaPre.grade !== null || viaPre.label !== 'Not graded') ok = fail('a capped pre-search result must give Not graded');
+    const viaPost = explainMove({ fen: P1, move: 'b1a3', pre: okPre, post: { ...okPost, capped: true } });
+    if (viaPost.grade !== null || viaPost.label !== 'Not graded') ok = fail('a capped post-search result must give Not graded');
+    const fine = explainMove({ fen: P1, move: 'b1a3', pre: okPre, post: okPost });
+    if (!fine.grade || fine.grade === 'notGraded') ok = fail('finished results handed over whole must still be graded');
+    for (const i of insts) { try { i.sendCommand('quit'); } catch (_) {} }
+  }
   const failedEngine = explainMove({ fen: P1, move: 'b1a3', pre: [], post: null });
   if (failedEngine.grade !== null || failedEngine.label !== 'Not graded') ok = fail('a failed engine must give Not graded');
   console.log(`${ok ? 'PASS' : 'FAIL'}  Single legal move is Best with no search; a capped search or a failed engine is Not graded`);

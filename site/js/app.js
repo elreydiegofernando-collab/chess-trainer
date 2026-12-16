@@ -736,7 +736,7 @@ async function coachMove(preFen, mv) {
   coaching = false;
   let exp = null;
   try {
-    exp = explainMove({ fen: preFen, move: uciOf(mv), pre: pre.lines, post: post && post.lines[0] });
+    exp = explainMove({ fen: preFen, move: uciOf(mv), pre, post }); // the whole engine results, so a capped search gives Not graded
   } catch (_) {}
   if (!exp || !exp.grade) { setWhy(null); return maybeEngineMove(); }
   if (isFlagged(exp.grade) && exp.tag) noteMistake(exp.tag, gid, ply);
