@@ -7,6 +7,7 @@ import { update, ensure } from './store.js';
 import { matchOpening } from './openings.js';
 import { engine } from './engine.js';
 import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText, GRADE_LABEL, GRADE_MARK } from './why.js';
+import { mergeSettings } from './settings.js';
 import { startTip, repeatTip, recordMistake, findLesson } from './tips.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
@@ -1228,7 +1229,12 @@ function showToast(msg) {
   if (toastTimer) clearTimeout(toastTimer);
   toastEl.textContent = msg;
   toastEl.classList.toggle('show', !!msg);
-  if (msg) toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4500);
+  if (msg) toastTimer = setTimeout(() => {
+    toastEl.classList.remove('show');
+    // Clear the text after the fade so the reading cursor cannot land on it
+    // and the same message set again is announced again.
+    setTimeout(() => { if (!toastEl.classList.contains('show')) toastEl.textContent = ''; }, 400);
+  }, 4500);
 }
 
 // ---------- setup controls ----------
@@ -1291,18 +1297,9 @@ if (chkCct) chkCct.addEventListener('change', () => { cctOn = chkCct.checked; re
 const SETTINGS_KEY = 'chessTrainer.settings';
 function saveSettings() {
   try {
-    // Practice forces the opponent and side, and no engine forces pass and
-    // play. Those forced values are not the person's choice, so keep the
-    // saved ones.
     let old = null;
     try { old = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (_) {}
-    if (!old || typeof old !== 'object') old = {};
-    const next = { diff: diffIndex, coach: coachMode, cct: cctOn };
-    if (!practiceMode && hasEngine) { next.mode = mode; next.side = playerColor; }
-    else {
-      if (old.mode !== undefined) next.mode = old.mode;
-      if (old.side !== undefined) next.side = old.side;
-    }
+    const next = mergeSettings(old, { practice: practiceMode, hasEngine, mode, side: playerColor, coach: coachMode, diff: diffIndex, cct: cctOn });
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   } catch (_) {}
 }

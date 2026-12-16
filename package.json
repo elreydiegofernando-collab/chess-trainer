@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test-why.mjs",
+    "test": "node scripts/test-settings.mjs && node scripts/test-why.mjs",
     "vendor": "node scripts/vendor.mjs"
   },
   "engines": {

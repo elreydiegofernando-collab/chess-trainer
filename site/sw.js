@@ -21,6 +21,7 @@ const FILES = [
   'js/openings.js',
   'js/puzzles.js',
   'js/srs.js',
+  'js/settings.js',
   'js/store.js',
   'js/tips.js',
   'js/uci.js',
