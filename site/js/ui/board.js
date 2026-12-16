@@ -105,7 +105,7 @@ export function createBoard({ onSquare }) {
         c.label = label;
       }
       if (state.picked === name) c.btn.setAttribute('aria-pressed', 'true');
-      else c.btn.removeAttribute('aria-pressed');
+      else c.btn.setAttribute('aria-pressed', 'false');
       c.btn.setAttribute('tabindex', name === cursor ? '0' : '-1');
       const key = p ? p.color + p.type : '';
       if (key !== c.key) {

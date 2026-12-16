@@ -93,6 +93,9 @@ export function renderGame(ctx) {
     else if (v.engine === 'botFailed') {
       cards.push(noticeCard('The bot could not make its move.', 'Your game is kept. Try again.', 'Retry', () => session.retry()));
     }
+    if (v.replaced) {
+      cards.push(noticeCard('This game was replaced in another tab.', 'Open the newer game to carry on with it.', 'Open the newer game', () => session.takeStored()));
+    }
     if (v.saveProblem) {
       const [t, l] = SAVE_WORDS[v.saveProblem] || SAVE_OTHER;
       cards.push(noticeCard(t, l, 'Try again', () => session.retry()));
@@ -203,7 +206,7 @@ export function renderGame(ctx) {
   }
 
   // Stop listening when the screen is gone: the router calls root.teardown() when it replaces the screen, and a
-  // session event that finds the root off the page unsubscribes too (attached or not).
+  // session event that finds the root off the page unsubscribes too, but only after the root was on the page once (attached).
   // (An event before the screen is first put on the page, such as the bot starting, is not a sign it is gone.)
   let attached = false;
   const stop = session.subscribe(() => {

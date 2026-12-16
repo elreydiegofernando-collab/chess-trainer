@@ -208,6 +208,7 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
   let engineState = engine && engine.isReady && engine.isReady() ? 'ready' : 'idle';
   let everLoaded = engineState === 'ready';
   let saveProblem = null;
+  let replaced = false; // another tab started a different game while the bot was thinking
   let turnStart = now();
   const listeners = new Set();
 
@@ -332,10 +333,15 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
       // problem is set the stored game is not compared by moves at all.
       const stored = store.read('v2.game');
       const sv = stored.status === 'ok' ? stored.value : null;
-      const movedOn = !rec || rec.id !== gameId || (sv && (sv.id !== gameId
-        || (!saveProblem && (sv.moves.length > startedPly || (sv.moves.length === startedPly && sv.moves.some((u, i) => u !== rec.moves[i]))))));
+      // While a save problem is set, the stored copy is ours and old (a failed save of our own start or move),
+      // so neither its id nor its moves are compared. With saves working, a different id means another tab
+      // replaced the game: say so and stop the bot, rather than freezing with no message.
+      const otherGame = !saveProblem && sv && sv.id !== gameId;
+      const movedOn = !rec || rec.id !== gameId || otherGame
+        || (!saveProblem && sv && (sv.moves.length > startedPly || (sv.moves.length === startedPly && sv.moves.some((u, i) => u !== rec.moves[i]))));
       if (movedOn) {
-        if (sv && sv.id === gameId && rec && rec.id === gameId) adopt(sv);
+        if (otherGame && rec && rec.id === gameId) replaced = true;
+        else if (sv && sv.id === gameId && rec && rec.id === gameId) adopt(sv);
         return;
       }
       const made = playMove(rec, pick.uci, { now: now(), by: 'bot', ms: now() - t0, capped: pick.capped });
@@ -363,6 +369,7 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
 
     // Reads the stored game. { status: 'none' | 'ok' | 'corrupt' | 'newer' | 'blocked' }.
     open() {
+      replaced = false;
       let r;
       try { r = store.read('v2.game'); } catch (_) { return { status: 'blocked' }; }
       if (r.status === 'missing') { rec = null; chess = null; over = null; return { status: 'none' }; }
@@ -388,6 +395,8 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
       const seed = Math.floor(random() * 4294967296);
       const id = 'g' + now().toString(36) + seed.toString(36);
       adopt(newGame({ id, bot: bots.byId[botId], side: mine, seed, now: now(), rating: prog }));
+      replaced = false;
+      if (engineState === 'botFailed' || engineState === 'failed' || engineState === 'offline') engineState = 'idle'; // an old game's problem card must not carry over
       save();
       emit('state', {});
       return rec;
@@ -411,6 +420,7 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
     // Makes the bot move if it is the bot's turn and none is running. Safe to call many times.
     ensureBotMove() {
       if (botRun) return botRun;
+      if (replaced) return Promise.resolve();
       if (!rec || over || rec.pending !== 'bot') return Promise.resolve();
       botRun = runBot();
       return botRun;
@@ -425,8 +435,18 @@ export function createSession({ store, bots, chooseMove, engine, now = Date.now,
       return this.ensureBotMove();
     },
 
+    // After the notice that another tab replaced the game: load the stored game and carry on with it.
+    takeStored() {
+      replaced = false;
+      const r = this.open();
+      emit('state', {});
+      if (r.status === 'ok') this.ensureBotMove();
+      return r;
+    },
+
     view() {
       return {
+        replaced,
         rec,
         chess,
         outcome: over,

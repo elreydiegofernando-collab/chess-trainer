@@ -204,8 +204,12 @@
   box-shadow: inset 0 0 0 6px var(--ringB);
 }
 .sq.check:focus-visible {
-  outline: 3px solid var(--accent); /* the focus ring wins the outline; the check keeps its inset ring */
-  outline-offset: -3px;
+  /* keep the dashed check ring and the inset ring; draw the solid focus ring outside the square's edge */
+  outline: 3px dashed var(--ringA);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 6px var(--ringB), 0 0 0 3px var(--accent);
+  position: relative;
+  z-index: 1;
 }
 .sq.pick {
   box-shadow: inset 0 0 0 4px var(--ringA), inset 0 0 0 7px var(--ringB);

@@ -398,6 +398,48 @@ await test('a save that fails halfway: the game goes on in memory, the problem s
   assert.ok(backend.ops.length > 0);
 });
 
+await test('a new game while saves fail, with an older finished game stored: his move, then the bot replies', async () => {
+  let failing = false;
+  const { store } = makeStore({ failWrite: (k) => failing && k.endsWith('v2.game') });
+  const old = { ...rec400('w', { id: 'gold' }), moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], result: 0 };
+  assert.equal(store.write('v2.game', old).ok, true);
+  const s = session(store, { chooseMove: scripted() });
+  failing = true;
+  s.start({ botId: 'b0400', side: 'white' }); // the save fails: the store still holds the old game (another id)
+  assert.notEqual(s.view().saveProblem, null);
+  assert.equal(store.read('v2.game').value.id, 'gold');
+  assert.equal(s.move('e2e4').ok, true);
+  await s.ensureBotMove();
+  assert.equal(s.view().rec.moves.length, 2, 'the bot replied');
+  assert.equal(s.view().rec.pending, 'me');
+  assert.equal(s.view().replaced, false);
+  failing = false;
+  await s.retry();
+  assert.equal(store.read('v2.game').value.moves.length, 2);
+});
+
+await test('another tab starts a new game while the bot thinks: a notice, the bot stops, and the newer game can be opened', async () => {
+  const { store } = makeStore();
+  let release;
+  const hold = new Promise((r) => { release = r; });
+  const slow = async (bot, o) => { await hold; return scripted()(bot, o); };
+  const s = session(store, { chooseMove: slow });
+  s.start({ botId: 'b0400', side: 'white' });
+  s.move('e2e4');
+  store.write('v2.game', { ...rec400('w', { id: 'gother' }) });
+  release();
+  await s.ensureBotMove();
+  assert.equal(s.view().replaced, true);
+  assert.equal(s.view().rec.moves.length, 1, 'the bot did not move on the replaced game');
+  assert.equal(s.view().thinking, false);
+  await s.ensureBotMove(); // nothing starts again
+  assert.equal(s.view().rec.moves.length, 1);
+  const r = s.takeStored();
+  assert.equal(r.status, 'ok');
+  assert.equal(s.view().replaced, false);
+  assert.equal(s.view().rec.id, 'gother');
+});
+
 await test('a random bot that throws is not blamed on the engine', async () => {
   const { store } = makeStore();
   const boom = async () => { throw new Error('boom'); };
@@ -413,23 +455,30 @@ await test('a bot that finishes late: a stored game with more moves, other moves
     { name: 'more moves', mk: (r) => ({ ...r, moves: ['e2e4', 'e7e5', 'g1f3'], grades: [null, null, null], events: [], replyMs: [0, 0, 0], pending: 'bot' }), wins: true },
     { name: 'same count, other moves', mk: (r) => ({ ...r, moves: ['d2d4'], pending: 'bot' }), wins: true },
     { name: 'another game id', mk: (r) => ({ ...r, id: 'other' }), wins: true },
-    { name: 'fewer moves (our own failed save)', mk: (r) => ({ ...r, moves: [], grades: [], events: [], replyMs: [], pending: 'me' }), wins: false },
+    { name: 'fewer moves (our own failed save)', mk: (r) => ({ ...r, moves: [], grades: [], events: [], replyMs: [], pending: 'me' }), wins: false, failSave: true },
   ];
   for (const c of cases) {
-    const { store } = makeStore();
-    // his move made, the bot search held, another tab writes, then the bot finishes
-    const { store: st2 } = makeStore();
+    // his move made, the bot search held, another tab writes (or our own save fails), then the bot finishes
+    let failing = false;
+    const { store: st2 } = makeStore({ failWrite: (k) => failing && k.endsWith('v2.game') });
     let release;
     const hold = new Promise((r) => { release = r; });
     const slow = async (bot, o) => { await hold; return scripted()(bot, o); };
     const s2 = session(st2, { chooseMove: slow });
     s2.start({ botId: 'b0400', side: 'white' });
+    if (c.failSave) failing = true; // his move's save fails: the stored copy stays the older one with no moves
     s2.move('e2e4');
     const base = st2.read('v2.game').value;
-    st2.write('v2.game', c.mk(base));
+    if (c.failSave) {
+      assert.equal(base.moves.length, 0, c.name + ': the store really kept the older copy');
+      assert.notEqual(s2.view().saveProblem, null, c.name + ': a save problem is set');
+    } else {
+      st2.write('v2.game', c.mk(base));
+    }
     release();
     await s2.ensureBotMove();
     const n = s2.view().rec.moves.length;
+    if (c.name === 'another game id') assert.equal(s2.view().replaced, true, 'the other-tab notice is set');
     if (c.wins) assert.notEqual(n, 2, c.name + ': the bot must not add its move on top of a game that moved on');
     else assert.equal(n, 2, c.name + ': the bot replies');
   }
@@ -750,6 +799,7 @@ await test('board: marks (last move, picked, dots, capture ring, check), the tab
   assert.equal(sqLabelOf(b.root, 'd5'), 'd5, black pawn, capture here');
   assert.equal(sqLabelOf(b.root, 'e4'), 'e4, white pawn, picked');
   assert.equal(sqEl(b.root, 'e4').getAttribute('aria-pressed'), 'true');
+  assert.equal(sqEl(b.root, 'd5').getAttribute('aria-pressed'), 'false'); // unpicked squares say so (the toggle pattern)
   const stops = b.root.findAll((n) => n.getAttribute('tabindex') === '0');
   assert.equal(stops.length, 1); // one tab stop, not 64
   sqEl(b.root, 'e4').click();
@@ -966,6 +1016,53 @@ await test('game screen: a failed save shows "Could not save." with Try again, a
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(byClass(root, 'game-notice')[0].children.length, 0);
   assert.equal(store.read('v2.game').value.moves[0], 'e2e4');
+});
+
+await test('game screen: a bot failure shows its card with Retry, and a new game does not carry the card over', async () => {
+  const { store } = makeStore();
+  let boom = true;
+  const real = scripted();
+  const chooseMove = async (bot, o) => { if (boom) throw new Error('boom'); return real(bot, o); };
+  const { s, ctx } = gameScreen(store, { session: { chooseMove } });
+  s.start({ botId: 'b0100', side: 'black' });
+  const root = mount(renderGame(ctx));
+  await s.ensureBotMove();
+  const text = byClass(root, 'game-notice')[0].textContent;
+  assert.match(text, /The bot could not make its move\./);
+  assert.match(text, /Your game is kept\. Try again\./);
+  assert.equal(byText(root, 'Retry').length, 1);
+  boom = false;
+  byText(root, 'Retry')[0].click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(s.view().rec.moves.length, 1);
+  assert.equal(byClass(root, 'game-notice')[0].children.length, 0);
+  // fail again, then start a new game: the card goes away
+  boom = true;
+  s.start({ botId: 'b0100', side: 'black' });
+  await s.ensureBotMove();
+  assert.equal(s.view().engine, 'botFailed');
+  s.start({ botId: 'b0100', side: 'white' });
+  assert.notEqual(s.view().engine, 'botFailed');
+  assert.equal(byClass(root, 'game-notice')[0].children.length, 0);
+});
+
+await test('game screen: when another tab replaced the game, a notice with a button to open the newer one', async () => {
+  const { store } = makeStore();
+  let release;
+  const hold = new Promise((r) => { release = r; });
+  const real = scripted();
+  const { s, ctx } = gameScreen(store, { session: { chooseMove: async (b, o) => { await hold; return real(b, o); } } });
+  s.start({ botId: 'b0400', side: 'white' });
+  const root = mount(renderGame(ctx));
+  sqEl(root, 'e2').click(); sqEl(root, 'e4').click();
+  store.write('v2.game', { ...rec400('w', { id: 'gother' }) });
+  release();
+  await s.ensureBotMove();
+  assert.match(byClass(root, 'game-notice')[0].textContent, /This game was replaced in another tab\./);
+  byText(root, 'Open the newer game')[0].click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(byClass(root, 'game-notice')[0].children.length, 0);
+  assert.equal(s.view().rec.id, 'gother');
 });
 
 await test('game screen: leaving the screen stops it listening (the bot still finishes its move)', async () => {
