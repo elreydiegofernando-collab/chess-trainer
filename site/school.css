@@ -19,8 +19,6 @@
 .sc-tick svg { display: block; }
 .sc-pic { display: block; width: 100%; aspect-ratio: 1; border-radius: 7px; flex: 0 0 auto; }
 .sc-pic .l { fill: var(--light); } .sc-pic .d { fill: var(--dark); }
-.sc-pic text { font: 0.92px var(--piece-font); text-anchor: middle; stroke-width: 0.035; paint-order: stroke; }
-.sc-pic .w { fill: #fff; stroke: #333a48; } .sc-pic .b { fill: #20252f; stroke: #0b0d12; }
 @media (min-width: 700px) { .sc-next, .sc-unit { max-width: 780px; } .sc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---- one lesson: it takes the whole screen ---- */
@@ -45,8 +43,7 @@
 .sc-board { touch-action: none; }
 .sc-men, .sc-marks { position: absolute; inset: 0; pointer-events: none; }
 .sc-man, .sc-star, .sc-label { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; display: flex; align-items: center; justify-content: center; }
-.sc-man { transition: transform 0.36s cubic-bezier(0.3, 0.1, 0.2, 1), opacity 0.24s; }
-.sc-man .piece { font-size: calc(var(--sq) * 0.82); }
+.sc-man { transition: transform 0.24s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.08s 0.18s; }
 .sc-man.held { transition: none; z-index: 6; }
 .sc-man.gone { opacity: 0; }
 .sc-man.pop .piece { animation: sc-pop 0.4s; }

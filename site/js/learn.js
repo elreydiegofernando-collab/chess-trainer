@@ -7,9 +7,10 @@ import { newItem, grade, isDue } from './srs.js';
 import { STARTER_PUZZLES } from './puzzles.js';
 import { CURRICULUM } from './curriculum.js';
 import * as B3 from './board3d.js';
+import { face } from './pieces.js';
+import { look, glide, dragging } from './flat.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
-const GLYPH = { p: '♟︎', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 ensure({ learned: {}, srs: {}, puzzles: [], stats: { reviews: 0, correct: 0 } });
@@ -113,6 +114,7 @@ function buildBoard(boardEl, chess, opts) {
   let selected = null;
   let legal = [];
   let highlight = null;
+  let dropped = null; // the square he just dropped a piece on
   const fr = () => ({
     files: orientation === 'white' ? FILES : [...FILES].reverse(),
     ranks: orientation === 'white' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8],
@@ -133,7 +135,7 @@ function buildBoard(boardEl, chess, opts) {
         const t = targets.get(sq);
         if (t) cls.push(t);
         const p = pos[sq];
-        const glyph = p ? `<span class="piece ${p.color}">${GLYPH[p.type]}</span>` : '';
+        const glyph = p ? face(p.type, p.color) : '';
         // New look: a-h and 1-8 on the edge squares, as on the game board, so a
         // solution like "Best was Nxe5" can be found on the board.
         let coords = '';
@@ -142,13 +144,17 @@ function buildBoard(boardEl, chess, opts) {
         html += `<div class="${cls.join(' ')}" data-square="${sq}">${glyph}${coords}</div>`;
       }
     }
+    const was = look(boardEl);
     boardEl.innerHTML = html;
+    glide(boardEl, was, dropped);
+    dropped = null;
   }
   function onClick(e) {
-    if (!opts.interactive) return;
     const cell = e.target.closest('[data-square]');
-    if (!cell) return;
-    const sq = cell.dataset.square;
+    if (cell) tap(cell.dataset.square);
+  }
+  function tap(sq) {
+    if (!opts.interactive) return;
     const piece = chess.get(sq);
     if (selected) {
       const mv = legal.find((m) => m.to === sq);
@@ -169,6 +175,10 @@ function buildBoard(boardEl, chess, opts) {
     if (opts.onMove) opts.onMove(res, chess);
   }
   boardEl.addEventListener('click', onClick);
+  if (opts.interactive) {
+    const mine = (sq) => { const p = chess.get(sq); return opts.interactive && !!p && p.color === chess.turn(); };
+    dragging(boardEl, { mine, pick: (sq) => { if (selected !== sq) { selected = null; tap(sq); } }, go: (sq) => { dropped = sq; tap(sq); } });
+  }
   draw();
   return {
     showMove(uci) { highlight = { from: uci.slice(0, 2), to: uci.slice(2, 4) }; draw(); },

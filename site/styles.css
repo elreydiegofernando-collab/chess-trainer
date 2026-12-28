@@ -26,9 +26,9 @@
   --warn: #e0a955;
   --bad: #e5675f;
 
-  --light: #e2cba3;
-  --dark: #8a5f42;
-  --hl: rgba(246, 201, 96, 0.5);
+  --light: #ecedd3;
+  --dark: #6d9460;
+  --hl: rgba(255, 226, 60, 0.5);
   --sel: rgba(246, 201, 96, 0.95);
   --check: rgba(231, 76, 76, 0.5);
 
@@ -153,15 +153,26 @@ body {
 .sq.dark { background: var(--dark); }
 
 .piece {
-  font-family: var(--piece-font);
-  font-size: calc(var(--sq) * 0.74);
-  line-height: 1;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 3%;
   pointer-events: none;
   user-select: none;
   will-change: transform;
 }
-.piece.w { color: var(--piece-w); -webkit-text-stroke: calc(var(--sq) * 0.02) var(--piece-w-stroke); text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35); }
-.piece.b { color: var(--piece-b); -webkit-text-stroke: calc(var(--sq) * 0.02) var(--piece-b-stroke); text-shadow: 0 2px 3px rgba(0, 0, 0, 0.25); }
+/* The pieces are drawings (js/pieces.js). The letter under each one is only for the 3D board to read. */
+.piece i { position: absolute; font-size: 0; }
+.pic { display: block; width: 100%; height: 100%; }
+.po { fill: none; stroke-width: 8; stroke-linejoin: round; }
+.pc { fill: none; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.pic.w .po { stroke: #3c424d; } .pic.w .pf { fill: #ffffff; } .pic.w .ps { fill: #d3d8df; } .pic.w .pc { stroke: #7d8590; } .pic.w .pd { fill: #3c424d; }
+.pic.b .po { stroke: #191c21; } .pic.b .pf { fill: #4f545d; } .pic.b .ps { fill: #3a3e46; } .pic.b .pc { stroke: #8d95a1; } .pic.b .pd { fill: #e9edf2; }
+.piece.held { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.35)); }
+.ghost { position: absolute; inset: 0; padding: 3%; pointer-events: none; }
+.sq.over { box-shadow: inset 0 0 0 calc(var(--sq) * 0.06) #fff; }
+.board:has(.held) { overflow: visible; }
 
 .coord { position: absolute; font-size: max(9px, calc(var(--sq) * 0.15)); font-weight: 700; pointer-events: none; opacity: 0.75; }
 .coord.rank { top: 2px; left: 3px; }
@@ -226,9 +237,9 @@ select {
 .mat-row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
 .mat-label { color: var(--muted); width: 74px; flex: 0 0 auto; font-size: 12px; }
 .mat-pieces { display: flex; flex-wrap: wrap; gap: 1px; line-height: 1; }
-.cap { font-family: var(--piece-font); font-size: 18px; }
-.cap.w { color: #eef1f6; -webkit-text-stroke: 0.7px var(--piece-w-stroke); }
-.cap.b { color: #11141b; }
+/* The board's green behind them, or the black pieces vanish into the dark panel. */
+.mat-pieces:has(.cap) { background: #8fae83; border-radius: 6px; padding: 1px 8px 1px 3px; }
+.cap { display: inline-block; width: 22px; height: 22px; margin-right: -5px; vertical-align: middle; }
 .cap-none { color: var(--muted); }
 .mat-net { font-size: 12.5px; color: var(--good); font-weight: 700; }
 
@@ -305,9 +316,9 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .promo-card, .go-card { max-width: 100%; background: #1d2433; border: 1px solid var(--line); padding: 18px 20px; border-radius: 16px; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55); text-align: center; }
 .promo-title, .go-title { font-weight: 700; margin-bottom: 12px; font-size: 18px; }
 .promo-row { display: flex; gap: 10px; justify-content: center; }
-.promo-btn { width: 66px; height: 66px; font-family: var(--piece-font); font-size: 42px; line-height: 1; padding: 0; }
-.promo-btn.w { color: var(--piece-w); -webkit-text-stroke: 1.4px var(--piece-w-stroke); background: #424b61; }
-.promo-btn.b { color: var(--piece-b); -webkit-text-stroke: 1.4px var(--piece-b-stroke); background: #cfd6e6; }
+.promo-btn { width: 66px; height: 66px; padding: 5px; }
+.promo-btn.w { background: var(--dark); }
+.promo-btn.b { background: var(--light); }
 .go-card button { margin: 6px 6px 0; }
 
 /* Small boards (phones): shrink the overlay cards to fit inside the board. */

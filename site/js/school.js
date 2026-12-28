@@ -3,8 +3,8 @@
 import { UNITS, ALL, load, again, play, uci, mates, rightMove, punish, kingReply, NAME } from './lessons.js';
 import { getStore, update, ensure } from './store.js';
 import * as B3 from './board3d.js';
+import { face, art } from './pieces.js';
 
-const GLYPH = { p: '♟︎', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3 1.8 9.3l7.1-.9z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -22,11 +22,11 @@ let run = 0; // goes up every time the screen changes, so nothing left over keep
 // A small board, zoomed in on where the pieces are.
 function picture(fen) {
   let dark = '', men = ''; const at = load(fen).board().flat().filter(Boolean).map((p) => xy(p.square)), lo = (i) => Math.min(...at.map((q) => q[i])), hi = (i) => Math.max(...at.map((q) => q[i]));
-  const size = Math.min(8, Math.max(4, hi(0) - lo(0) + 1, hi(1) - lo(1) + 1)), start = (i) => Math.max(0, Math.min(8 - size, Math.round((lo(i) + hi(i) + 1 - size) / 2)));
+  const size = Math.min(8, Math.max(3, hi(0) - lo(0) + 1, hi(1) - lo(1) + 1)), start = (i) => Math.max(0, Math.min(8 - size, Math.round((lo(i) + hi(i) + 1 - size) / 2)));
   // The photo of the real board comes in closer than the drawing.
   const tight = Math.max(2.5, Math.min(7.4, Math.max(hi(0) - lo(0), hi(1) - lo(1)) + 1.5)), mid = [(lo(0) + hi(0) + 1) / 2, (lo(1) + hi(1) + 1) / 2 - 0.12], near = [mid[0] - tight / 2, mid[1] - tight / 2, mid[0] + tight / 2, mid[1] + tight / 2];
   for (let r = 0; r < 8; r += 1) for (let c = 0; c < 8; c += 1) if ((r + c) % 2) dark += `M${c} ${r}h1v1h-1z`;
-  for (const p of load(fen).board().flat()) if (p) { const [x, y] = xy(p.square); men += `<text class="${p.color}" x="${x + 0.5}" y="${y + 0.8}">${GLYPH[p.type]}</text>`; }
+  for (const p of load(fen).board().flat()) if (p) { const [x, y] = xy(p.square); men += `<g class="pic ${p.color}" transform="translate(${x + 0.03} ${y + 0.03}) scale(0.0094)">${art(p.type)}</g>`; }
   return `<svg class="sc-pic" data-fen="${fen}" data-crop="${near.join()}" viewBox="${start(0)} ${start(1)} ${size} ${size}" aria-hidden="true"><rect width="8" height="8" class="l"/><path d="${dark}" class="d"/>${men}</svg>`;
 }
 // The drawings turn into photos of the real board, one each frame, so the list is never slow to open.
@@ -72,15 +72,17 @@ function makeBoard(host, flip) {
   const place = (el, sq) => { el.dataset.sq = sq; const [x, y] = spot(sq); el.style.transform = `translate(${x * 100}%, ${y * 100}%)`; };
   const B = {
     wrap, cells, men, input: null,
-    set(chess) { menEl.innerHTML = ''; men.clear(); for (const p of chess.board().flat()) if (p) { const el = document.createElement('div'); el.className = 'sc-man'; el.innerHTML = `<span class="piece ${p.color}">${GLYPH[p.type]}</span>`; place(el, p.square); menEl.append(el); men.set(p.square, el); } },
+    set(chess) { menEl.innerHTML = ''; men.clear(); for (const p of chess.board().flat()) if (p) { const el = document.createElement('div'); el.className = 'sc-man'; el.innerHTML = face(p.type, p.color); place(el, p.square); menEl.append(el); men.set(p.square, el); } },
     home(sq) { const el = men.get(sq); if (el) { el.classList.remove('held'); place(el, sq); } },
     // Play a move that chess.js already made: slide the piece, take what it takes, jump the rook, turn the pawn into a queen.
     slide(m) {
       const el = men.get(m.from), gone = m.captured && (m.flags.includes('e') ? m.to[0] + m.from[1] : m.to), dead = gone && men.get(gone);
       if (dead) { men.delete(gone); dead.classList.add('gone'); setTimeout(() => dead.remove(), 260); }
-      if (!el) return; men.delete(m.from); men.set(m.to, el); el.classList.remove('held'); menEl.append(el); void el.offsetWidth; place(el, m.to);
+      if (!el) return; men.delete(m.from); men.set(m.to, el); const byHand = el.classList.contains('held'); el.classList.remove('held'); menEl.append(el);
+      // A piece he dropped is already there, so it does not slide a second time.
+      if (byHand) { el.style.transition = 'none'; place(el, m.to); void el.offsetWidth; el.style.transition = ''; } else { void el.offsetWidth; place(el, m.to); }
       const rook = m.flags.includes('k') ? ['h', 'f'] : m.flags.includes('q') ? ['a', 'd'] : null; if (rook) { const y = m.from[1], r = men.get(rook[0] + y); if (r) { men.delete(rook[0] + y); men.set(rook[1] + y, r); place(r, rook[1] + y); } }
-      if (m.promotion) setTimeout(() => { el.firstChild.textContent = GLYPH[m.promotion]; el.classList.add('pop'); }, 260);
+      if (m.promotion) setTimeout(() => { el.innerHTML = face(m.promotion, m.color); el.classList.add('pop'); }, 230);
       B.clear('last'); B.mark('last', [m.from, m.to]);
     },
     mark(cls, list) { for (const sq of list) cells[sq]?.classList.add(cls); },
@@ -106,9 +108,11 @@ function makeBoard(host, flip) {
     const over = at(e); B.clear('over'); if (over && over !== held.sq) cells[over].classList.add('over');
   });
   const drop = (e, off) => {
-    if (!held || held.id !== e.pointerId) return; const h = held, I = B.input, sq = off ? null : at(e); held = null; B.clear('over'); if (h.moved) { B.home(h.sq); B3.drop(); } if (!I || off) return;
+    if (!held || held.id !== e.pointerId) return; const h = held, I = B.input, sq = off ? null : at(e); held = null; B.clear('over'); if (h.moved) B3.drop();
+    if (h.moved && I && !I.tap && sq && sq !== h.sq) { I.go(h.sq, sq); if (men.get(h.sq) === h.el) B.home(h.sq); return; }
+    if (h.moved) B.home(h.sq); if (!I || off) return;
     if (I.tap) { if (sq === h.sq) I.tap(sq); return; }
-    if (h.moved) { if (sq && sq !== h.sq) I.go(h.sq, sq); return; }
+    if (h.moved) return;
     if (sq !== h.sq) return; if (h.el) { if (h.again && !I.keep) B.select(null); return; } if (picked) I.go(picked, sq); else I.empty?.(sq);
   };
   wrap.addEventListener('pointerup', (e) => drop(e, false)); wrap.addEventListener('pointercancel', (e) => drop(e, true));

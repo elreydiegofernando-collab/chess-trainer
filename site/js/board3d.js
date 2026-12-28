@@ -1,11 +1,11 @@
 // The 3D board. The game and the lessons still draw their flat board into the page; this reads that board and shows it as
 // a real one, so no rule and no lesson had to change. Turn it off (or open it where 3D is missing) and the flat board is back.
 // Nothing is drawn while nothing moves, so the phone stays cool and the engine keeps the processor.
-const KEY = 'chess-board-view', FILES = 'abcdefgh';
+const KEY = 'chess-board-view-2', FILES = 'abcdefgh';
 const TYPES = { '♚': 'k', '♛': 'q', '♜': 'r', '♝': 'b', '♞': 'n', '♟': 'p' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const can3d = (() => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; g.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } })();
-let wanted = true; try { wanted = localStorage.getItem(KEY) !== 'flat'; } catch { /* no storage: stay with 3D */ }
+let wanted = false; try { wanted = localStorage.getItem(KEY) === '3d'; } catch { /* no storage: stay flat */ } // flat unless he asks for 3D (his word 12/28/2026)
 let broken = false;
 export const is3d = () => can3d && wanted && !broken;
 

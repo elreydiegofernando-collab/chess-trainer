@@ -17,6 +17,8 @@ const FILES = [
   'manifest.webmanifest',
   'js/app.js',
   'js/board3d.js',
+  'js/flat.js',
+  'js/pieces.js',
   'js/curriculum.js',
   'js/engine.js',
   'js/learn.js',

@@ -10,9 +10,10 @@ import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText
 import { mergeSettings } from './settings.js';
 import { startTip, repeatTip, recordMistake, findLesson } from './tips.js';
 import * as B3 from './board3d.js';
+import { face, icon, NAME } from './pieces.js';
+import { look, glide, dragging } from './flat.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
-const GLYPH = { p: '♟︎', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const DIFFICULTY = [
@@ -51,7 +52,7 @@ let legal = [];
 let thinking = false;
 let analyzing = false;
 let coaching = false;
-let animate = false;
+let dropped = null; // the square he just dropped a piece on, so it does not slide again
 let engineReqId = 0;
 let evalReqId = 0;
 let reviewMarks = {};
@@ -206,45 +207,27 @@ function render() {
       const t = targets.get(square);
       if (t) cls.push(t);
       const piece = pos[square];
-      const glyph = piece ? `<span class="piece ${piece.color}">${GLYPH[piece.type]}</span>` : '';
+      const glyph = piece ? face(piece.type, piece.color) : '';
       let coords = '';
       if (f === 0) coords += `<span class="coord rank">${ranks[r]}</span>`;
       if (r === 7) coords += `<span class="coord file">${files[f]}</span>`;
       html += `<div class="${cls.join(' ')}" data-square="${square}">${glyph}${coords}</div>`;
     }
   }
+  const was = look(boardEl);
   boardEl.innerHTML = html;
   boardEl.classList.toggle('previewing', !!preview);
   boardEl.classList.toggle('mated', !preview && game.isCheckmate());
   drawArrows(preview ? preview.arrows : boardArrows);
 
-  if (animate && last && !reduceMotion) animateLast(last);
-  animate = false;
+  glide(boardEl, was, dropped);
+  dropped = null;
 
   renderStatus();
   renderOpening();
   renderMoves();
   renderMaterial();
   renderGameOver();
-}
-
-function animateLast(last) {
-  const piece = boardEl.querySelector(`[data-square="${last.to}"] .piece`);
-  if (!piece) return;
-  const sq = boardEl.clientWidth / 8;
-  const { files, ranks } = displayFilesRanks();
-  const dx = (files.indexOf(last.from[0]) - files.indexOf(last.to[0])) * sq;
-  const dy = (ranks.indexOf(Number(last.from[1])) - ranks.indexOf(Number(last.to[1]))) * sq;
-  piece.parentElement.style.zIndex = '5';
-  piece.style.transform = `translate(${dx}px, ${dy}px)`;
-  requestAnimationFrame(() => {
-    piece.style.transition = 'transform 180ms ease-out';
-    piece.style.transform = 'translate(0, 0)';
-    setTimeout(() => {
-      piece.style.transition = '';
-      if (piece.parentElement) piece.parentElement.style.zIndex = '';
-    }, 220);
-  });
 }
 
 function renderStatus() {
@@ -306,26 +289,22 @@ function renderMoves() {
 }
 
 function renderMaterial() {
-  const counts = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
-  for (const row of game.board()) for (const cell of row) if (cell && cell.type !== 'k') counts[cell.color][cell.type]++;
-  const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
-  const byWhite = [];
-  const byBlack = [];
+  // What was taken comes from the moves played, so a practice position starts at
+  // none and a pawn that became a queen does not count as taken.
+  const order = ['q', 'r', 'b', 'n', 'p'];
+  const took = { w: [], b: [] };
+  for (const m of game.history({ verbose: true })) if (m.captured) took[m.color].push(m.captured);
+  for (const c of ['w', 'b']) took[c].sort((x, y) => order.indexOf(x) - order.indexOf(y));
   let wMat = 0;
   let bMat = 0;
-  for (const t of ['q', 'r', 'b', 'n', 'p']) {
-    for (let i = 0; i < start[t] - counts.b[t]; i++) byWhite.push(t);
-    for (let i = 0; i < start[t] - counts.w[t]; i++) byBlack.push(t);
-    wMat += counts.w[t] * VALUE[t];
-    bMat += counts.b[t] * VALUE[t];
-  }
+  for (const row of game.board()) for (const cell of row) if (cell && cell.type !== 'k') { if (cell.color === 'w') wMat += VALUE[cell.type]; else bMat += VALUE[cell.type]; }
   const net = wMat - bMat;
   const glyphs = (arr, color) =>
-    arr.length ? arr.map((t) => `<span class="cap ${color}">${GLYPH[t]}</span>`).join('') : '<span class="cap-none">none</span>';
+    arr.length ? arr.map((t) => `<span class="cap">${icon(t, color)}</span>`).join('') : '<span class="cap-none">none</span>';
   const netText = net === 0 ? 'Material even' : net > 0 ? `White ahead +${net}` : `Black ahead +${-net}`;
   materialEl.innerHTML =
-    `<div class="mat-row"><span class="mat-label">White took</span><span class="mat-pieces">${glyphs(byWhite, 'b')}</span></div>` +
-    `<div class="mat-row"><span class="mat-label">Black took</span><span class="mat-pieces">${glyphs(byBlack, 'w')}</span></div>` +
+    `<div class="mat-row"><span class="mat-label">White took</span><span class="mat-pieces">${glyphs(took.w, 'b')}</span></div>` +
+    `<div class="mat-row"><span class="mat-label">Black took</span><span class="mat-pieces">${glyphs(took.b, 'w')}</span></div>` +
     `<div class="mat-net">${netText}</div>`;
 }
 
@@ -539,7 +518,6 @@ function stepTo(k) {
   const L = preview.lines[preview.which];
   const max = L.steps.length - 1;
   const step = Math.max(0, Math.min(max, k));
-  animate = step === preview.step + 1;
   preview.step = step;
   const st = L.steps[step];
   preview.chess = new Chess(st.fen);
@@ -690,6 +668,9 @@ function onSquareClick(square) {
   if (canSelect(square)) selectSquare(square);
 }
 
+// Can he lift this piece right now?
+const canLift = (sq) => promotionEl.classList.contains('hidden') && !preview && !(whyState && whyState.nudge) && !thinking && !analyzing && !coaching && !game.isGameOver() && canSelect(sq);
+
 function playMove(mv) {
   if (mv.isPromotion()) {
     askPromotion(mv.color, (p) => commitMove({ from: mv.from, to: mv.to, promotion: p }, true));
@@ -711,7 +692,6 @@ function commitMove(desc, human) {
   clearSelection();
   boardArrows = [];
   if (human) clearReview();
-  animate = true;
   render();
   updateEval();
   if (human) afterHumanMove(preFen, mv);
@@ -806,7 +786,7 @@ async function maybeEngineMove() {
   if (uci && uci !== '(none)') {
     const desc = { from: uci.slice(0, 2), to: uci.slice(2, 4) };
     if (uci.length > 4) desc.promotion = uci[4];
-    try { game.move(desc); animate = true; } catch (_) {}
+    try { game.move(desc); } catch (_) {}
   }
   boardArrows = [];
   render();
@@ -817,7 +797,7 @@ function askPromotion(color, cb) {
   const pieces = ['q', 'r', 'b', 'n'];
   promotionEl.innerHTML =
     `<div class="promo-card"><div class="promo-title">Promote to</div><div class="promo-row">` +
-    pieces.map((p) => `<button class="promo-btn ${color}" data-piece="${p}">${GLYPH[p]}</button>`).join('') +
+    pieces.map((p) => `<button class="promo-btn ${color}" data-piece="${p}" aria-label="${NAME[p]}">${icon(p, color)}</button>`).join('') +
     `</div></div>`;
   promotionEl.classList.remove('hidden');
   function cleanup() {
@@ -1332,6 +1312,7 @@ boardEl.addEventListener('click', (e) => {
   const cell = e.target.closest('[data-square]');
   if (cell) onSquareClick(cell.dataset.square);
 });
+dragging(boardEl, { mine: canLift, pick: (sq) => { if (selected !== sq) selectSquare(sq); }, go: (sq) => { dropped = sq; onSquareClick(sq); } });
 document.getElementById('btn-new').addEventListener('click', () => { endShowMe(false); newGame(); });
 document.getElementById('btn-undo').addEventListener('click', () => { if (preview) return endShowMe(false); undo(); });
 document.getElementById('btn-flip').addEventListener('click', flip);

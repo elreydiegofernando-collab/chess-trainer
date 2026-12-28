@@ -43,8 +43,10 @@ but not for home-screen apps.
 3. **Controls** under the board: **New**, **Undo** (or the Left-arrow key on a
    keyboard), **Flip**, **Hint** (draws the engine's suggestion as an arrow, with
    a **Why this move?** button).
-   The board is a real 3D one (`site/js/board3d.js`): drag a piece or tap it and then
-   tap where it goes. **2D** shows the flat board, **3D** brings the real one back.
+   The board is flat, seen from straight above, and every move slides
+   (`site/js/flat.js`, pieces drawn in `site/js/pieces.js`): drag a piece or tap it and
+   then tap where it goes. **3D** shows a real 3D board (`site/js/board3d.js`),
+   **2D** brings the flat one back.
 4. **Show me** steps through the engine's line on the board, one move at a time:
    how your move gets punished, and how the better move plays out. **Done** goes
    back to the real game.
