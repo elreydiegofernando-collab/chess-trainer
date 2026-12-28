@@ -6,6 +6,7 @@ import { getStore, update, ensure } from './store.js';
 import { newItem, grade, isDue } from './srs.js';
 import { STARTER_PUZZLES } from './puzzles.js';
 import { CURRICULUM } from './curriculum.js';
+import * as B3 from './board3d.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
 const GLYPH = { p: '♟︎', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
@@ -447,7 +448,7 @@ function renderPuzzle(item, head) {
       ${head}
       <div class="rv-kind">Puzzle · ${esc(pz.theme || '')}</div>
       <div class="rv-q">${esc(pz.prompt || 'Find the best move.')}</div>
-      <div class="rv-boardwrap"><div id="rv-board" class="board"></div></div>
+      <div class="rv-boardwrap"><div class="board-wrap"><div id="rv-board" class="board"></div></div></div>
       <div class="rv-feedback" id="rv-fb"></div>
       <div class="rv-actions"><button id="rv-sol">Show solution</button><button id="rv-next" class="primary hidden">Next</button></div>
     </div>`;
@@ -476,6 +477,7 @@ function renderPuzzle(item, head) {
       nextBtn.classList.remove('hidden');
     },
   });
+  B3.attach(boardEl.parentElement, { tap: (sq) => boardEl.querySelector(`[data-square="${sq}"]`)?.click() });
   solBtn.addEventListener('click', () => {
     if (answered) return;
     answered = true;

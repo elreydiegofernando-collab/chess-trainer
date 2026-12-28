@@ -26,8 +26,8 @@
   --warn: #e0a955;
   --bad: #e5675f;
 
-  --light: #e8edf3;
-  --dark: #6f81a1;
+  --light: #e2cba3;
+  --dark: #8a5f42;
   --hl: rgba(246, 201, 96, 0.5);
   --sel: rgba(246, 201, 96, 0.95);
   --check: rgba(231, 76, 76, 0.5);
@@ -141,6 +141,12 @@ body {
 .arrows .bad { --arrow: rgba(229, 103, 95, 0.92); }
 .arrows .next { --arrow: rgba(160, 172, 194, 0.85); }
 .board.previewing { box-shadow: 0 0 0 3px rgba(109, 158, 235, 0.6), 0 18px 50px rgba(0, 0, 0, 0.5); }
+
+/* The 3D board (js/board3d.js) stands on the flat one and takes the taps. The flat one stays for screen readers. */
+.board3d { position: absolute; left: -2.5%; top: -2.5%; width: 105%; height: 105%; z-index: 6; touch-action: none; border-radius: 10px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.is3d .board, .is3d .arrows, .is3d .sc-men, .is3d .sc-marks { opacity: 0; box-shadow: none; }
+.v3d .board-wrap > .board { aspect-ratio: 1 / 0.89; }
+.is3d:has(.previewing) .board3d { box-shadow: 0 0 0 3px rgba(109, 158, 235, 0.6); }
 
 .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sq.light { background: var(--light); }
@@ -384,7 +390,7 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rv-a { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.6; }
 .rv-actions { display: flex; gap: 10px; margin-top: 12px; }
 .rv-boardwrap { display: flex; justify-content: center; margin: 6px 0 10px; }
-.rv-boardwrap .board { width: min(100%, 600px); }
+.rv-boardwrap .board-wrap { width: min(100%, 600px); }
 .rv-feedback { min-height: 20px; font-size: 14px; line-height: 1.5; margin-top: 6px; }
 .rv-feedback .ok { color: var(--good); font-weight: 700; }
 .rv-feedback .no { color: var(--warn); font-weight: 700; }
@@ -592,7 +598,7 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .chk { min-height: 0; font-size: 13px; gap: 8px; }
   .chk input { width: 15px; height: 15px; }
   .toggles { gap: 6px; }
-  .rv-boardwrap .board { width: min(100%, var(--board-max)); }
+  .rv-boardwrap .board-wrap { width: min(100%, var(--board-max)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,6 +9,7 @@ import { engine } from './engine.js';
 import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText, GRADE_LABEL, GRADE_MARK } from './why.js';
 import { mergeSettings } from './settings.js';
 import { startTip, repeatTip, recordMistake, findLesson } from './tips.js';
+import * as B3 from './board3d.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
 const GLYPH = { p: '♟︎', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
@@ -214,6 +215,7 @@ function render() {
   }
   boardEl.innerHTML = html;
   boardEl.classList.toggle('previewing', !!preview);
+  boardEl.classList.toggle('mated', !preview && game.isCheckmate());
   drawArrows(preview ? preview.arrows : boardArrows);
 
   if (animate && last && !reduceMotion) animateLast(last);
@@ -1334,6 +1336,12 @@ document.getElementById('btn-new').addEventListener('click', () => { endShowMe(f
 document.getElementById('btn-undo').addEventListener('click', () => { if (preview) return endShowMe(false); undo(); });
 document.getElementById('btn-flip').addEventListener('click', flip);
 document.getElementById('btn-hint').addEventListener('click', hint);
+{
+  const b = document.getElementById('btn-view');
+  const show = () => { b.lastElementChild.textContent = B3.is3d() ? '2D' : '3D'; const t = B3.is3d() ? 'Show the flat board' : 'Show the 3D board'; b.title = t; b.setAttribute('aria-label', t); };
+  b.hidden = !B3.can3d; show(); B3.onChange(show);
+  b.addEventListener('click', () => B3.set3d(!B3.is3d()));
+}
 document.getElementById('btn-analyze').addEventListener('click', analyzeGame);
 document.getElementById('btn-review').addEventListener('click', copyForReview);
 document.getElementById('btn-pgn').addEventListener('click', copyPgn);
@@ -1447,6 +1455,10 @@ function showTab(which, lessonKey) {
     tab.classList.toggle('on', name === which);
     tab.setAttribute('aria-selected', String(name === which));
   }
+  // The 3D board stands on whichever board is on the screen.
+  if (which === 'play') B3.attach(boardEl.parentElement, { tap: (sq) => boardEl.querySelector(`[data-square="${sq}"]`)?.click() });
+  else if (which === 'lessons') window.schoolBoard?.();
+  else B3.leave();
   if (which === 'learn' && window.learnView) {
     if (lessonKey) window.learnView.openLesson(lessonKey);
     else window.learnView.refresh();

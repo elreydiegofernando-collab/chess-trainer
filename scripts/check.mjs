@@ -23,7 +23,7 @@ function walk(dir) {
 
 // Files the browser never needs at run time: the service worker itself,
 // robots.txt, and the license and source notes kept next to vendored files.
-const NOT_CACHED = /^(sw\.js|robots\.txt)$|(^|\/)(Copying\.txt|OFL\.txt|SOURCE\.md)$/;
+const NOT_CACHED = /^(sw\.js|robots\.txt)$|(^|\/)(Copying\.txt|OFL\.txt|LICENSE\.txt|SOURCE\.md)$/;
 
 const sw = readFileSync(join(SITE, 'sw.js'), 'utf8');
 if (!/^const VERSION = 'dev';$/m.test(sw)) problems.push("sw.js: missing the line `const VERSION = 'dev';` that the deploy workflow stamps");

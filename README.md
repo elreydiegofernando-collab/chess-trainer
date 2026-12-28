@@ -43,6 +43,8 @@ but not for home-screen apps.
 3. **Controls** under the board: **New**, **Undo** (or the Left-arrow key on a
    keyboard), **Flip**, **Hint** (draws the engine's suggestion as an arrow, with
    a **Why this move?** button).
+   The board is a real 3D one (`site/js/board3d.js`): drag a piece or tap it and then
+   tap where it goes. **2D** shows the flat board, **3D** brings the real one back.
 4. **Show me** steps through the engine's line on the board, one move at a time:
    how your move gets punished, and how the better move plays out. **Done** goes
    back to the real game.
@@ -117,6 +119,8 @@ To update chess.js or Stockfish: change the version in `package.json`, run
   details and checksums in `site/vendor/stockfish/SOURCE.md`.
 - chess.js 1.4.0 (`site/vendor/chess.js`): BSD 2-Clause, notice inside the file.
   Source: https://github.com/jhlywa/chess.js
+- three.js r170 (`site/vendor/three/`): MIT, see `site/vendor/three/LICENSE.txt`.
+  Source: https://github.com/mrdoob/three.js
 - Noto Sans Symbols 2, chess glyph subset (`site/vendor/fonts/`): SIL Open Font
   License 1.1, see `site/vendor/fonts/OFL.txt`. Source:
   https://github.com/notofonts/symbols
