@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- A personal app: keep it out of search results. -->
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="description" content="Play full chess games against Stockfish, learn step by step, and copy games for Claude to review." />
+    <meta name="description" content="Learn chess one hands-on lesson at a time, then play full games against Stockfish with a coach." />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#161c2b" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -24,19 +24,24 @@
     </script>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="ui-new.css" />
+    <link rel="stylesheet" href="school.css" />
   </head>
   <body>
     <div id="app">
       <header class="topbar">
         <div class="brand"><span class="logo" aria-hidden="true">&#9822;</span><span>Chess Trainer</span></div>
         <nav class="tabs" role="tablist">
-          <button id="tab-play" class="tab on" role="tab" aria-selected="true">Play</button>
-          <button id="tab-learn" class="tab" role="tab" aria-selected="false">Learn <span id="learn-due" class="pill hidden"></span></button>
+          <button id="tab-lessons" class="tab on" role="tab" aria-selected="true">Lessons</button>
+          <button id="tab-play" class="tab" role="tab" aria-selected="false">Play</button>
+          <button id="tab-learn" class="tab" role="tab" aria-selected="false">Study <span id="learn-due" class="pill hidden"></span></button>
         </nav>
-        <div class="tag">Play, then copy a game for Claude to review.</div>
+        <div class="tag">Lessons first, then play.</div>
       </header>
 
-      <div id="play-view">
+      <!-- Lessons first: the app opens here (js/school.js). -->
+      <div id="school-view"></div>
+
+      <div id="play-view" class="hidden">
         <main class="layout">
           <section class="board-area">
             <!-- New look, phones: whose move, check, the computer thinking and the eval, right above the board. -->
@@ -174,9 +179,13 @@
     <noscript>Chess Trainer needs JavaScript turned on.</noscript>
     <script type="module" src="js/app.js"></script>
     <script type="module" src="js/learn.js"></script>
+    <script type="module" src="js/school.js"></script>
     <script>
       // Offline cache. Only on HTTPS (the live site), so local runs always load fresh files.
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        // A new version shows right away when the lesson list is open, and at the next open otherwise.
+        const had = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && window.schoolIdle && window.schoolIdle()) location.reload(); });
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('sw.js').catch(() => {});
         });

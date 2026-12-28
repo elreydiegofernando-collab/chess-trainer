@@ -13,13 +13,16 @@ const FILES = [
   'index.html',
   'styles.css',
   'ui-new.css',
+  'school.css',
   'manifest.webmanifest',
   'js/app.js',
   'js/curriculum.js',
   'js/engine.js',
   'js/learn.js',
+  'js/lessons.js',
   'js/openings.js',
   'js/puzzles.js',
+  'js/school.js',
   'js/srs.js',
   'js/settings.js',
   'js/store.js',
@@ -52,8 +55,14 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       // Other apps on this github.io origin keep their own caches; only touch ours.
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('chess-trainer-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then(async (keys) => {
+        const old = keys.filter((k) => k.startsWith('chess-trainer-') && k !== CACHE);
+        // A page from before the lessons (no js/school.js in its cache) cannot reload itself, so do it here, one time.
+        const before = await Promise.all(old.map(async (k) => !(await (await caches.open(k)).match('js/school.js'))));
+        await Promise.all(old.map((k) => caches.delete(k)));
+        await self.clients.claim();
+        if (before.some(Boolean)) for (const c of await self.clients.matchAll({ type: 'window' })) if ('navigate' in c) c.navigate(c.url).catch(() => {});
+      })
   );
 });
 

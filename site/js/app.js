@@ -1435,20 +1435,19 @@ if (UI_NEW && stripEl) {
   renderStrip();
 }
 
-// Play / Learn tabs
-const tabPlay = document.getElementById('tab-play');
-const tabLearn = document.getElementById('tab-learn');
-const playView = document.getElementById('play-view');
-const learnViewEl = document.getElementById('learn-view');
+// Lessons / Play / Study tabs. The app opens on Lessons (index.html, school.js).
+const TABS = {
+  lessons: [document.getElementById('tab-lessons'), document.getElementById('school-view')],
+  play: [document.getElementById('tab-play'), document.getElementById('play-view')],
+  learn: [document.getElementById('tab-learn'), document.getElementById('learn-view')],
+};
 function showTab(which, lessonKey) {
-  const learn = which === 'learn';
-  playView.classList.toggle('hidden', learn);
-  learnViewEl.classList.toggle('hidden', !learn);
-  tabPlay.classList.toggle('on', !learn);
-  tabLearn.classList.toggle('on', learn);
-  tabPlay.setAttribute('aria-selected', String(!learn));
-  tabLearn.setAttribute('aria-selected', String(learn));
-  if (learn && window.learnView) {
+  for (const [name, [tab, view]] of Object.entries(TABS)) {
+    view.classList.toggle('hidden', name !== which);
+    tab.classList.toggle('on', name === which);
+    tab.setAttribute('aria-selected', String(name === which));
+  }
+  if (which === 'learn' && window.learnView) {
     if (lessonKey) window.learnView.openLesson(lessonKey);
     else window.learnView.refresh();
   }
@@ -1458,8 +1457,7 @@ window.showPlay = () => {
   showTab('play');
   window.scrollTo(0, 0);
 };
-tabPlay.addEventListener('click', () => showTab('play'));
-tabLearn.addEventListener('click', () => showTab('learn'));
+for (const [name, [tab]] of Object.entries(TABS)) tab.addEventListener('click', () => showTab(name));
 
 if (!hasEngine) {
   mode = 'passplay';
