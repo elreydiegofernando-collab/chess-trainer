@@ -5,12 +5,13 @@ import { getStore, update, ensure } from './store.js';
 import * as B3 from './board3d.js';
 import { art } from './pieces.js';
 import { LEVELS as ROAD, levelOf, after } from './road.js';
+import { OPENINGS } from './openlessons.js';
 import { PATTERNS } from './patterns.js';
 import { makeBoard, viewButton, xy, wait, legal, kingAt } from './lessonboard.js';
 import { solve, watch, whyCard, whyNot } from './solve.js';
 import { engine } from './engine.js';
 
-const UNITS = [...BASICS, ...ROAD], ALL = UNITS.flatMap((u) => u.lessons), FIRST = BASICS.flatMap((u) => u.lessons);
+const UNITS = [...BASICS, ...ROAD, ...OPENINGS], ALL = UNITS.flatMap((u) => u.lessons), FIRST = BASICS.flatMap((u) => u.lessons);
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -40,22 +41,22 @@ async function photograph() {
     if (my !== run) return; const out = document.createElement('canvas'); out.width = out.height = 330; out.className = 'sc-pic'; out.getContext('2d').drawImage(c, 0, 0); svg.replaceWith(out);
   }
 }
-// The next lesson: the first one not done, on the road if he said he knows the basics.
+// The next lesson: the first one not done, on the road if he said he knows the basics or already did a lesson there.
 const beaten = (r) => !!getStore().guided?.beat?.[r.id];
-const PATH = [...FIRST, ...ROAD.flatMap((b) => [...b.lessons, ...b.rivals])]; // the lessons of a level, then its players
-const nextUp = () => { const open = PATH.filter((x) => (x.plays ? !beaten(x) : !isDone(x.id))); return (getStore().school.road && open.find((x) => !FIRST.includes(x))) || open[0]; };
+const PATH = [...FIRST, ...ROAD.flatMap((b) => [...b.lessons, ...b.rivals]), ...OPENINGS.flatMap((u) => u.lessons)]; // the lessons of a level, then its players
+const nextUp = () => { const open = PATH.filter((x) => (x.plays ? !beaten(x) : !isDone(x.id))); return ((getStore().school.road || ALL.some((l) => !FIRST.includes(l) && isDone(l.id))) && open.find((x) => !FIRST.includes(x))) || open[0]; };
 const players = (u, next) => `<div class="sc-rivals"><b>Now beat this level</b>${u.rivals.map((r) => `<button data-rival="${r.id}" class="${beaten(r) ? 'done' : ''}${r === next ? ' now' : ''}"><i>${beaten(r) ? CHECK : r.rating.toLocaleString('en-US')}</i><span><b>${r.name}</b>${r.how}</span></button>`).join('')}</div>`;
 const tiles = (u, next) => u.lessons.map((l) => `<button class="sc-tile${isDone(l.id) ? ' done' : ''}${l === next ? ' now' : ''}" data-lesson="${l.id}">${picture(l.fen)}<span>${l.name}</span>${isDone(l.id) ? `<i class="sc-tick" aria-label="Done">${CHECK}</i>` : ''}</button>`).join('');
 export function renderHome() {
   run += 1; app.classList.remove('in-lesson'); B3.leave();
   const next = nextUp(), foe = next?.plays ? next : null, count = ALL.filter((l) => isDone(l.id)).length, card = foe ? { fen: foe.fen || (foe.fen = after(foe.open)) } : next || ALL[0], started = ALL.some((l) => !FIRST.includes(l) && isDone(l.id));
   const unit = (u, i) => { const mine = u.lessons.includes(next) || !!u.rivals?.includes(next), full = u.rivals && u.lessons.every((l) => isDone(l.id)) && u.rivals.every(beaten); return `<details class="sc-unit" data-u="${i}"${mine ? ' open' : ''}><summary><h2>${u.name}<span>${full ? 'Cleared' : `${u.lessons.filter((l) => isDone(l.id)).length} of ${u.lessons.length}`}</span></h2>${u.about ? `<p>${u.about}</p>` : ''}</summary><div class="sc-tiles">${mine ? tiles(u, next) : ''}</div>${u.rivals ? players(u, next) : ''}</details>`; };
+  const parts = [['The basics', BASICS, 0], ['The road to 2400', ROAD, BASICS.length], ['Openings', OPENINGS, BASICS.length + ROAD.length]]; // his level first, the basics last once he is past them
   root.innerHTML = `<button class="sc-next" ${foe ? `data-rival="${foe.id}"` : `data-lesson="${next ? next.id : ''}"`}>${picture(card.fen)}<span class="sc-next-text">
       <span class="sc-small">${foe ? `${levelOf(foe).name}: beat this level` : next ? `Lesson ${ALL.indexOf(next) + 1} of ${ALL.length}` : `All ${ALL.length} lessons done`}</span>
       <b>${next ? next.name : 'Now play a game'}</b><span class="sc-go">${!next || foe ? 'Play' : count ? 'Keep going' : 'Start here'}</span></span></button>
     ${FIRST.includes(next) && !started ? '<button class="sc-jump" data-jump>I know the basics. Start at 900 to 1200.</button>' : ''}
-    <h3 class="sc-part">The basics</h3>${BASICS.map(unit).join('')}
-    <h3 class="sc-part">The road to 2400</h3>${ROAD.map((u, i) => unit(u, i + BASICS.length)).join('')}`;
+${[...(FIRST.includes(next) ? [parts[0]] : []), parts[1], parts[2], ...(FIRST.includes(next) ? [] : [parts[0]])].map(([name, list, at]) => `<h3 class="sc-part">${name}<span>${list.reduce((n, u) => n + u.lessons.length, 0)} lessons</span></h3>${list.map((u, i) => unit(u, i + at)).join('')}`).join('')}`;
   for (const d of root.querySelectorAll('.sc-unit')) d.addEventListener('toggle', () => { const box = d.querySelector('.sc-tiles'); if (d.open && !box.innerHTML) { box.innerHTML = tiles(UNITS[Number(d.dataset.u)], next); if (B3.is3d()) photograph(); } });
   if (B3.is3d()) photograph();
 }
@@ -120,7 +121,7 @@ function step() {
     const order = [...s.options].sort((a, b) => mix(s.fen + a.m) - mix(s.fen + b.m)), KIND = { best: 'Best', also: 'Also works', risky: 'Risky' };
     const choose = async (o) => {
       B.input = null; B.select(null); buttons(); make(o.m); if (o.k === 'risky') miss();
-      note({ best: 'That is the best one.', also: 'That works too. There is one a little better.', risky: 'Careful. That one costs you.' }[o.k], o.k === 'risky' ? 'bad' : 'good');
+      note({ best: 'That is the best one.', also: 'That works too. There is a better one.', risky: 'Careful. That one costs you.' }[o.k], o.k === 'risky' ? 'bad' : 'good');
       more(`<div class="sc-plans">${['best', 'also', 'risky'].map((k) => s.options.find((x) => x.k === k)).map((x) => `<div class="${x.k}${x === o ? ' mine' : ''}"><i>${KIND[x.k]}</i><b>${x.text}</b><p>${x.why}</p></div>`).join('')}</div>`);
       buttons([label, next, 'primary']); if (o.k === 'best') return;
       await wait(1100); if (!live()) return; chess = load(s.fen); B.set(chess); B.clear('last'); checkRed(); hint(s.options.find((x) => x.k === 'best').m);

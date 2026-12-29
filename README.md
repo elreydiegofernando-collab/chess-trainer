@@ -63,8 +63,9 @@ but not for home-screen apps.
    position, with a prompt asking it to coach you. **Copy PGN** and **Copy FEN**
    are there for the raw records. If the browser blocks copying, the text appears
    on screen, selected, so you can copy it yourself.
-8. **Lessons tab (opens first):** 27 hands-on lessons on the board, from how a rook moves
-   to checkmate and good first moves. Watch it, do it, then prove it.
+8. **Lessons tab (opens first):** 154 hands-on lessons on the board: 27 on the basics, 113 in
+   five levels from 900 to 2400 (patterns, plans, endings), and 14 on openings with the
+   reason for every move. Watch it, do it, then prove it.
 9. **Study tab:** a 12-level roadmap (each level unlocks when the one before it is
    done), lessons, **Daily review** (spaced repetition of lesson ideas and puzzles),
    a reference of every kind of blunder, and a study plan.

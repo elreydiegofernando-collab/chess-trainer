@@ -1,14 +1,19 @@
 // Picks the puzzles for each lesson on the road from site/data/puzzles.txt into site/js/roadset.js.
-//   node scripts/pick-road.mjs
+//   node scripts/pick-road.mjs         keeps every lesson that already has its puzzles, and fills the new ones
+//   node scripts/pick-road.mjs --all   picks them all again
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BANDS } from '../site/js/road.js';
 import { parse, mainPattern } from '../site/js/patterns.js';
+import { SET } from '../site/js/roadset.js';
 const all = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n');
 const list = all.map((line) => ({ line, p: parse(line) })), used = new Set(), out = {}; let short = 0;
+const kept = process.argv.includes('--all') ? {} : SET; for (const x of Object.values(kept).flat()) used.add(parse(x).id);
+// The answer turns a pawn into something that is not a queen.
+const small = (p) => /[nrb]$/.test(p.moves.find((m, i) => i % 2 && m.length === 5) || '');
 for (const b of BANDS) for (const l of b.lessons) {
-  if (!l.key) continue; const long = b.to <= 1200 ? 6 : b.to <= 1800 ? 8 : 12;
+  if (!l.key || !l.n) continue; if (kept[l.id]) { out[l.id] = kept[l.id]; continue; } const long = b.to <= 1200 ? 6 : b.to <= 1800 ? 8 : 12;
   const mate = (p) => p.tags.some((t) => /mate/i.test(t)); // a free piece should win a piece, not end the game
-  const ok = list.filter(({ p }) => !(l.key === 'hangingPiece' && mate(p)) && p.r >= l.lo && p.r <= l.hi && p.tags.includes(l.key) && !used.has(p.id) && p.moves.length <= (l.key === 'hangingPiece' ? 4 : long));
+  const ok = list.filter(({ p }) => (!l.under || small(p)) && !(l.key === 'hangingPiece' && mate(p)) && p.r >= l.lo && p.r <= l.hi && p.tags.includes(l.key) && !used.has(p.id) && p.moves.length <= (l.key === 'hangingPiece' ? 4 : long));
   // The lesson's own pattern should be the point of the puzzle, so those come first.
   const own = ok.filter(({ p }) => mainPattern(p) === l.key), from = own.length >= l.n ? own : [...own, ...ok.filter((x) => !own.includes(x))];
   const got = []; for (let i = 0; i < l.n && from.length; i += 1) { const want = l.lo + ((l.hi - l.lo) * i) / Math.max(1, l.n - 1), pool = from.filter((x) => !got.includes(x)).slice(0, own.length >= l.n ? undefined : Math.max(l.n, own.length)); if (!pool.length) break; got.push(pool.reduce((a, c) => (Math.abs(c.p.r - want) < Math.abs(a.p.r - want) ? c : a))); }

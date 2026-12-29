@@ -77,6 +77,7 @@
 
 /* ---- the road, ideas, plans and reasons ---- */
 .sc-part { max-width: 620px; margin: 26px auto 4px; font-size: 15px; font-weight: 700; color: var(--muted); }
+.sc-part span { float: right; font-weight: 500; }
 .sc-jump { display: block; width: 100%; max-width: 620px; min-height: 48px; margin: 8px auto 0; background: none; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); font-size: 16px; font-weight: 600; }
 details.sc-unit { border-bottom: 1px solid var(--line); padding: 4px 0; }
 details.sc-unit summary { cursor: pointer; list-style: none; padding: 8px 0; } details.sc-unit summary::-webkit-details-marker { display: none; }

@@ -143,6 +143,72 @@ export const SET = {
   "4RmDW|1244|advancedPawn,knightEndgame,promotion,sacrifice|8/8/P3N3/1n4p1/6kp/1P6/6K1/8 b - - 0 48|g4f5 e6d4 b5d4 a6a7 d4e6 a7a8q",
   "MYp6I|1295|advancedPawn,promotion|8/3kp3/3p2R1/3P2P1/1p1nP3/2p5/rP3K1P/1RB5 w - - 0 31|c1e3 a2b2 b1b2 c3b2 e3d4 b2b1q"
  ],
+ "r-forkb": [
+  "fIbXc|908|fork|r2q1rk1/ppp2pbp/3p1npB/4n3/6P1/2N2P1P/PPPQ1P2/R3KB1R w KQ - 0 11|h6g7 e5f3 e1e2 f3d2",
+  "yHzSz|950|fork|r5k1/5bpp/2R2p2/4pN2/3p2P1/3P3P/4PP2/r1R2K2 w - - 4 28|c1a1 a8a1 f1g2 f7d5 f2f3 d5c6",
+  "jbheF|995|fork|3k4/p7/2R5/Pr3K2/3bB3/P1p5/8/8 w - - 4 51|f5e6 b5e5 e6d6 e5e4",
+  "fWuNy|1047|fork|2Q3k1/5pp1/1q2p2p/1P6/5P2/6P1/1R4KP/3r4 b - - 2 31|g8h7 c8c2 h7g8 c2d1",
+  "tsV8q|1108|fork|r1bq1r2/pp1npBkp/2np2p1/6N1/4P3/2P5/PP3PPP/RN1Q1RK1 b - - 0 11|f8f7 g5e6 g7g8 e6d8",
+  "STo0X|1148|fork|b3r1k1/4p2p/1qp2nNQ/3p1p2/B2P3P/2P5/2P2PP1/4R1K1 w - - 1 27|e1e7 b6b1 g1h2 f6g4 h2g3 g4h6",
+  "TaJgd|1199|fork|r4rk1/p1q3p1/2pb1B1p/3pp3/8/2NQ1P1P/P1P3P1/1R2R2K b - - 0 20|f8f6 c3d5 c6d5 d3d5 g8h8 d5a8",
+  "QGGJ2|1238|exposedKing,fork|1n6/2N2p1p/NP1k2p1/5p2/8/4PP2/2b2KPP/8 b - - 2 34|b8a6 c7a6 d6c6 a6b4 c6b6 b4c2"
+ ],
+ "r-loose": [
+  "qBc1g|1120|advancedPawn,hangingPiece,promotion|8/1p2n1PK/p7/8/7B/1k6/4p1P1/8 b - - 0 43|b7b5 h4e7 e2e1q g7g8q",
+  "ZbQSc|1121|hangingPiece|r3r2k/pQ1q2pp/2pp2p1/8/8/4R1Pb/PP3P1P/4R1K1 b - - 0 27|e8e3 b7a8 d7c8 a8c8",
+  "EbRrX|1130|hangingPiece|6k1/6p1/5p2/1P3P2/6P1/2pK4/3Bn3/8 b - - 1 43|c3d2 d3e2 d2d1q e2d1",
+  "qOSUv|1166|defensiveMove,hangingPiece|5r1k/1qp2Qpp/pp1b1n2/8/5P2/2N5/PP2PP1P/2RR2K1 w - - 1 21|d1d6 f8f7 d6d8 f6g8"
+ ],
+ "r-pinb": [
+  "XNrTo|909|mateIn1,pin|r3k3/pp5p/1qb1pp1r/3p1n2/1P3P2/2P1bN2/P1N3PP/R1BQ1R1K w q - 5 17|f1e1 f5g3",
+  "3emuB|977|pin|2q5/p4kpp/1ppn1p2/3p4/3P1QP1/3P1N1P/PP3KP1/8 b - - 2 27|c8e6 f3g5 f7e7 g5e6",
+  "td4Jv|993|pin|3r1rk1/1B3ppp/pb1p1n2/1P2n1q1/8/P1N1P3/1BPQ1PPP/1R3RK1 w - - 1 19|b7a6 e5f3 g1h1 f3d2",
+  "tFDwW|1080|pin|5k2/R4p2/8/3KPpp1/3N1q2/8/8/8 b - - 2 48|f8g7 d4e6 g7g6 e6f4",
+  "Wip8p|1091|pin|1k1r3r/ppq2pp1/2p1pn2/4bbBp/3P3P/1BP2P2/PP2Q1P1/R4K1R w - - 0 20|d4e5 f5d3 e2d3 d8d3",
+  "v5Twk|1151|pin,sacrifice|r4k2/pp1b1rpQ/4p2B/3pP3/1b1n3q/2NB4/PP3PPP/R4RK1 w - - 3 16|h6g7 f7g7 h7h4 d4f3 g1h1 f3h4",
+  "S5dTB|1199|kingsideAttack,pin|r4r1k/pp3ppp/6q1/2pN4/2PnRB2/1P6/1P3PPP/R3Q1K1 w - - 5 18|f4e5 d4f3 g1f1 f3e1",
+  "Umlqh|1236|defensiveMove,pin|7k/1p3p2/1p5p/3P1b2/2P5/1P6/6PP/rBR3K1 w - - 0 29|c1f1 a1b1 f1b1 f5b1 d5d6 b1f5"
+ ],
+ "r-skewb": [
+  "b1WkE|900|skewer|8/5k2/8/1R6/2p5/2P1B1PK/1P2bP2/r7 w - - 7 45|h3h4 a1h1 h4g5 h1h5 g5f4 h5b5",
+  "Ha66I|958|rookEndgame,skewer|8/8/4r2k/P1R4p/R7/3K1rP1/8/8 w - - 13 52|d3c4 e6e4 c4d5 e4a4",
+  "QGfLG|1013|skewer|r2q1b1Q/1p1bk1p1/p3p1pn/2ppp3/3P4/2P5/PP3PPP/RNB2RK1 b - - 2 12|e5d4 c1g5 e7f7 g5d8",
+  "k4OBS|1076|queenEndgame,skewer|8/1q4pp/3kp3/5p2/8/Q5PP/1P3P1K/8 b - - 2 33|d6d5 a3f3 d5d6 f3b7",
+  "Wwzds|1129|deflection,rookEndgame,skewer|8/5rp1/4pk2/3p4/3P2R1/4K3/pr4P1/R7 b - - 1 43|f7a7 a1f1 f6e7 g4g7 e7d6 g7a7",
+  "EGGQS|1184|skewer|1r6/p7/4bk1Q/q4p1p/4p3/8/PPP3PP/5R1K b - - 2 30|f6e5 h6f4 e5f6 f4b8",
+  "rYPEl|1241|deflection,rookEndgame,skewer|7r/8/6p1/4ppk1/8/1P2PR1p/P6K/8 b - - 1 44|g5g4 f3g3 g4h5 g3h3 h5g5 h3h8",
+  "QB1Kt|1278|skewer|6k1/p6p/5Q2/8/2P1P2P/1P1KB3/P4P2/3q4 w - - 0 43|d3c3 d1a1 c3d3 a1f6"
+ ],
+ "r-backb": [
+  "XvN89|905|backRankMate,mateIn3,xRayAttack|6k1/2q2ppp/p7/3QP3/P4P2/2R5/3B2PP/1r5K w - - 1 31|d2c1 b1c1 c3c1 c7c1 d5d1 c1d1",
+  "n20zI|954|backRankMate,mateIn2,sacrifice,xRayAttack|3r2k1/p1p2ppp/1q6/1p6/1P1NP2Q/P7/6PP/3R1K2 b - - 0 28|d8d4 h4d8 d4d8 d1d8",
+  "CIruT|997|backRankMate,mateIn3,xRayAttack|2r3k1/1Rq3p1/2r1p2p/p2n1p2/3Q4/P7/5PPP/B1R3K1 w - - 0 30|b7c7 c6c1 c7c1 c8c1 d4d1 c1d1",
+  "jLeNT|1090|backRankMate,mateIn2,sacrifice|5r2/n6k/7p/p1pPR2Q/2P5/Pr1p4/5qNP/4R1K1 w - - 0 30|g1h1 f2f1 e1f1 f8f1",
+  "2xEp1|1125|backRankMate,mateIn2,xRayAttack|4r3/5k1p/Q3p1p1/2p5/1qPp1r2/8/P3R1PP/4R2K w - - 0 28|e2e6 b4e1 e6e1 e8e1",
+  "jSE3d|1184|backRankMate,mateIn3,sacrifice|r5k1/pQ4pp/1n4q1/2p5/2Pp4/3P4/1B4PP/5RK1 b - - 7 30|g6d3 b7f7 g8h8 f7f8 a8f8 f1f8",
+  "HBtvY|1215|attraction,backRankMate,mateIn3,sacrifice|r1bq1rk1/pp3ppp/2p5/2Qp4/5B2/2P5/P1P2PPP/3RR1K1 b - - 1 15|d8b6 c5f8 g8f8 f4d6 f8g8 e1e8",
+  "eusFV|1297|backRankMate,mateIn2,sacrifice|5rk1/1bp2ppp/1r6/8/4pB2/2q1P1P1/Q4P1P/3R2K1 b - - 0 20|f8a8 a2a8 b7a8 d1d8"
+ ],
+ "r-center": [
+  "o8HpC|1003|exposedKing,rookEndgame,skewer|4k3/5r2/p5RK/1p6/1P6/8/8/8 b - - 1 67|f7a7 g6g8 e8e7 g8g7 e7d6 g7a7",
+  "q790j|1147|exposedKing|1r6/3k3p/pBp1p1p1/4P1P1/5P1P/P3r3/PK6/3R4 b - - 2 26|d7c8 d1d8 c8b7 d8b8 b7b8 b6e3"
+ ],
+ "r-freeb": [
+  "dprpb|1097|deflection,hangingPiece|8/6p1/5p2/1R2nk2/7P/r3BPK1/8/8 w - - 28 61|f3f4 a3e3 g3g2 f5f4",
+  "FgVHk|1123|fork,hangingPiece|r5k1/4qppp/bPQbp3/8/8/5N1P/3NnPP1/2R4K b - - 4 26|e2c1 c6a8 e7f8 a8a6",
+  "ujSIK|1130|fork,hangingPiece|r1bq1rk1/pp1p1p2/2nQpn2/2p3B1/2P5/2N5/PP2PPPP/R3KB1R w KQ - 1 12|c3e4 f6e4 g5d8 e4d6",
+  "DTqkx|1133|deflection,hangingPiece|6r1/3rp2p/1b2k3/p4p2/2P1p3/2Pb2BP/PR3P2/3RKB2 b - - 0 29|d3f1 b2b6 e6f7 d1d7",
+  "KPGIH|1176|hangingPiece,intermezzo|4r1k1/pp3pp1/7p/3p4/Q4b1q/2P1rN2/PP4P1/3R1RK1 b - - 3 28|e3f3 a4e8 g8h7 f1f3",
+  "OO2EC|1223|fork,hangingPiece|6k1/ppp4p/3p1pp1/4r3/8/3B4/1B1Q2R1/1q1K1R2 w - - 4 35|d2c1 b1d3 c1d2 d3f1",
+  "fZdn6|1258|capturingDefender,hangingPiece|6rk/2R2Qp1/5p1p/1r6/p4P2/P2b1PK1/1P5P/8 w - - 4 44|c7c2 d3c2 f7c4 b5b2",
+  "WWHPN|1299|hangingPiece|rn1qkbnr/ppp2ppp/3pb3/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 4|c2c3 e6c4 d1a4 b7b5"
+ ],
+ "r-line": [
+  "d9j0G|967|kingsideAttack|rnb1k2r/1p1p1p2/2p1p2p/p3P1p1/1bPPNq2/3Q1P2/PP2KB2/R4B2 b kq - 5 15|e8g8 e4f6 f4f6 e5f6",
+  "BCrvj|1062|kingsideAttack|r3r3/p1p4k/1p1p3p/3P1p2/2P1p3/6q1/PP2QN2/R3R2K w - - 0 28|e1g1 g3h4 f2h3 h4h3",
+  "zp1TI|1147|kingsideAttack|3r2k1/p4pp1/b3p2p/4P3/pr1NBP2/2p5/6PP/R2R2K1 w - - 5 27|d4c6 d8d1 a1d1 b4e4",
+  "pyzrO|1239|kingsideAttack|2r3kb/5q1p/p2p2p1/1p4p1/1PrpQ3/2B2R1P/P4PP1/2R3K1 b - - 1 31|f7d7 e4d5 g8g7 c3d4 c4d4 d5d4"
+ ],
  "r-deflect": [
   "mADJN|1151|deflection|4rr2/pp4k1/3bn3/2pBp2Q/2P2q2/5P1P/PPP1R3/4R1K1 b - - 0 27|f8h8 e2g2 g7f8 h5h8",
   "Tkxe4|1211|deflection,knightEndgame|4n3/2p3p1/1p2kp2/3N4/4KPP1/1PP5/P7/8 w - - 3 39|e4d4 c7c5 d4e4 e8d6 e4d3 e6d5",
@@ -214,6 +280,80 @@ export const SET = {
   "TIQLF|1465|attackingF2F7,fork|rnb1k2r/ppp2ppp/5n2/3B2q1/3PP2b/8/PPP4N/RNBQ1R1K b kq - 0 10|g5h5 d1h5 f6h5 d5f7 e8e7 f7h5",
   "oMQiZ|1510|fork|r2qk2r/ppp2ppp/8/8/1b1pN1b1/2PP1N2/PP3PPP/R2QK2R b KQkq - 0 12|d4c3 d1a4 d8d7 a4b4 g4f3 g2f3",
   "PuAFE|1549|fork|r2q2kr/pp2b1p1/2pp1n1p/8/4PQb1/1PN2N2/1P3PPP/R1B2RK1 w - - 5 17|f3h4 g7g5 f4g3 g5h4"
+ ],
+ "r-discb": [
+  "IgUvB|1291|discoveredAttack|8/1R2nP1p/4k2K/8/5rP1/7P/8/8 w - - 3 53|h6h7 f4f7 h7h6 e7g8 h6g5 f7b7",
+  "wUGlp|1301|discoveredAttack,hangingPiece|8/6pk/3pR1p1/2pKb3/8/pB4P1/2P4r/8 b - - 3 41|h2c2 b3c2 a3a2 c2g6 h7h6 g6b1",
+  "MGRxc|1350|discoveredAttack,exposedKing|8/p3kpp1/8/8/1B1RPP2/8/PP2K1nq/8 b - - 1 38|e7f6 d4d6 f6e7 d6h6 e7d7 h6h2",
+  "B8mlf|1403|attackingF2F7,discoveredAttack|r3k2r/pp1b1ppp/2n5/q1bQ4/8/5NP1/PP2PPBP/R1B1K2R w KQkq - 1 11|c1d2 c5f2 e1f2 a5d5",
+  "TMxzq|1449|attraction,discoveredAttack,mateIn3,sacrifice|r1bq1r1k/pp3ppB/5b1B/4p2R/2P5/3p4/PP1Q1PPP/R5K1 b - - 1 19|h8h7 h6g7 h7g7 d2h6 g7g8 h6h7",
+  "FVJff|1496|discoveredAttack|r1b1k1nr/ppp2ppp/8/4P3/4p3/2B5/PP3PPP/3RKB1R b Kkq - 0 11|c8d7 e5e6 d7e6 c3g7",
+  "0c9Xd|1549|discoveredAttack|8/8/8/4pk1p/p3Bp2/3N1K2/P1r3PP/8 b - - 9 47|f5e6 d3f4 e5f4 e4c2",
+  "fYFaG|1593|attackingF2F7,discoveredAttack|r1b1k1nr/p2p1ppp/2p1p3/q1b4Q/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 2 8|c1d2 c5f2 e1f2 a5h5"
+ ],
+ "r-badb": [
+  "Oc3Lb|1254|advancedPawn,bishopEndgame|8/7P/5bP1/4k2K/8/8/8/8 b - - 2 69|e5e6 h5h6 e6e5 g6g7 f6g7 h6g7",
+  "jfAos|1512|bishopEndgame|8/3B3p/2pB1k2/b1Pb4/P3pK2/7P/5P2/8 w - - 10 60|d7f5 a5d2 f4g4 h7h5"
+ ],
+ "r-mate2b": [
+  "p08vB|1257|mateIn2|4r2k/5pp1/5n1p/2Q2N2/6P1/5P1P/q7/2R4K b - - 0 32|e8e2 c5f8 h8h7 f8g7",
+  "MEkjz|1295|mateIn2|8/8/p7/3p4/1P2k1QP/P7/2q2BK1/3q4 b - - 3 64|e4d3 g4d4 d3e2 d4e3",
+  "vslP0|1352|mateIn2,queenEndgame|8/5ppk/8/p6p/5PK1/P3Q1P1/1P3P1P/5q2 w - - 0 40|g4h5 f1h3 h5g5 f7f6",
+  "ybYY6|1398|knightEndgame,mateIn2|8/6pp/3N1pk1/4p3/5nPP/5PK1/8/8 b - - 1 45|f4d3 h4h5 g6h6 d6f7",
+  "uP21o|1449|mateIn2,queenEndgame|4Q3/8/1p6/1P6/p1K5/P7/5k2/2q5 w - - 3 52|c4b4 c1c5 b4a4 c5c4",
+  "lpCt7|1501|knightEndgame,mateIn2|4K2k/7p/7N/p7/8/4n3/8/8 b - - 0 49|a5a4 e8f8 a4a3 h6f7",
+  "7X0mr|1550|mateIn2,queenEndgame|8/5k1p/6p1/1Q4K1/6P1/8/P2q4/8 w - - 2 47|g5h4 d2h2 h4g5 h7h6",
+  "JQXUA|1600|mateIn2|4k3/pp1r2p1/2p3B1/b3BR2/5PP1/1P6/3r3P/5K2 b - - 10 43|e8d8 f5f8 d8e7 f8e8"
+ ],
+ "r-dbl": [
+  "Ufcz4|1283|pin|1r2r1k1/3q4/1p2P1pp/pRp5/4QP2/P2B4/5P1P/6K1 b - - 0 30|d7e6 d3c4 e6c4 e4c4",
+  "cSP8L|1313|mateIn1,pin|r3r3/pp2qQ1b/2p3pk/8/4PBpb/3P2p1/PPP3K1/R6R b - - 5 29|g6g5 h1h4",
+  "c7aql|1404|hangingPiece,pin|2rr2k1/pp3pbp/q5p1/3Qp3/4P3/1P2B2P/P4PP1/2R1R1K1 b - - 4 18|d8d5 c1c8 g7f8 e3h6 d5d8 c8d8",
+  "3EEmO|1479|attackingF2F7,pin|r1b1k2r/pp3Npp/2nq3n/4p2Q/2B1P3/2P5/P4PPP/R3K2R b KQkq - 0 12|h6f7 h5f7 e8d8 a1d1"
+ ],
+ "r-guardb": [
+  "i5Jba|1324|capturingDefender,fork|r1b1k1nr/ppp1b2p/3q1pp1/3PNn2/2B2P2/2P2Q2/PP1P2PP/RNB2RK1 w kq - 0 10|e5g4 d6c5 g4e3 f5e3 d2e3 c5c4",
+  "P93CD|1349|capturingDefender|r3r1k1/p3qp1p/3p1np1/2p3B1/8/6QP/PPP2PP1/R4RK1 b - - 1 18|e7e5 g3e5 e8e5 g5f6",
+  "vw3FN|1399|capturingDefender,discoveredAttack|3r1rk1/1bq1bppp/p3pn2/1p6/1n1P4/BPN2N2/P3BPPP/R1QR2K1 b - - 0 16|b4d5 c3d5 b7d5 c1c7",
+  "XBmaU|1448|capturingDefender,trappedPiece|r2qk2r/ppp2ppp/2n5/3pp2b/1PB1R3/2P2N1P/P2P1KP1/RNBQ4 w kq - 0 11|e4h4 h5f3 f2f3 d8h4",
+  "MU7Sv|1509|capturingDefender,fork|6k1/1b6/p3p3/1p2qp2/3N3p/P1PQ1P2/1P5P/1B5K w - - 0 33|d3e2 e5e2 d4e2 b7f3 h1g1 f3e2",
+  "ffs21|1545|capturingDefender|3q2r1/1k3pbR/pp1Bn1p1/3pPp2/Q2N1P2/8/PK6/8 b - - 1 35|d8e8 a4e8 g8e8 d4e6 f7e6 h7g7",
+  "MVBjU|1601|capturingDefender|2k1r1r1/ppq1n2p/4b1pP/2p2pP1/3p4/1P1P1B2/PBPQ1P2/2K1R2R b - - 2 21|e7d5 e1e6 e8e6 f3d5",
+  "tai7e|1641|capturingDefender|2r1k1r1/ppBbn1b1/4pp1p/3p4/1q1P2Q1/2N1P3/PPP2PPP/1R2KB1R w K - 7 17|c7g3 c8c3 b2c3 b4b1"
+ ],
+ "r-dove": [
+  "c9nHS|1000|dovetailMate,kingsideAttack,mateIn2|5q1k/p5pp/1pR5/2p3Q1/2Pp1N2/1P1Pr1P1/PB5P/6K1 w - - 1 25|f4e6 e3e1 g1g2 f8f1",
+  "gj1Br|1095|dovetailMate,mateIn1|2k3r1/pp1b1p2/2p4p/3PQ3/3P3q/1B2B3/PP3PK1/R4R2 w - - 1 25|g2f3 h4g4",
+  "CvM1W|1183|dovetailMate,mateIn1|N1b5/pp2kpp1/7p/8/3Qn3/4PK2/P4qPP/5B1R w - - 0 20|f3e4 f2f5",
+  "X2AzN|1283|dovetailMate,mateIn2|r2q1b1r/1bp3pp/p3k3/1p1np3/3n1Q2/1B6/PPPP1PPP/RNB1R1K1 b - - 5 12|d4b3 f4e5 e6f7 e5e6",
+  "cexc3|1364|dovetailMate,mateIn2|r1r5/1q1k1Q2/p3p3/1p5p/nBpP4/4P2P/5PP1/1R3K2 b - - 0 39|d7c6 f7e6 c6c7 e6d6",
+  "oQdVP|1473|dovetailMate,mateIn2|3q2k1/pQ3pPp/4pn2/6B1/8/2P3R1/PP3rP1/2K5 w - - 0 29|b7a7 f2f1 c1c2 d8d1",
+  "BzRbr|1569|dovetailMate,mateIn2|3r3r/2pkqp2/Q1p3p1/3p4/Pb5p/4P1P1/1P2BPP1/2R3K1 b - - 5 23|c6c5 e2b5 c7c6 a6c6",
+  "qu4nN|1634|dovetailMate,mateIn3|5Q2/1p6/2p1k3/4p3/4P1q1/1P6/P1P1KRP1/r7 w - - 2 36|e2e3 a1e1 e3d2 g4d1 d2c3 d1d4"
+ ],
+ "r-lift": [
+  "JACPP|1375|advancedPawn,kingsideAttack|2kr3r/pppb4/2n4p/1B1p2p1/3P1b1q/2Q1p1NP/PPPNRPP1/R5K1 w - - 0 19|d2f3 e3f2 e2f2 h4g3",
+  "NvWJ1|1393|kingsideAttack|rn5k/ppp1B1p1/3p3p/7r/2B1NPb1/3P2Pq/PPP4P/RN1QR1K1 w - - 1 15|e4f2 h3h2 g1f1 g4d1"
+ ],
+ "r-advb": [
+  "Tx4GF|1206|advancedPawn,doubleCheck,mateIn2,promotion|3k2r1/p1R2pp1/P2Pp3/4P3/8/3Q1PpP/5q2/R6K w - - 3 34|c7c2 g3g2 h1h2 g2g1q",
+  "SSkBy|1253|advancedPawn,doubleCheck,mateIn2,rookEndgame|2r2k2/R5Rp/8/6P1/7P/2p5/PP3r2/2K5 w - - 1 29|g7h7 c3b2 c1b1 c8c1",
+  "ZkmQe|1262|advancedPawn,promotion,sacrifice|2r3k1/1pBb1ppp/1P2p3/1n1pP3/5P2/5B2/6PP/2R4K b - - 8 22|d7c6 c1c6 b7c6 b6b7 c8e8 b7b8q e8b8 c7b8",
+  "cN2P5|1281|advancedPawn,pawnEndgame|8/5p1p/1p2k2P/p1p3P1/P1P2K2/1P6/8/8 b - - 2 52|f7f6 g5g6 h7g6 h6h7",
+  "zyaLD|1286|advancedPawn,deflection,promotion|8/P1R5/1p6/r7/2b2k2/2P1p3/8/4K3 b - - 5 57|a5a4 c7c4 a4c4 a7a8q",
+  "3YJYY|1372|advancedPawn|5Q2/2q5/1p4pk/3Pp3/2Pp4/pPbP2P1/P5P1/6K1 b - - 1 40|h6h7 d5d6 c7g7 f8g7 h7g7 d6d7",
+  "91lrO|1421|advancedPawn|8/R4pkp/1p4p1/8/3b4/P1p4P/5PP1/6K1 w - - 0 41|a7c7 d4c5 g1f1 c3c2",
+  "4Cthw|1423|advancedPawn|1R6/5ppk/7p/NP6/8/p3P2P/1r3PP1/6K1 w - - 1 36|b5b6 a3a2 a5b3 b2b3 b8a8 b3b1"
+ ],
+ "r-bvn": [
+  "s6V1B|1236|knightEndgame|8/8/1pn3p1/1P2kp2/7P/5KP1/4N3/8 b - - 0 47|c6d4 e2d4 e5d4 f3f4 d4c4 f4g5",
+  "KGvgE|1544|knightEndgame|8/1k4p1/8/5PP1/8/1P1n2K1/3P4/8 b - - 0 41|b7c7 f5f6 g7f6 g5g6"
+ ],
+ "r-kingup": [
+  "jTrTM|1130|pawnEndgame|8/8/8/2Pk2pp/5p2/3K3P/6P1/8 b - - 2 53|d5c5 d3e4 c5c4 e4f5 f4f3 g2f3",
+  "DKtsm|1225|advancedPawn,pawnEndgame,sacrifice|8/1p3p2/4k2p/1PP1P1p1/4pp2/8/1P5P/3K4 b - - 0 43|e6d5 c5c6 b7c6 b5b6 d5e5 b6b7",
+  "rAhBi|1347|pawnEndgame|8/5p1p/2p2p2/p2k4/P1p5/2PP2P1/2K2P1P/8 w - - 0 32|d3d4 d5e4 c2d2 e4f3",
+  "Ow0oK|1433|pawnEndgame|8/8/8/p1K1p3/PpP5/3P4/2Pk4/8 w - - 1 48|c5b5 d2c2 c4c5 b4b3"
  ],
  "r-kside": [
   "vkxKa|1451|kingsideAttack,pin|4r1k1/5pp1/2pb3p/1p1p4/pPNP3B/P1PQ4/5PPP/R3q1K1 w - - 1 26|a1e1 e8e1 d3f1 d6h2 g1h2 e1f1",
@@ -288,6 +428,70 @@ export const SET = {
   "NlI3q|1787|mateIn1,pin|rnq1k2r/p4pbp/4b1p1/1B1N4/3P4/4P3/PP3PPP/2R1K1NR b Kkq - 0 14|c8d7 c1c8",
   "WVgqD|1803|attackingF2F7,exposedKing,mateIn3,pin|r4r2/p3k1b1/1p3n2/4pBQ1/5p2/2N1q3/PPP5/1K1R3b b - - 1 25|g7h8 d1d7 e7e8 g5g6 f8f7 g6f7",
   "vx2KM|1850|advancedPawn,pin,promotion,sacrifice|2n5/8/1P6/P3kp2/5b2/KB3R2/7r/8 b - - 0 50|e5e4 f3f4 e4f4 b6b7 c8d6 b7b8q"
+ ],
+ "r-deflb": [
+  "Uyz54|1558|deflection,mateIn3|3k4/R3R3/1p1p2p1/2pP2p1/2P5/1K6/PP5P/5q2 w - - 2 38|e7h7 f1d3 b3a4 d3c4 a4a3 c4b4",
+  "5Wtzf|1603|advancedPawn,deflection,knightEndgame,promotion|8/4k3/8/2KP4/8/1N6/p1n5/8 w - - 5 52|c5c6 c2d4 b3d4 a2a1q",
+  "qY0p4|1650|deflection,knightEndgame|8/p6p/4k3/2P1p3/3n1pK1/3P3P/P2N1P2/8 w - - 1 35|d2f3 h7h5 g4h5 d4f3",
+  "qDY4m|1691|deflection|6k1/6r1/p2qbp2/4pn1Q/1P1p4/7N/3B2PK/5R2 b - - 5 35|f5g3 h5e8 d6f8 e8e6",
+  "P1gOD|1758|attackingF2F7,deflection,mateIn2,sacrifice|4k3/2q2p2/p1pR1Qp1/6rr/2P1P1b1/1P6/P5B1/5RK1 b - - 0 28|g4h3 d6d8 c7d8 f6f7",
+  "7Ip9U|1801|deflection,knightEndgame|8/8/6K1/p2nkP2/2p5/8/P1N5/8 w - - 6 50|a2a3 d5e7 g6f7 e7f5",
+  "Mjd9X|1857|bishopEndgame,deflection|8/7p/4p3/1pB1K1P1/p1b2P2/P1k5/8/8 b - - 10 53|c4d5 f4f5 e6f5 e5d5 f5f4 d5e4",
+  "mohJb|1888|deflection,mateIn3,sacrifice|2r2r1k/p3Q1Rp/1p3p1B/8/8/Pn6/KPP2P1P/3q4 b - - 1 22|d1c2 g7g8 f8g8 e7f6 g8g7 f6g7"
+ ],
+ "r-attrb": [
+  "w8fQT|1551|attraction,mateIn4,sacrifice|1kbr3r/np1qb1p1/BRn1N3/3pP2p/3P1P2/4B3/1R3K1P/1Q6 b - - 2 27|d7e6 b6b7 c8b7 b2b7 b8a8 b7a7 a8a7 b1b7",
+  "3VAyz|1601|attraction,deflection,exposedKing|2k5/1q3p2/p5rp/Pp1RP3/2p5/5Q1P/8/7K b - - 0 35|g6e6 d5d8 c8c7 d8d7 c7d7 f3b7",
+  "xX5ZI|1648|attraction,exposedKing,fork,sacrifice|3kr3/1pq3p1/1p3p1p/pP1Pn2Q/2P1N3/7P/P4PP1/4R1K1 b - - 5 34|c7c4 h5e8 d8e8 e4d6 e8d7 d6c4",
+  "hJjhY|1692|attraction,kingsideAttack,mateIn4,sacrifice|r1b1kq1r/ppp2p2/6p1/2bPPn2/5Bp1/1BNQ2P1/PPP4P/R4R1K w kq - 4 16|c3e4 h8h2 h1h2 f8h8 f4h6 h8h6 h2g2 h6h3",
+  "p5O1x|1771|attackingF2F7,attraction,fork,sacrifice|r1bqk2r/pp1p1p1p/2nQ1np1/4p1B1/2B1P1P1/8/PPP2P1P/RN2K2R b KQkq - 0 11|f6e4 c4f7 e8f7 d6d5 f7g7 g5d8",
+  "BZNKM|1817|attraction,kingsideAttack,mateIn3,pin,sacrifice|r1q2rk1/4bpp1/p3p1p1/3pB3/1p1P4/2P4R/PP1Q1PPP/R5K1 b - - 1 20|b4c3 h3h8 g8h8 d2h6 h8g8 h6g7",
+  "H7LYS|1849|attraction,mateIn3,sacrifice|5r2/pp2qp1k/1bpp1Nnr/5R2/3PP2p/1PP1Q3/1P4PP/1K3R2 b - - 4 29|h7g7 e3h6 g7h6 f5h5 h6g7 h5h7",
+  "tifKW|1897|attraction,hangingPiece|5Q2/pp4pk/2r5/3p1P1q/4b3/2P1P1P1/PP3R1P/3R2K1 w - - 1 30|f5f6 h5d1 f2f1 d1f1 g1f1 c6f6"
+ ],
+ "r-arab": [
+  "LhDuE|1221|arabianMate,exposedKing,mateIn4|8/p2Q4/kp6/2p3n1/8/1PPr2Bq/P5RK/8 w - - 3 52|d7h3 g5f3 h2h1 d3d1 g3e1 d1e1 g2g1 e1g1",
+  "o00zl|1309|arabianMate,clearance,mateIn2,sacrifice|6r1/pp3k2/8/3R4/5P1p/5nrP/PP1B2P1/2R2BK1 w - - 1 31|g1h1 g3h3 g2h3 g8g1",
+  "zG7FR|1414|arabianMate,deflection,fork,mateIn3|6k1/7r/p4p1b/5K1p/3RN1pN/1pP3P1/5PP1/4q3 b - - 7 38|g8f7 d4d7 f7g8 e4f6 g8h8 d7h7",
+  "pi9tb|1524|arabianMate,kingsideAttack,mateIn2,sacrifice|3r1rk1/pR4p1/2n2N1p/2b4b/2B1p3/q4N1P/5PP1/2Q2RK1 b - - 3 20|g8h8 c1h6 g7h6 b7h7",
+  "iTKuM|1632|arabianMate,deflection,mateIn4|6r1/1q4Qk/p2pn1Rp/3N1b1P/1PP2P2/8/3K4/6R1 b - - 0 46|g8g7 d5f6 h7h8 g6h6 f5h7 h6h7 g7h7 g1g8",
+  "W5P0x|1737|arabianMate,mateIn3,pin|3k4/6pp/8/PRB5/1P3p1n/5P1P/2r3PK/8 w - - 1 34|a5a6 h4f3 h2h1 c2c1 c5g1 c1g1",
+  "csZMf|1848|arabianMate,fork,mateIn3,sacrifice|3rrb2/1p3ppk/2p4p/p1nqpP2/3p2N1/P2P2RP/1P1Q2P1/3R2NK b - - 6 28|e5e4 d2h6 g7h6 g4f6 h7h8 g3g8",
+  "vuUy6|1908|arabianMate,kingsideAttack,mateIn4,sacrifice|2r2b1k/1p3pp1/5N1n/3pPpN1/3P4/r1Pq4/p4QR1/R6K b - - 23 42|a3c3 g5f7 h6f7 f2h4 f7h6 h4h6 g7h6 g2g8"
+ ],
+ "r-list": [
+  "hQ87z|1486|advancedPawn,exposedKing,mateIn3,rookEndgame|2r5/6kP/5PP1/6K1/8/8/8/8 b - - 0 64|g7h8 g5h6 c8c7 g6g7 c7g7 f6g7",
+  "TYM7B|1578|kingsideAttack,mateIn3|r5k1/pppB1ppp/7q/3P4/4Pnn1/2N3R1/PPP3P1/R5QK w - - 2 24|g3h3 f4h3 g2h3 h6h3 g1h2 h3h2",
+  "r9S2h|1696|mateIn3|8/5q1k/1pp4p/p3p3/4r1P1/1PPR2Q1/P6P/7K w - - 0 43|d3d6 f7f1 g3g1 f1f3 g1g2 e4e1",
+  "EFj5b|1846|mateIn3,queenEndgame|8/p4pkp/6p1/1P3P2/3QP1K1/2p4P/1q4P1/8 b - - 3 39|g7g8 d4d8 g8g7 f5f6 g7h6 d8f8"
+ ],
+ "r-hook": [
+  "HFcxx|1304|hookMate,mateIn1|8/p1p2k1R/5p2/1p3Np1/6P1/PP6/r4r2/3K4 b - - 3 31|f7g6 h7g7",
+  "N5nrx|1391|exposedKing,hookMate,mateIn3|5rk1/1pp3pp/4b3/5p2/3p4/1PnP1Q2/4BPPP/KNq4R w - - 5 22|h1c1 f8a8 b1a3 a8a3 a1b2 a3a2",
+  "OvkOV|1491|hookMate,kingsideAttack,mateIn2|3r3r/3Q1pk1/3b4/p1p3p1/3pPp2/1P1P1Rn1/P1P3P1/R1B3K1 w - - 4 33|d7b5 h8h1 g1f2 h1f1",
+  "7OP9s|1573|discoveredAttack,hookMate,mateIn2|3k4/8/7R/pp2B3/3P4/1KP5/PP1n2r1/8 w - - 1 36|b3a3 d2c4 a3b3 g2b2",
+  "WjPWh|1668|hookMate,mateIn3|2k2Rn1/1pp1r3/p1p3r1/4p2p/3PN2b/2P4P/PP4P1/5R1K b - - 1 27|c8d7 e4c5 d7d6 f8d8 e7d7 d8d7",
+  "5zIrv|1738|hookMate,mateIn2|r4Q2/pppk2N1/3r4/8/6pq/4Pn2/PPP2P1P/R4K1R w - - 5 25|f8a8 h4h3 f1e2 d6d2",
+  "Z9wOI|1855|hookMate,mateIn2|8/pp3R2/4p3/kPN2pq1/2PPb1p1/6R1/6P1/6K1 b - - 15 45|b7b6 f7a7 a5b4 a7a4",
+  "rRjnv|1947|hookMate,mateIn3|6Q1/1ppq2R1/1p1ppk1P/4p3/3nPr2/P1nP4/1PP5/2K5 w - - 6 31|g7d7 f4f1 c1d2 c3b1 d2e3 f1f3"
+ ],
+ "r-h6": [
+  "f421U|1506|doubleCheck,kingsideAttack,mateIn2|rn4k1/p3qNbp/2p2Rp1/1p2r3/4P3/1QN1B3/PPP3PP/6K1 b - - 0 18|g7f6 f7h6 g8h8 b3g8",
+  "BuD0E|1515|kingsideAttack,mateIn2|2b3rk/p1q1R2p/8/1ppp1p1Q/3p3P/3P2r1/PPPN1P2/4R1K1 w - - 0 30|f2g3 c7g3 g1f1 g3g2"
+ ],
+ "r-openb": [
+  "rWO8J|1560|discoveredAttack,exposedKing,fork,trappedPiece|r2qk2r/pb1n1p2/1p1ppn1p/3p4/3P3N/4PBB1/PPPQ2PP/R3K2R w KQkq - 0 14|g3d6 f6e4 f3e4 d8h4 d6g3 h4e4",
+  "8Sw5B|1603|attraction,exposedKing,fork|3r1k2/1R3n2/p2b4/6P1/4NP2/6K1/P7/8 b - - 0 43|d8e8 b7f7 f8f7 e4d6 f7e7 d6e8",
+  "Mgw9O|1618|advancedPawn,doubleCheck,exposedKing,kingsideAttack,mateIn3,promotion|r1b3rk/2q3Q1/2pb1P1P/pp6/3Pp1P1/8/PPP5/2K2R1R b - - 2 25|g8g7 h6g7 h8g8 h1h8 g8f7 g7g8q",
+  "PGqLd|1625|exposedKing,rookEndgame|2k4r/2r4p/R7/1R3p2/p7/8/3P3K/8 b - - 1 51|c7b7 a6a8 c8c7 b5b7 c7b7 a8h8",
+  "bA4NO|1625|advancedPawn,exposedKing,hangingPiece|3Q4/kp6/p2p4/8/2pb2q1/3B2P1/4RPP1/3K4 w - - 4 41|d8d6 c4d3 f2f3 d3e2 d1e2 g4g7",
+  "LnU1c|1627|exposedKing|rn1qr1k1/pp3pbp/2pp1np1/7P/3BP1b1/2N2P2/PPPQ4/R3KBNR w KQ - 0 11|f3g4 f6e4 c3e4 e8e4 g1e2 g7d4",
+  "CcrBh|1638|advancedPawn,exposedKing|8/8/1R6/5p1p/p1P1p2P/P4k2/5n2/6K1 w - - 0 51|c4c5 e4e3 g1f1 e3e2 f1e1 f2d3",
+  "1hvul|1896|exposedKing|4r2k/ppp4p/4B1p1/2b5/3N4/2P5/PPQB3q/4RK2 w - - 6 26|c2e4 e8f8 e6f5 f8f5 e4f5 g6f5 e1e8 h8g7"
+ ],
+ "r-qvp": [
+  "doGY3|1528|queenEndgame|8/8/3Q4/5p2/5K1P/3k4/8/q7 b - - 1 57|d3e2 d6e5 a1e5 f4e5 f5f4 e5f4",
+  "5Y1xe|1887|queenEndgame|8/7p/p4qpk/P1p5/2P5/1PP5/6Q1/6K1 b - - 0 51|f6g5 g2g5 h6g5 b3b4 c5b4 c3b4 g5f4 b4b5"
  ],
  "r-quiet": [
   "F1gvG|1760|advancedPawn,quietMove,rookEndgame|8/p2k4/8/6R1/3P4/8/5Kpr/8 w - - 2 50|g5g2 h2g2 f2g2 a7a5 g2f1 a5a4 f1e1 a4a3 e1d1 a3a2",
@@ -367,6 +571,78 @@ export const SET = {
   "sb0i0|2080|trappedPiece|r3r1k1/p1p2ppp/b1p5/2bpP3/3NnP1q/2P2R2/PP1N2PP/R1BQ2K1 b - - 4 13|f7f6 d2e4 d5e4 f3h3 h4h3 g2h3",
   "frfpo|2137|trappedPiece|2kr3r/ppq2pQ1/2p3p1/8/5bP1/2N4P/PPP2PK1/R4R2 w - - 0 19|a1d1 f4e5 d1d8 c8d8 f1d1 d8c8 g7h8 e5h8"
  ],
+ "r-twob": [
+  "AMzv3|1314|doubleBishopMate,mateIn2,sacrifice|r1q1kb1r/pppn1pp1/4p2p/8/3PB2B/1QP5/PP3PPP/R3K2R b KQkq - 0 13|c7c6 b3e6 f7e6 e4g6",
+  "3MJuc|1435|doubleBishopMate,mateIn2,sacrifice|r3k1nr/ppp1q1pp/3b1p2/7b/8/2B4P/PPPNPPP1/R1Q1KB1R w KQkq - 3 11|e2e3 e7e3 f2e3 d6g3",
+  "qFeDD|1576|discoveredAttack,doubleBishopMate,mateIn2|8/7R/2p5/3bNPk1/4p3/8/1B3b1P/7K w - - 1 39|b2c1 e4e3 e5f3 d5f3",
+  "EDXa8|1713|doubleBishopMate,mateIn3,sacrifice|6k1/p4p1p/2p3p1/5b2/5b2/1BP3qP/PP2Q1P1/3r2BK w - - 0 30|e2d1 g3h3 g2h3 f5e4 d1f3 e4f3",
+  "w4RR7|1847|doubleBishopMate,mateIn2,sacrifice|r3kb1r/1b1n1ppp/p2p4/qp2p1B1/6Q1/N1PB4/PP3PPP/2KR3R b kq - 5 15|h7h6 g4e6 f7e6 d3g6",
+  "bDGBY|1982|doubleBishopMate,kingsideAttack,mateIn2,sacrifice|r3r1k1/pp3ppp/3p1n2/2bP3b/2N1P3/1QN2P1q/PPB4P/R1B2R1K w - - 1 19|c4d2 h3f1 d2f1 h5f3",
+  "XdmZO|2114|doubleBishopMate,kingsideAttack,mateIn3,sacrifice|3rR2k/1p4bp/p1nB2p1/8/3p4/1BPQ1r1q/PP3P2/4R1K1 b - - 1 27|g7f8 d3d4 c6d4 d6e5 f3f6 e5f6",
+  "VAOtj|2180|doubleBishopMate,mateIn2,sacrifice|rn2kb1r/p6p/1pp5/2q1PQB1/4B2P/2P5/PP4K1/8 b kq - 0 22|b8d7 f5g6 h7g6 e4g6"
+ ],
+ "r-exch": [
+  "RBwPa|1851|doubleCheck,pin,sacrifice|r1b2rk1/pp5p/2p1p1B1/3p2Q1/P7/8/2P2qPP/R3R2K b - - 1 20|f2f6 g6f7 g8f7 e1f1 f7e7 f1f6",
+  "WxQOZ|1851|dovetailMate,mateIn2,sacrifice|8/5r2/4pk1p/3q4/2p3QP/8/5PP1/4R1K1 b - - 0 34|h6h5 e1e6 d5e6 g4g5"
+ ],
+ "r-betb": [
+  "5CD9K|1853|intermezzo,sacrifice,skewer|3r2k1/p5pp/5r2/3R1q2/4p3/1Q6/PP3PPN/4R1K1 b - - 0 23|f5d5 e1d1 d5b3 d1d8 g8f7 a2b3",
+  "XmVdp|1910|intermezzo|5rk1/ppR1br1p/1q2p1p1/3pBp2/3P3P/1P2PKQ1/P4PP1/5R2 b - - 4 24|e7h4 c7f7 f8f7 g3h4",
+  "kUysp|1946|intermezzo,rookEndgame|8/5p1p/6p1/5k2/3P1P2/5K1P/1r2N1P1/8 b - - 4 29|b2e2 g2g4 f5e6 f3e2",
+  "OZ8WI|2000|defensiveMove,intermezzo|2rqr1k1/p2n1pp1/1p2p1np/4P3/3PQ3/B7/P2N1PPP/R1R3K1 b - - 9 20|d7e5 c1c8 d8c8 d4e5 c8c3 d2b3",
+  "UdTz2|2044|discoveredAttack,exposedKing,intermezzo,pin|2kr4/1bbR1Q2/2p1B2p/1p6/4q3/8/1PP2P1P/5K2 b - - 0 29|d8d7 f7e8 c7d8 e6d7 c8c7 e8e4",
+  "kYeU3|2070|intermezzo|1r4k1/2qn1pp1/4p2p/r1p5/2PP4/2Q1PN1P/5PP1/R5K1 w - - 0 22|c3a5 b8b1 f3e1 c7a5",
+  "Z2R0k|2096|intermezzo|1r2k2r/1p1b1ppp/p1n1pq2/3P4/8/2bQ1N2/PPP2PPP/2KR1B1R w k - 0 13|d5c6 c3b2 c1b1 d7c6",
+  "WwX91|2157|intermezzo|3r2k1/1p2qpp1/2n2n1p/p3p2b/P3P3/2PN1NQP/1PB2PP1/3R2K1 w - - 1 27|d3e5 d8d1 c2d1 c6e5 g3e5 e7e5 f3e5 h5d1"
+ ],
+ "r-perp": [
+  "sdz2e|1806|defensiveMove,knightEndgame|8/8/6kP/p5P1/1p1N4/2n2K2/8/8 w - - 1 54|d4c6 b4b3 c6e5 g6h7",
+  "wxXIb|2132|bishopEndgame,defensiveMove|8/1p6/p1p1k3/P1P1p1pp/4K3/3B4/8/8 b - - 7 46|h5h4 d3e2 e6f6 e2g4"
+ ],
+ "r-deflc": [
+  "BUOJX|1916|deflection,queenEndgame|8/1Q6/p1p5/k7/2qp4/PP6/8/K7 b - - 0 60|c4b5 b7c7 b5b6 b3b4 a5b5 a3a4 b5b4 c7b6",
+  "Ndt3x|1947|deflection,mateIn3|r5k1/p7/1p1pNQ1p/3Ppb2/2P3qP/2P3P1/7K/R7 w - - 3 33|f6h6 g4h3 h2g1 h3g3 g1f1 f5d3",
+  "Ys3Q6|2014|deflection|2k5/p1p5/5r2/2PP2n1/P3r1p1/4N1P1/5P2/R4RK1 w - - 2 43|f1c1 g5h3 g1h1 h3f2 h1g2 e4e3",
+  "USc7P|2071|defensiveMove,deflection,pawnEndgame|8/8/1p1k1p1p/p2Pp2P/P1K1P3/8/P7/8 w - - 0 32|c4b5 f6f5 e4f5 d6d5 a2a3 e5e4",
+  "VLkbx|2130|deflection,mateIn4|1r4k1/1r3p1p/3p1QpP/2n1p3/q7/2PPB3/1PK1RPP1/1R6 w - - 5 34|c2c1 c5d3 c1d2 b7b2 b1b2 b8b2 d2d3 e5e4",
+  "84OTR|2182|deflection|8/p6k/5q1p/4Nn2/5Q2/1P3P1P/P3R1P1/2r3K1 w - - 1 39|g1f2 f6b6 e2e3 c1c2 f2e1 b6e3 f4e3 f5e3",
+  "qFj8W|2243|deflection|2Q5/2p5/Pb6/6pq/3Pp2k/4P3/5p2/B1R3K1 w - - 0 50|g1f2 h5f3 f2e1 f3e3 e1d1 e3d3",
+  "zYXJv|2290|deflection,pin|r3kb1r/1pq1npp1/p3p2p/3pR3/3P3B/2NQ4/PPP2PPP/R5K1 b kq - 0 13|e7g6 c3d5 c7c6 e5e6 f7e6 d3g6"
+ ],
+ "r-simp": [
+  "UkFSq|1813|advancedPawn,rookEndgame|r7/P5R1/1kp4P/1p3p2/2pP1p2/2r2Pp1/8/R5K1 b - - 1 43|c3f3 h6h7 g3g2 g7g8",
+  "Qw7tY|2065|advancedPawn,rookEndgame|6R1/8/2P2p2/p2p1r2/P2P3k/1PK3p1/8/8 b - - 0 50|f5g5 g8h8 g5h5 h8h5 h4h5 c6c7"
+ ],
+ "r-boden": [
+  "tPqgR|1313|bodenMate,mateIn1|r1bk1b1r/Rp1pnBpp/8/4p3/1n2P3/1PN1BN2/1P3PPP/4K2R b K - 0 11|a8a7 e3b6",
+  "6B1yS|1440|bodenMate,mateIn2,sacrifice|2rq1rk1/pp3ppp/3b1n2/3p4/8/1NPbBQ1P/PP1N1PP1/2KR3R w - - 8 18|e3g5 c8c3 b2c3 d6a3",
+  "5JxIO|1582|bodenMate,mateIn2,sacrifice|2kr3r/pp1n1pp1/2p1q1p1/2bn4/Q1B2B2/2P3N1/PP3PPP/R3R1K1 b - - 5 16|e6g4 a4c6 b7c6 c4a6",
+  "cQ6fV|1716|bodenMate,mateIn3|Qn1qkb1r/p4ppp/5n2/3p3b/3p4/4P3/PP1N1PPP/R1B1KB1R w KQk - 0 10|e3d4 d8e7 d2e4 e7e4 c1e3 f8b4",
+  "7GRFh|1845|bodenMate,mateIn2|r1bq1rk1/p1p2ppp/1pnb4/3N4/3P4/P3PNnP/1P1B1PP1/R2QKB1R w KQ - 1 11|f2g3 d6g3 e1e2 c8a6",
+  "B70p8|1980|bodenMate,deflection,mateIn3,sacrifice|2rq1rk1/p3bppp/1p2p3/3p3P/1n1P1Bn1/2Pb1N2/PP1N1PP1/1BKRQ2R w - - 7 16|a2a3 b4a2 b1a2 c8c3 b2c3 e7a3",
+  "MiKAc|2117|bodenMate,deflection,mateIn2,sacrifice|r3r1k1/ppp1bppp/2n2n2/q4bB1/7Q/1BP2N2/PP1N1PPP/2KR3R w - - 15 15|a2a3 a5c3 b2c3 e7a3",
+  "zbxC1|2232|bodenMate,deflection,mateIn2,sacrifice|2kr1bnr/pp1nq1pp/2p1p3/3p4/Q2P1B2/8/PPP1B1PP/RN1K3R b - - 1 12|a7a6 a4c6 b7c6 e2a6"
+ ],
+ "r-kingb": [
+  "7CSNN|1851|kingsideAttack,pin|r3k2r/pp3pp1/2p1p1p1/3Pn3/1PP3n1/5NqP/P3Q1P1/1RB1R1K1 w kq - 3 19|h3g4 e5f3 e2f3 g3e1",
+  "dAcEd|1864|anastasiaMate,attraction,kingsideAttack,mateIn2,sacrifice|rn1q1r1k/ppB1N1pp/2p2p2/2bp3Q/4R3/2N5/PPP3PP/5b1K b - - 1 19|d8c7 h5h7 h8h7 e4h4",
+  "EmCK0|1877|doubleCheck,kingsideAttack|r2q4/ppp2kpp/3p1n2/2b5/3nP1b1/P1NP4/1PP2PPP/R1BQ1RK1 w - - 1 11|f2f3 d4f3 g1h1 f3h2 d1e1 h2f1",
+  "pTJdx|1879|bodenMate,kingsideAttack,mateIn3|r1bqr1kb/1p5p/p1np1npB/2pN4/P1B1P3/5P2/1PPQ2P1/R3K1NR b KQ - 2 14|f6d5 d2d5 c8e6 d5e6 e8e6 c4e6",
+  "IYzdp|1906|kingsideAttack|r1b2rk1/ppp3pp/2p5/5p2/4P1nq/3PPQPP/PPP1K3/RN3B1R b - - 0 11|f5e4 f3f8 g8f8 g3h4",
+  "VF1TG|2071|kingsideAttack|r1b2rk1/1pqnbppp/p3p3/4n2Q/4NB2/1B6/PPP3PP/3R1R1K b - - 13 20|f7f5 b3e6 g8h8 e6f5 d7f6 e4f6",
+  "F3uqx|2200|kingsideAttack,sacrifice|2k4r/ppp5/1b2q3/6p1/2Rn1P2/P2Pp1p1/1P2P1B1/4QRK1 w - - 0 24|c4d4 h8h1 g2h1 e6h3 e1g3 h3g3",
+  "U5YAU|2204|kingsideAttack|3r1rk1/pb2qppp/1p2pN2/2p5/3P4/2PB4/PP3PPP/R2Q1RK1 b - - 0 16|g7f6 d1g4 g8h8 g4h4 f6f5 h4e7"
+ ],
+ "r-bish": [
+  "YAUlV|1778|bishopEndgame|8/8/kP3p1K/b5P1/8/7P/8/8 b - - 0 55|f6f5 g5g6 a5c3 h6g5 f5f4 g5f4",
+  "3EaPM|1825|bishopEndgame|8/6k1/2p1PbP1/1pp2K2/6P1/1P1P4/P7/8 b - - 0 52|f6e7 a2a4 c5c4 d3c4 b5c4 b3c4",
+  "ngDve|1908|advancedPawn,bishopEndgame,sacrifice|2b5/8/1P1P1k2/p7/P4K2/2p2B1p/8/8 w - - 0 43|b6b7 c8b7 d6d7 f6e7 f3b7 c3c2",
+  "SVi20|2000|bishopEndgame|8/8/Pk6/8/2PK2p1/4P1P1/4b3/8 w - - 3 61|d4e4 e2c4 e4f5 c4e2 e3e4 b6a6",
+  "aGUo1|2047|bishopEndgame,sacrifice|3b4/1p6/p1p1k3/P1P2p2/1PK2Pp1/2B3Pp/7P/8 w - - 2 44|c3e5 d8h4 g3h4 g4g3",
+  "p6tiS|2097|bishopEndgame|8/5p2/8/3KB3/5Pkp/8/8/8 w - - 0 52|d5e4 f7f5 e4e3 g4g3 e5f6 h4h3",
+  "ooSNX|2189|bishopEndgame|8/6b1/6P1/4k1KP/8/8/8/8 b - - 0 68|g7f6 g5h6 e5e6 h6h7",
+  "Lxeep|2245|advancedPawn,bishopEndgame,sacrifice|5B2/1K6/p5pp/P7/1P3p1P/6k1/3b4/8 w - - 0 66|b7a6 f4f3 f8c5 d2b4 c5b4 f3f2"
+ ],
  "r-zug": [
   "MJmP0|1950|rookEndgame,zugzwang|8/8/6R1/2r3Pp/4p1k1/6P1/4KP2/8 b - - 0 50|c5g5 g6g5 g4g5 e2e3 g5f5 e3d4 h5h4 g3h4",
   "9JwHp|2032|pawnEndgame,zugzwang|8/8/4p3/3p4/p2P1k2/2PK4/1P6/8 w - - 2 55|b2b4 a4b3 d3d2 f4e4 d2c1 e4d3 c1b2 d3c4",
@@ -444,5 +720,91 @@ export const SET = {
   "BWpAV|2309|advancedPawn,knightEndgame,sacrifice|8/8/8/1pk2PN1/3nK3/8/8/8 b - - 0 50|b5b4 f5f6 d4b5 e4e5 b5d6 g5e4 d6e4 f6f7",
   "WyYbn|2395|knightEndgame|8/8/7p/2kppN1P/6P1/1p2P3/1Kp5/8 w - - 0 52|f5h6 c5c4 h6f5 c4d3",
   "djsmF|2478|advancedPawn,knightEndgame|8/4n3/8/2KP1kp1/5p2/7P/8/6N1 b - - 0 46|f5e5 d5d6 e7f5 d6d7 f5g7 g1f3"
+ ],
+ "r-cutb": [
+  "47w70|2156|exposedKing,interference,mateIn3|r1bqk1nr/1pp3p1/1pnp3p/4pp2/2BNP3/3P3P/PPP2PP1/R1BQK2R b KQkq - 1 9|e5d4 d1h5 e8d7 h5f5 d7e7 f5f7",
+  "cuiV1|2164|interference|6k1/p1r3qp/1p2pp2/5p2/1P6/P3Q3/5PPP/3R1K2 b - - 3 38|g7f7 e3g3 f7g7 d1d8 g8f7 g3c7",
+  "Q4SUQ|2229|interference|6k1/p6p/6p1/6P1/3Bq3/2P5/Pn1KN3/3R3R w - - 0 29|d1b1 b2c4 d2c1 e4h1",
+  "TwoDR|2296|deflection,exposedKing,interference,rookEndgame|8/1p5R/k1p5/2P5/8/2RK4/r7/1r6 b - - 5 61|a2g2 c3a3 a6b5 h7b7 b5c5 a3c3 c5d5 b7b1",
+  "ybWVF|2353|interference,pin|r4rk1/6pp/4Rn2/p1qpQP2/6P1/P2BRP2/7P/6K1 w - - 2 35|g4g5 f6e4 f3e4 c5e3",
+  "uGgiF|2419|interference|3k4/8/6p1/3K2P1/8/8/5Nrp/2R5 w - - 2 60|f2h1 g2g5 d5e4 g5g1 c1c2 g1h1",
+  "mY0lg|2470|discoveredAttack,interference,mateIn2|4r2k/2p3pB/5p2/1p1P3Q/2n5/4q3/r4RPP/5RK1 b - - 3 29|a2f2 h7e4 e3h6 h5e8",
+  "iYsH0|2541|interference,skewer|r4r2/k2p1p2/b2Q4/1q1n4/4P3/2P4P/BP1K2P1/R5R1 w - - 5 27|d6d5 b5b2 d2d1 b2a1 d1c2 a1g1 d5d7 a6b7"
+ ],
+ "r-dist": [
+  "lhQPO|2100|pawnEndgame|8/p3k2p/6p1/1p1P2K1/1P4P1/P7/8/8 b - - 1 43|e7d6 g5h6 g6g5 h6h7",
+  "2Lb10|2467|pawnEndgame|8/8/8/5p1p/8/1K2k1P1/7P/8 w - - 6 49|b3c3 h5h4 c3c2 h4g3"
+ ],
+ "r-clearb": [
+  "cuyKL|2104|clearance,defensiveMove,quietMove|3r1r2/1p6/6k1/p6p/3NP1p1/2P3Pn/PP4KP/3Q4 w - - 0 32|e4e5 f8f2 g2h1 d8f8 d1b1 g6h6",
+  "MOq63|2137|clearance|8/2q3k1/4Qpp1/3Bp3/pbP5/5P2/6KP/8 b - - 1 43|a4a3 e6g8 g7h6 d5f7 c7f7 g8f7",
+  "WrNMZ|2229|advancedPawn,clearance,promotion,rookEndgame|7r/6KP/p7/8/1P4k1/5p2/7R/8 b - - 1 82|g4g3 g7h8 g3h2 h8g8 h2g2 h7h8q",
+  "Qx4wy|2289|clearance,pin|3q3k/p1p1bprp/2p2NpQ/4PbB1/3P3P/6R1/r4PP1/6K1 b - - 2 24|d8d4 f6e8 e7f8 g5f6 h8g8 f6g7 d4a1 g1h2 a1e5 g7f8",
+  "aFasw|2358|clearance,fork,quietMove|8/2r2p2/pn2pPk1/1p1pPr1p/8/1PP1QN2/P2R2PK/3q4 b - - 17 47|d1b1 f3h4 g6h7 e3g3 f5g5 g3g5",
+  "QQNuG|2423|clearance|r4rk1/pp1B1ppp/8/2b4Q/1qb5/2N5/PP3PPP/3RR1K1 b - - 7 18|b4b2 h5c5 b2c3 d1c1 c3d2 e1d1",
+  "fzvvH|2492|clearance,mateIn2,sacrifice|r4b1r/pp1n1kpb/2p2n1p/3q4/3PNN1P/5P2/PPPBQ1P1/R3K2R b KQ - 4 16|d5b5 e4g5 h6g5 e2e6",
+  "VyW6J|2550|clearance,discoveredAttack,rookEndgame|8/1P1RK1k1/8/8/5r1p/8/8/8 b - - 0 58|f4b4 e7d6 g7h6 d6c5 b4b1 d7d6"
+ ],
+ "r-vanc": [
+  "Ms3yQ|2052|exposedKing,rookEndgame|k7/1p5p/p3p3/4r3/8/1P1P1PrP/P1P5/2RR3K w - - 1 32|d1e1 e5h5 e1e2 g3h3 h1g1 h3h1",
+  "V06G4|2462|advancedPawn,rookEndgame|5R2/2k2p2/P5p1/K3P1p1/8/8/8/2r5 b - - 8 65|c1c5 a5b4 c7b6 a6a7"
+ ],
+ "r-attrc": [
+  "y9JPi|2100|attackingF2F7,attraction,sacrifice|r2qkb1r/pppbnpp1/3p3p/8/2BQP2B/8/PPP2PPP/RN3RK1 b kq - 1 9|e7c6 c4f7 e8f7 d4d5 d7e6 d5h5 g7g6 h5f3",
+  "e0IB8|2160|advancedPawn,attraction,promotion,queenEndgame|8/5Qpk/4P2p/2pp3P/p3q3/2P3P1/7K/8 b - - 2 38|a4a3 e6e7 a3a2 f7g6 e4g6 h5g6 h7g6 e7e8q",
+  "Y3Nd1|2231|attraction,mateIn2,sacrifice|2B5/1K2bk1p/2Q1p1p1/5p2/1qPP1P2/6P1/8/8 w - - 9 60|b7c7 e7d8 c7d8 b4e7",
+  "BMh3s|2283|attraction,fork,sacrifice|2q3rk/R4p2/5p1p/3p4/1p1Pp3/2Pn3P/1P2QPP1/5RK1 w - - 2 28|c3b4 g8g2 g1g2 d3f4 g2g3 f4e2",
+  "fOs89|2354|attackingF2F7,attraction,mateIn4,sacrifice|r1bqk1nr/pppp1pp1/2n4p/b7/2BpP3/B1P2N2/P4PPP/RN1Q1RK1 b kq - 1 8|d4c3 c4f7 e8f7 d1d5 f7e8 d5h5 g7g6 h5g6",
+  "538aI|2419|attraction,mateIn4,sacrifice|2r5/p1r2qpk/1p3p1p/3N1P2/3Pn1Q1/6P1/PP5R/1K5R b - - 0 29|f7d5 h2h6 h7g8 h6h8 g8f7 g4g7 f7g7 h1h7",
+  "gyhPt|2483|attraction,kingsideAttack,mateIn4,sacrifice|2k4r/pbq2pp1/1p6/2B5/PP4p1/3r3P/3N1PP1/R2Q1RK1 w - - 0 19|a1c1 c7h2 g1h2 d3h3 g2h3 h8h3 h2g1 h3h1",
+  "xKWjO|2536|attraction,kingsideAttack,sacrifice|rnbq1rk1/ppp1bppp/4pn2/3p2P1/7P/3BP3/PBPP1P2/RN1QK1NR b KQ - 0 7|f6d7 d3h7 g8h7 d1h5 h7g8 b2g7"
+ ],
+ "r-under": [
+  "aEVcE|1824|advancedPawn,mateIn1,promotion|4n3/p2P1k2/1p2p2p/4Pp2/8/B4p1q/P6P/6RK b - - 0 36|f3f2 d7d8n",
+  "8NiBg|2072|advancedPawn,discoveredAttack,hookMate,mateIn4,promotion|1R6/p1p2Ppk/b1p4p/5P2/8/2qPb1PP/8/1K1R1B2 b - - 0 28|e3d4 f7f8n h7g8 f8g6 a6c8 b8c8 g8f7 c8f8",
+  "ALBny|2078|advancedPawn,discoveredAttack,promotion|3R4/1B6/6p1/2Q1p1k1/8/7P/5pPK/4q3 w - - 0 44|d8f8 e1g1 h2g3 f2f1n f8f1 g1c5",
+  "5ZcX0|2210|advancedPawn,mateIn2,promotion|r7/3R1P2/4p1k1/3p2P1/6KP/8/p7/8 b - - 0 47|a2a1q f7f8n a8f8 h4h5",
+  "UmU3X|2438|advancedPawn,attraction,doubleCheck,fork,promotion,sacrifice|6k1/1bq2p1p/p3p1p1/8/1B1P3P/1P2PpP1/P1rQ1P2/4R1K1 w - - 1 25|d2d3 c7g3 f2g3 f3f2 g1f1 b7g2 f1g2 f2e1n",
+  "oNpSj|2454|advancedPawn,deflection,discoveredAttack,exposedKing,promotion|5kr1/1p3q2/p4P2/3pPQ1p/1P6/P7/6PP/5K2 b - - 0 40|d5d4 e5e6 f7c7 e6e7 f8f7 f5h7 f7f6 e7e8n g8e8 h7c7"
+ ],
+ "r-xrayb": [
+  "aDNs3|2152|exposedKing,fork,hangingPiece,xRayAttack|5rqk/pp2R1b1/3B2Qp/2PN2p1/8/7b/P5P1/7K w - - 0 33|g2h3 g8d5 g6e4 d5d1 e4e1 f8f1 e1f1 d1f1",
+  "5C2EJ|2201|mateIn3,xRayAttack|Q1kr3r/1pp1bppp/3p3n/3P4/4PP2/5P1P/P2BBK2/7q b - - 1 19|c8d7 e2b5 c7c6 b5c6 b7c6 a8c6",
+  "ZJNKw|2231|mateIn2,sacrifice,xRayAttack|5rk1/Q2R1R2/1p4p1/1P2p3/4P2b/5K1P/P7/5q2 w - - 1 43|f3g4 f1f4 f7f4 f8f4",
+  "Ccrd8|2290|fork,xRayAttack|4rr2/ppp2qkn/6pp/3PR1b1/8/2P4P/PPB3PB/3QR1K1 w - - 1 24|d1g4 f7f2 g1h1 f2e1 e5e1 e8e1",
+  "3MkqJ|2359|discoveredAttack,mateIn4,pin,xRayAttack|3r3k/6pp/P5r1/1Np5/2B4q/1P2PbQ1/5P1P/R4RK1 w - - 1 28|a6a7 h4h3 a1a2 h3g2 g3g2 g6g2 g1h1 g2g4",
+  "o4pAW|2423|mateIn4,xRayAttack|r1b2rk1/pp3pp1/2n5/2bN1PBN/3pP3/3Bn3/qPP1Q1PP/2KR3R w - - 1 16|d5e3 a2a1 c1d2 c5b4 c2c3 b4c3 b2c3 a1c3",
+  "TyGDz|2485|pin,sacrifice,xRayAttack|3q4/4nR2/1p2p1rk/1b1p1p1B/3P1P1P/4Q1PK/4NP2/8 b - - 0 38|h6h5 f7h7 g6h6 e3e6 h6h7 g3g4 f5g4 e6g4 h5h6 g4g5",
+  "iGvPS|2527|exposedKing,xRayAttack|6k1/4b1pp/2P5/8/4p3/p2rB3/PrR3PP/2RK4 w - - 5 29|e3d2 e7b4 c6c7 d3d2 c2d2 b2d2"
+ ],
+ "r-pawnsb": [
+  "30PNR|2127|pawnEndgame|8/1Pk5/8/4Kp2/6pp/5P2/6P1/8 w - - 0 42|e5f4 g4g3 f4f5 h4h3 b7b8q c7b8",
+  "Iaifo|2163|pawnEndgame,sacrifice|8/pp6/5k2/1PP5/P2K1ppp/8/6PP/8 w - - 0 30|d4e4 f4f3 g2f3 g4g3 h2g3 h4h3",
+  "gQyzD|2207|pawnEndgame|8/pp6/2pp4/2PPk1p1/1P2P1P1/4K3/P7/8 b - - 0 35|c6d5 c5d6 e5d6 e3d4 d5e4 d4e4",
+  "XggpT|2232|advancedPawn,pawnEndgame|8/8/1p2k2p/p1P3p1/3K2P1/1P5P/8/8 b - - 0 45|e6d7 c5b6 d7c6 b6b7 c6b7 d4c5 b7c7 c5b5",
+  "QOOhV|2302|pawnEndgame|8/6p1/1p6/p2k2pP/P5P1/1P2K3/8/8 b - - 1 50|d5c5 e3e4 c5b4 e4f5 b4b3 f5g6 b3a4 g6g7",
+  "jx59Y|2348|pawnEndgame,sacrifice|8/5p2/5p1p/p1k1p2P/1p2P1P1/1P1K1P2/P7/8 b - - 0 35|c5b5 f3f4 e5f4 e4e5 f6e5 g4g5",
+  "tYUIf|2436|pawnEndgame|8/7p/5p2/4p3/1k6/5PKP/5P2/8 b - - 1 41|f6f5 f3f4 e5e4 g3h4 e4e3 f2e3",
+  "ev07o|2459|advancedPawn,pawnEndgame|8/8/8/4p3/5p2/4kPK1/6P1/8 w - - 0 58|g3g4 e3f2 g4h3 f2g1 g2g4 e5e4 f3e4 f4f3 h3g3 f3f2"
+ ],
+ "r-saveb": [
+  "1oAcL|2209|exposedKing,intermezzo|8/ppk2pp1/8/4pbP1/3rRbR1/1PpP1P2/P1P5/1K6 b - - 3 35|c7c6 e4d4 f5g4 d4c4 c6d7 f3g4",
+  "4Q9sn|2264|hangingPiece,intermezzo|r1b1k2r/p2ppp1p/2p3p1/q3b3/1nP5/N3Q3/PP1BBPPP/R3K2R b KQkq - 1 12|a5a3 e3e5 f7f6 b2a3 b4c2 e1d1 f6e5 d1c2",
+  "aMgNS|2314|intermezzo,quietMove,rookEndgame|7r/8/p2R4/1p6/4p3/P1P1kp1P/1P4P1/5K2 w - - 0 41|d6a6 h8d8 g2f3 d8d1 f1g2 e4f3 g2g3 d1g1",
+  "gD3lZ|2364|capturingDefender,intermezzo|r2q1rk1/3bbppp/3p1n2/1pp1P1B1/3p1P2/1B1P4/1PPN2PP/R2Q1RK1 b - - 0 14|d6e5 a1a8 d8a8 f4e5 f6d5 b3d5 a8d5 g5e7",
+  "V3H0F|2431|attraction,defensiveMove,deflection,intermezzo,kingsideAttack,sacrifice|1r1q1rk1/4bpp1/b3p2p/p2pPP1P/2pN2R1/P7/KP1Q2P1/3B1R2 b - - 0 28|e6f5 g4g7 g8g7 d4f5 g7g8 d2h6 b8b2 a2b2 d8b8 b2a2",
+  "2HMzx|2495|exposedKing,fork,intermezzo,sacrifice|6k1/5qp1/3r3b/p6P/2p5/6P1/P1Q5/R3R1K1 w - - 0 43|e1f1 h6e3 g1g2 d6d2 c2d2 f7b7 g2h2 e3d2",
+  "tnelW|2530|deflection,intermezzo,kingsideAttack,pin,sacrifice|1q1rnrk1/1b1n1ppp/1p1bp3/p1p1N1PQ/2BP1P2/2N1P3/PP1B3P/2R2RK1 b - - 2 17|c5d4 g5g6 h7g6 e5g6 f7g6 c4e6 f8f7 h5g6",
+  "Cw4zn|2592|intermezzo,pin,sacrifice|r4r2/1pp2p1k/1p1p2q1/n6p/5BbR/P1PPQ3/BP3KP1/7R b - - 1 26|a8e8 h4h5 g4h5 e3f3 h7g7 h1h5"
+ ],
+ "r-discc": [
+  "PwMBB|2103|defensiveMove,discoveredAttack|4k2r/p2r3p/2Q1p3/5ppK/1Pb5/P3q3/3N2PP/3R3R b k - 1 24|c4e2 d2f3 e8g8 d1d7 e3e4 c6e4",
+  "SHNvl|2157|advancedPawn,discoveredAttack,kingsideAttack,sacrifice|r4rk1/p1p1b2p/2p3p1/3ppq2/6n1/2PP4/PP1NQPPP/R1B2RK1 w - - 4 17|f2f3 e7c5 d3d4 e5d4 f3g4 d4d3 g1h1 d3e2",
+  "uQyRG|2230|discoveredAttack|r2q3r/pp1k1pbp/1npP1np1/2Q1N3/5B2/2N5/PPP2PPP/R5K1 b - - 1 16|d7c8 e5c6 d8d7 c6e5",
+  "TsQEG|2302|discoveredAttack,mateIn2,sacrifice|1r6/pb3NkP/1p3b2/3Q2N1/3P3P/8/Pq3rP1/3RR2K w - - 1 35|d5b3 f2f1 e1f1 b2g2",
+  "TwPA7|2382|attackingF2F7,discoveredAttack,sacrifice|r1b1kbnr/ppp2ppp/2np4/4p3/Q1B1q2N/2P5/PP1P1PPP/RNB2RK1 b kq - 1 7|g8f6 f2f3 e4h4 c4f7 e8f7 a4h4",
+  "RInoK|2421|discoveredAttack,kingsideAttack|r1bq1rk1/pp2bppp/2np4/1N2N3/2B1n3/1Q4B1/PP3PPP/2KR3R b - - 0 12|e4g3 c4f7 g8h8 e5g6 h7g6 h2g3",
+  "F9dBR|2486|advancedPawn,deflection,discoveredAttack,promotion,sacrifice|1r4r1/b1p2p1k/p2p1P1p/1pnP1Q2/5P1N/1P4PP/P3R2K/2q5 b - - 2 33|g8g6 f5g6 f7g6 e2e7 h7g8 e7g7 g8f8 h4g6 f8e8 f6f7 e8d7 f7f8q",
+  "9Qnn0|2542|attraction,discoveredAttack,fork,mateIn4,pin,sacrifice|2r2rk1/1p1nb1p1/p5Rp/q2p1p2/3P4/4Q3/4KB2/3N3R b - - 0 26|c8e8 e3e6 f8f7 g6g7 g8g7 e6h6 g7g8 h6h8"
  ]
 };

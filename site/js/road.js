@@ -9,29 +9,10 @@
 import { PATTERNS, parse } from './patterns.js';
 import { SET } from './roadset.js';
 import { RIVALS, lineup } from './rivals.js';
-import { load } from './lessons.js';
+import { mirrorFen, turnFen, mirror, turned, idea, plan, show, line, pick, game, pattern, lesson, after } from './steps.js';
+import { MORE, ahead } from './roadmore.js';
 
-// The same position seen from the other side of the board, so an answer cannot be copied.
-const swap = (s) => s.replace(/[a-h]/g, (f) => 'hgfedcba'['abcdefgh'.indexOf(f)]);
-const down = (s) => s.replace(/[1-8]/g, (r) => String(9 - Number(r)));
-const caseOf = (s) => s.replace(/[a-z]/gi, (x) => (x === x.toLowerCase() ? x.toUpperCase() : x.toLowerCase()));
-export const mirrorFen = (fen) => { const p = fen.split(' '); p[0] = p[0].split('/').map((r) => [...r].reverse().join('')).join('/'); return p.join(' '); };
-export const turnFen = (fen) => { const p = fen.split(' '); p[0] = caseOf(p[0].split('/').reverse().join('/')); p[1] = p[1] === 'w' ? 'b' : 'w'; p[2] = p[2] === '-' ? '-' : [...caseOf(p[2])].sort().join(''); return p.join(' '); };
-const over = (s, fen, uci, x) => ({ ...s, fen: fen(s.fen), ...(s.options && { options: s.options.map((o) => ({ ...o, m: uci(o.m) })) }), ...(s.moves && { moves: s.moves.map(uci) }), ...x });
-const mirror = (s, x = {}) => over(s, mirrorFen, swap, x);
-const turned = (s, x = {}) => over(s, turnFen, down, { side: (s.side || 'w') === 'w' ? 'b' : 'w', ...x });
-
-const idea = (look, why, care) => ({ t: 'idea', say: 'Read this first. It is what your eyes should do in a game.', look, why, care });
-const plan = (fen, say, options, x = {}) => ({ t: 'plan', fen, say, options: options.map(([k, m, text, why]) => ({ k, m, text, why })), side: fen.split(' ')[1], ...x });
-const show = (fen, say, moves = [], x = {}) => ({ t: 'show', fen, say, moves, side: fen.split(' ')[1], ...x });
-const line = (fen, moves, say, ok, x = {}) => ({ t: 'line', fen, moves, say, ok, side: fen.split(' ')[1], ...x });
-const pick = (fen, say, options, right, ok, x = {}) => ({ t: 'pick', fen, say, options, right, ok, side: fen.split(' ')[1], ...x });
-const game = (fen, goal, limit, say, ok) => ({ t: 'play', fen, goal, limit, say, ok, side: fen.split(' ')[1] });
-
-// A pattern lesson. The puzzles come from the set: watch 1, solve 3 with help, prove 4.
-const pattern = (id, name, key, lo, hi, own) => ({ id, name, key, lo, hi, n: 8, idea: own });
-// A plan lesson, with puzzles from the set added when a pattern belongs to it.
-const lesson = (id, name, steps, prove, more = {}) => ({ id, name, steps, prove, ...more });
+export { mirrorFen, turnFen, after };
 
 // ---------- positions used more than once ----------
 const OPEN = '1rb2rk1/pp3ppp/2p1p3/8/8/1P2PN2/P1P2PPP/R4RK1 w - - 0 1';
@@ -97,12 +78,6 @@ const faceOff = plan(FACE, 'The kings stand face to face, and it is your move. W
   ['risky', 'e4d3', 'Step back', 'He takes the square in front of you, and now he can hold the draw.'],
 ]);
 
-const TRADE = '3r4/4kpp1/7p/8/8/2N5/PP3PPP/3R2K1 w - - 0 1';
-const ahead = plan(TRADE, 'You are ahead: a knight and a pawn more. What do you play?', [
-  ['best', 'd1d8', 'Trade the rooks', 'With less on the board your extra knight counts for more, and he has no rook left to make trouble.'],
-  ['also', 'd1e1', 'Check, and keep the rooks', 'Still winning, but he keeps his rook, and a rook can always make trouble.'],
-  ['risky', 'd1d4', 'Offer the rook with nobody guarding it', 'He just takes it. Now he is the one ahead.'],
-]);
 const COUNT1 = '3r2k1/3r1ppp/8/3n4/8/8/3R1PPP/1N1R2K1 w - - 0 1';
 const count2v2 = plan(COUNT1, 'Your two rooks hit the knight. His two rooks guard it. What do you do?', [
   ['best', 'b1c3', 'Bring your knight to hit it too', 'Two hits against two guards is not enough. Three against two is. Now he has to do something about it.'],
@@ -307,7 +282,6 @@ export const BANDS = [
 ];
 
 // "Who are you playing?": the three players of this level, how they play, and what to do about it.
-export const after = (moves) => { const c = load('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'); for (const u of moves) c.move({ from: u.slice(0, 2), to: u.slice(2, 4) }); return c.fen(); };
 const START = after([]);
 function readThem(tier) {
   const three = RIVALS.filter((r) => r.tier === tier), side = (r) => (r.plays === 'w' ? 'b' : 'w');
@@ -316,7 +290,8 @@ function readThem(tier) {
     show(START, `${r.name}. Watch the first moves.`, r.open, { side: side(r) }), plan(after(r.open), r.ask[0], r.ask.slice(1)),
   ]), three.map((r) => { const l = lineup(r); return pick(after(r.again), `You are ${r.plays === 'w' ? 'Black' : 'White'}. Who plays like this?`, l.map((x) => x.name), l.indexOf(r), `${r.name}. ${r.spot}`, { side: side(r) }); }));
 }
-for (const [i, b] of BANDS.entries()) b.lessons.push(readThem(i));
+// The second half of each level is in roadmore.js.
+for (const [i, b] of BANDS.entries()) b.lessons.push(...(MORE[i] || []), readThem(i));
 
 // Puzzles for a lesson: the first is watched, the next ones are solved with help, the rest prove it.
 const pz = (line, how) => { const p = parse(line); return { t: 'pz', pz: p, how, fen: p.fen, side: p.fen.split(' ')[1] === 'w' ? 'b' : 'w' }; };
