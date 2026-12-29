@@ -1,6 +1,6 @@
 {
   "name": "chess-trainer",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "private": true,
   "description": "Phone-friendly chess trainer in the browser for a beginner: play full games against Stockfish with a coach that says why each move is good or bad, learn step by step, and copy games (PGN) for Claude to review.",
   "keywords": [

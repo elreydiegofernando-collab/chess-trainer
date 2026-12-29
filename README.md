@@ -63,8 +63,8 @@ but not for home-screen apps.
    position, with a prompt asking it to coach you. **Copy PGN** and **Copy FEN**
    are there for the raw records. If the browser blocks copying, the text appears
    on screen, selected, so you can copy it yourself.
-8. **Lessons tab (opens first):** 215 hands-on lessons on the board: 27 on the basics, 113 in
-   five levels from 900 to 2400 (patterns, plans, endings), 27 on openings with the
+8. **Lessons tab (opens first):** 227 hands-on lessons on the board: 27 on the basics, 113 in
+   five levels from 900 to 2400 (patterns, plans, endings), 39 on openings and the plan after them, with the
    reason for every move, 12 famous games where you guess the
    big move, and 36 on one skill at a time (seeing the board, defending, endings, checkmates by name).
    Watch it, do it, then prove it.

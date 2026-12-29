@@ -1,6 +1,7 @@
 // Opening lessons: what to play in the first moves, and the reason for every one of them.
 // Each lesson plays the moves with you, asks what comes next, and then asks for the moves from memory.
 import { idea, plan, line, lesson, go } from './steps.js';
+import { PLANS } from './plans.js';
 
 // start: what is already on the board. mine: the moves, yours first. says: the reason for each of yours.
 function opening(id, name, start, moves, says, think, ok, ask) {
@@ -364,4 +365,4 @@ const BLACK = [
 export const OPENINGS = [
   { name: 'Openings with White', about: 'What to play first, what to do when he does not copy you, and why every move is there.', lessons: WHITE },
   { name: 'Openings with Black', about: 'A calm answer to everything he can start with, plus the traps to know.', lessons: BLACK },
-].map((u) => ({ ...u, open: true, lessons: u.lessons.map((l) => ({ ...l, fen: l.steps.filter((s) => s.t === 'plan')[0].fen })) }));
+].map((u) => ({ ...u, open: true, lessons: u.lessons.map((l) => ({ ...l, fen: l.steps.filter((s) => s.t === 'plan')[0].fen })) })).concat(PLANS);
