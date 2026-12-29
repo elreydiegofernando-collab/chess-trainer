@@ -12,12 +12,14 @@ import { recordMistake } from './tips.js';
 import { TAG_INFO } from './why.js';
 import * as MG from './mygames.js';
 import * as CU from './checkup.js';
+import { ahead } from './ahead.js';
+import { okFor } from './calc.js';
 import { engine } from './engine.js';
 import * as B3 from './board3d.js';
 
 ensure({ drill: {} });
 if (!getStore().blunders) update((s) => { s.blunders = BL.fromSaved(s.puzzles, Date.now()); });
-const D = () => ({ rating: 900, n: 0, right: 0, pat: {}, again: {}, seen: [], rush: 0, fast: 0, trap: 0, day: '', today: 0, streak: 0, ...getStore().drill });
+const D = () => ({ rating: 900, n: 0, right: 0, pat: {}, again: {}, seen: [], rush: 0, fast: 0, trap: 0, ahead: 0, day: '', today: 0, streak: 0, ...getStore().drill });
 const save = (f) => update((s) => { const d = D(); f(d); s.drill = d; });
 const root = document.getElementById('drill-view'), app = document.getElementById('app');
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -75,6 +77,7 @@ export function renderHome() {
     <div class="dr-kinds"><button data-run="rush"><b>Quick eyes</b><span>3 minutes, easy to hard. For fast games.</span><i>${d.rush ? `Best: ${d.rush}` : 'New'}</i></button>
       <button data-run="fast"><b>15 seconds a move</b><span>The pace of a 10-minute game. 12 positions.</span><i>${d.fast ? `Best: ${d.fast} of 12` : 'New'}</i></button>
       <button data-run="trap"><b>Would you play it?</b><span>A good move or a mistake? Then prove it.</span><i>${d.trap ? `Best: ${d.trap} of 10` : 'New'}</i></button>
+      <button data-run="ahead"><b>See ahead</b><span>Read the moves, hold the board in your head, tap what comes next.</span><i>${d.ahead ? `Best: ${d.ahead}` : 'New'}</i></button>
       ${n ? `<button data-run="again"><b>Missed ones</b><span>Back until you get them right.</span><i>${n} ready</i></button>` : ''}</div>
     ${w.length ? `<h3 class="sc-part">Work on these first</h3><div class="dr-pats">${w.slice(0, 4).map(pat).join('')}</div>` : ''}
     ${GROUPS.map((g) => `<h3 class="sc-part">${g}</h3><div class="dr-pats">${Object.keys(PATTERNS).filter((t) => PATTERNS[t].group === g).map(pat).join('')}</div>`).join('')}`;
@@ -88,7 +91,7 @@ async function ready() {
 }
 async function start(kind, front) {
   if (!(await ready())) return; const d = D();
-  if (kind === 'rush') { rush(); return; } if (kind === 'fast') { paced(); return; } if (kind === 'trap') { trap(); return; } if (kind === 'fix') { fix(front); return; } if (kind === 'check') { checkup(); return; }
+  if (kind === 'rush') { rush(); return; } if (kind === 'fast') { paced(); return; } if (kind === 'trap') { trap(); return; } if (kind === 'ahead') { seeAhead(); return; } if (kind === 'fix') { fix(front); return; } if (kind === 'check') { checkup(); return; }
   if (kind === 'again') { play({ name: 'Missed ones', items: due().slice(0, 12).map((id) => byId.get(id)), weight: 0 }); return; }
   play({ name: 'Daily mix', items: dailySet(), weight: 1, before: d.rating });
 }
@@ -222,6 +225,32 @@ function paced() {
     const tip = slow > items.length - right - slow && slow ? 'You ran out of time more often than you were wrong. Look at checks first, then at what he left standing, and trust it.' : right < items.length && avg <= 5 ? 'You were fast, and that cost you some. You have 15 seconds. Use five more of them for one look at his answer.' : 'Checks first, then what he left standing. Then one look at his answer, and go.';
     root.querySelector('.sc-lesson').innerHTML = `<div class="sc-end"><div class="sc-badge ${right === items.length ? '' : 'no'}">${right === items.length ? CHECK : `${right}/${items.length}`}</div><h2>${right > best ? 'New best' : `${right} in time`}</h2><p>${avg ? `About ${avg} second${avg === 1 ? '' : 's'} a move when you got it. ` : ''}${slow ? `Out of time ${slow === 1 ? 'once' : `${slow} times`}. ` : ''}${tip}</p><div class="sc-btns"></div></div>`;
     buttons(['Go again', () => { app.classList.add('in-lesson'); paced(); }, 'primary'], ...(missed.length ? [[`See the ${missed.length === 1 ? 'one' : missed.length} you missed`, () => play({ name: 'Missed ones', items: missed, weight: 0 })]] : []), ['All drills', home]);
+  };
+  go();
+}
+
+// The moves are told in words and nothing moves. He taps the last square. No clock, three misses, and it climbs.
+function seeAhead() {
+  let score = 0, wrong = 0, want = 600; const skip = new Set(), missed = []; screen('See ahead');
+  const next = () => {
+    const deep = score >= 8 && score % 2 ? 3 : 2, pool = list.filter((p) => !skip.has(p.id) && p.moves.length >= deep * 2).sort((a, b) => Math.abs(a.r - want) - Math.abs(b.r - want)).slice(0, 120);
+    for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    for (const pz of pool) { const a = ahead(pz, deep); if (a && !'kp'.includes(a.piece) && (a.mate || (a.took && a.took !== 'p')) && load(a.fen).board().flat().filter(Boolean).length >= 10) { skip.add(pz.id); return { pz, a }; } } return null;
+  };
+  const go = () => {
+    const my = run += 1, live = () => my === run, q = next(); if (!q) { end(); return; } const { pz, a } = q; let c = load(a.fen); const me = c.turn(), B = makeBoard(el('sc-stage'), me === 'b'), men = !!c.get(a.right[0]);
+    B.set(c); if (c.isCheck()) B.mark('check', [kingAt(c, me)]); say(`You are ${WHO[me]}. ${a.say}`); note(''); more(''); buttons(); el('dr-side').textContent = `${score} right`;
+    B.input = { floor: !men, async tap(sq) {
+      if (men && !c.get(sq)) { note('Tap a piece.'); return; } B.input = null; const ok = sq === a.right[0]; if (ok) { score += 1; want += want < 1100 ? 70 : 40; } else { wrong += 1; want = Math.max(500, want - 60); missed.push(pz); B.mark('no', [sq]); }
+      B.mark('yes', a.right); el('dr-side').textContent = `${score} right`; note(ok ? okFor(a) : `${okFor(a).replace('Right. The', 'It was the')} Watch.`, ok ? 'good' : 'bad'); await wait(ok ? 500 : 1100);
+      for (const m of a.then) { if (!live()) return; B.clear('yes', 'no', 'check'); B.slide(c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] || undefined })); if (c.isCheck()) B.mark('check', [kingAt(c, c.turn())]); await wait(750); }
+      if (live()) buttons([wrong >= 3 ? 'Finish' : 'Next', wrong >= 3 ? end : () => { top(); go(); }, 'primary']);
+    } };
+  };
+  const end = () => {
+    run += 1; top(); const best = D().ahead; if (score > best) save((x) => { x.ahead = score; });
+    root.querySelector('.sc-lesson').innerHTML = `<div class="sc-end"><div class="sc-badge no">${score}</div><h2>${score > best ? 'New best' : `${score} right`}</h2><p>${score > best ? '' : `Your best is ${best}. `}${score < 8 ? 'Go slower. After each move in your head, ask what left its square, and what it guarded there.' : 'From eight on, every second one is three moves deep. That is what strong players do all game.'}</p><div class="sc-btns"></div></div>`;
+    buttons(['Go again', () => { app.classList.add('in-lesson'); seeAhead(); }, 'primary'], ...(missed.length ? [['Play the ones you missed', () => play({ name: 'Missed ones', items: missed, weight: 0 })]] : []), ['All drills', home]);
   };
   go();
 }

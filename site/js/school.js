@@ -169,8 +169,10 @@ function step() {
       if (got.has(sq)) return; if (s.marks && !s.marks.includes(sq)) { note('Tap one of the stars.'); return; } if (!s.marks && men && !chess.get(sq)) { note('Tap a piece.'); return; }
       if (s.near && Math.max(Math.abs(xy(sq)[0] - xy(s.near)[0]), Math.abs(xy(sq)[1] - xy(s.near)[1])) !== 1) { note('He only goes one square.', 'bad'); return; }
       if (!s.right.includes(sq)) { miss(); B.mark('no', [sq]); B.shake(sq); note(s.no, 'bad'); if (bad > 2) B.mark('yes', s.right); return; }
-      got.add(sq); B.mark('yes', [sq]); if (got.size === s.right.length) right(s.ok); else note(`${got.size} of ${s.right.length}`, 'good');
+      got.add(sq); B.mark('yes', [sq]); if (got.size === s.right.length) { if (s.then) unfold(); else right(s.ok); } else note(`${got.size} of ${s.right.length}`, 'good');
     } };
+    // The moves he only read about are played now, so he sees that he saw it right.
+    const unfold = async () => { B.input = null; note(s.ok, 'good'); buttons(); await wait(450); for (const m of s.then) { if (!live()) return; B.clear('yes', 'no'); if (chess.get(m.slice(0, 2))?.color !== chess.turn()) chess = again(chess); make(m); await wait(700); } if (live()) right(s.ok); };
   } else if (s.t === 'move') {
     const reset = () => { chess = load(s.fen); B.set(chess); B.clear('last'); B.arrow(); checkRed(); note(''); buttons(...skip()); arm(); if (bad >= 2) hint(answer()); };
     const answer = () => uci(chess.moves({ verbose: true }).find((m) => rightMove(s, chess, m)));

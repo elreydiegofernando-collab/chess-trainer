@@ -6,6 +6,8 @@ import { SEE } from './eyes.js';
 import { ATTACKS, HOLDS, CHOICES_MORE, CLOCK_MORE } from './moreskills.js';
 import { SHAPES, FINISH, CHECKUPS, ANYTHING } from './shapes.js';
 import { LOSING } from './losing.js';
+import { CALC } from './calc.js';
+import { WHOLE } from './whole.js';
 
 // ---------- when he attacks ----------
 const CHECKED = go('e2e4 e7e5 g1f3 d7d6 f1b5');
@@ -215,4 +217,7 @@ export const SKILL_BANDS = [
   { name: 'Ten minutes on the clock', to: 1200, about: 'How to win fast games: see his threat, simple plans, one last look, and the quick finish.', lessons: [...CLOCK, ...CLOCK_MORE] },
   { name: 'Checkups', to: 1500, about: 'Everything mixed, and nobody tells you what to look for. Just like a game.', lessons: [...ANYTHING, ...CHECKUPS] },
 ];
-export const SKILLS = [...SEE, ...SKILL_BANDS.map((b) => ({ ...b, lessons: b.lessons.map((l) => { const x = build(l); return { ...x, fen: x.steps.find((s) => s.fen)?.fen }; }) }))];
+export const SKILLS = [...SEE,
+  { name: 'See it in your head', about: 'Nobody touches a piece. You read the moves, hold the new board in your head, and tap what comes next. This is what makes you see tricks before they happen.', lessons: CALC.map((l) => ({ ...l, fen: l.steps[1].fen })) },
+  { name: 'Whole games, one choice at a time', about: 'From the first move to the win. At every fork in the road you choose, and you see why.', lessons: WHOLE.map((l) => ({ ...l, fen: l.big })) },
+  ...SKILL_BANDS.map((b) => ({ ...b, lessons: b.lessons.map((l) => { const x = build(l); return { ...x, fen: x.steps.find((s) => s.fen)?.fen }; }) }))];

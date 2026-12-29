@@ -34,7 +34,7 @@ const FILES = [
   'js/road.js',
   'js/roadmore.js',
   'js/openlessons.js',
-  'js/games.js', 'js/skills.js', 'js/moreskills.js', 'js/shapes.js', 'js/losing.js', 'js/quietset.js', 'js/checkup.js', 'js/anyset.js', 'js/plans.js', 'js/eyes.js', 'js/eyeset.js',
+  'js/games.js', 'js/skills.js', 'js/moreskills.js', 'js/shapes.js', 'js/losing.js', 'js/quietset.js', 'js/checkup.js', 'js/ahead.js', 'js/aheadset.js', 'js/calc.js', 'js/whole.js', 'js/anyset.js', 'js/plans.js', 'js/eyes.js', 'js/eyeset.js',
   'js/steps.js',
   'js/rivals.js',
   'js/roadset.js',
