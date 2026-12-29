@@ -2,7 +2,7 @@
 //   node scripts/test-road.mjs                      rules and answers (seconds)
 //   node scripts/test-road.mjs --engine [part of n] also asks Stockfish about every verdict and plays out the endings
 import { readFileSync } from 'node:fs';
-import { ROAD, ROAD_ALL } from '../site/js/road.js';
+import { ROAD, ROAD_ALL, LEVELS, levelOf } from '../site/js/road.js';
 import { load, play, uci } from '../site/js/lessons.js';
 import { PATTERNS, GROUPS, parse, because, mainPattern } from '../site/js/patterns.js';
 import { RIVALS, liking, bookMove, lineup } from '../site/js/rivals.js';
@@ -26,6 +26,7 @@ for (const b of ROAD) for (const l of b.lessons) {
   });
 }
 for (const r of RIVALS) { for (const k of ['how', 'spot', 'beat']) must(r[k].length < 210, r.id, `${k} ${r[k].length}`); must(liking(r.like, { san: 'e4', piece: 'p', to: 'e4', color: 'w' }) > 0, r.id, 'like'); const c = new Chess(); if (r.plays === 'b') c.move('e4'); must(!!bookMove(r, c) || r.plays === 'b', r.id, 'book'); must(lineup(r).length === 3 && lineup(r).includes(r), r.id, 'lineup'); must(/^[A-Z]/.test(r.name) && RIVALS.filter((x) => x.tier === r.tier).length === 3, r.id, 'three a level'); }
+must(LEVELS.length === ROAD.length - 1 && !LEVELS.some((b) => b.name === 'Past 900' || b.lessons.some((l) => ROAD[0].lessons.includes(l))), 'levels', 'the Past 900 lessons are back on the list'); must(ROAD.flatMap((b) => b.rivals).every((r) => levelOf(r)), 'levels', 'a player has no level');
 must(new Set(ROAD_ALL.map((l) => l.id)).size === ROAD_ALL.length, 'ids', 'two lessons share an id');
 for (const [k, p] of Object.entries(PATTERNS)) { must(GROUPS.includes(p.group), k, 'group'); for (const x of ['look', 'why', 'care']) must(p[x].length < 190, k, `${x} is ${p[x].length}`); }
 const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');

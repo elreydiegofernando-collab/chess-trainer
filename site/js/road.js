@@ -328,3 +328,6 @@ const build = (l) => {
 };
 export const ROAD = BANDS.map((b, i) => ({ ...b, road: true, rivals: RIVALS.filter((r) => r.tier === i), lessons: b.lessons.map((l) => { const x = build(l); return { ...x, fen: (x.steps.find((s) => s.fen) || {}).fen || OPEN }; }) }));
 export const ROAD_ALL = ROAD.flatMap((b) => b.lessons);
+// What the lesson list shows. The Past 900 lessons are off the list (they were too easy); their three players joined the next level.
+export const LEVELS = ROAD.slice(1).map((b, i) => (i ? b : { ...b, rivals: [...ROAD[0].rivals, ...b.rivals] }));
+export const levelOf = (r) => LEVELS.find((b) => b.rivals.includes(r));

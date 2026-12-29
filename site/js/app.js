@@ -15,6 +15,7 @@ import { look, glide, dragging } from './flat.js';
 import { ENGINE_FROM, HIGH, clamp, pickMove, playedLike, newRating, hisTurn, threat, chance, TAG_PATTERN } from './guided.js';
 import { PATTERNS } from './patterns.js';
 import { RIVALS, byId as rivalById, bookMove, liking, lineup } from './rivals.js';
+import { levelOf } from './road.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -383,8 +384,8 @@ function finishGuided() {
 }
 function reportHtml() {
   if (!report) return ''; const { was, now, like, turn, good, n, drill, times } = report, num = (x) => x.toLocaleString('en-US');
-  let foe = ''; if (rival) { const beat = getStore().guided.beat || {}, tier = RIVALS.filter((x) => x.tier === rival.tier), left = tier.filter((x) => !beat[x.id]), next = left[0] || RIVALS.find((x) => !beat[x.id]);
-    foe = report.clear ? `<p><b>You beat ${rival.name}.</b> ${left.length ? `${3 - left.length} of 3 at this level.` : 'That is the whole level.'} ${next ? `<button class="linkish" data-next-rival="${next.id}">Next: ${next.name}</button>` : ''}</p>`
+  let foe = ''; if (rival) { const beat = getStore().guided.beat || {}, tier = levelOf(rival).rivals, left = tier.filter((x) => !beat[x.id]), next = left[0] || RIVALS.find((x) => !beat[x.id]);
+    foe = report.clear ? `<p><b>You beat ${rival.name}.</b> ${left.length ? `${tier.length - left.length} of ${tier.length} at this level.` : 'That is the whole level.'} ${next ? `<button class="linkish" data-next-rival="${next.id}">Next: ${next.name}</button>` : ''}</p>`
       : report.won ? `<p><b>You won, but you took back ${report.took} moves.</b> Win it with two or fewer and it counts.</p>` : `<p><b>${rival.name} is still standing.</b> ${esc(rival.beat)}</p>`; }
   else if (style) foe = `<p><b>He played like ${style.name}.</b> ${esc(style.beat)}</p>`;
   if (n < 5) return `<div class="go-report">${foe}<p class="go-new-rating">Your level here: ${num(was)} to <b>${num(now)}</b>.</p></div>`;

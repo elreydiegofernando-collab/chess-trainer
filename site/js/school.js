@@ -4,7 +4,7 @@ import { UNITS as BASICS, load, again, play, uci, mates, rightMove, punish, king
 import { getStore, update, ensure } from './store.js';
 import * as B3 from './board3d.js';
 import { art } from './pieces.js';
-import { ROAD, after } from './road.js';
+import { LEVELS as ROAD, levelOf, after } from './road.js';
 import { PATTERNS } from './patterns.js';
 import { makeBoard, viewButton, xy, wait, legal, kingAt } from './lessonboard.js';
 import { solve, watch, whyCard, whyNot } from './solve.js';
@@ -42,7 +42,7 @@ async function photograph() {
 }
 // The next lesson: the first one not done, on the road if he said he knows the basics.
 const beaten = (r) => !!getStore().guided?.beat?.[r.id];
-const PATH = [...FIRST, ...ROAD.flatMap((b) => [...b.lessons, ...b.rivals])]; // the lessons of a level, then its three players
+const PATH = [...FIRST, ...ROAD.flatMap((b) => [...b.lessons, ...b.rivals])]; // the lessons of a level, then its players
 const nextUp = () => { const open = PATH.filter((x) => (x.plays ? !beaten(x) : !isDone(x.id))); return (getStore().school.road && open.find((x) => !FIRST.includes(x))) || open[0]; };
 const players = (u, next) => `<div class="sc-rivals"><b>Now beat this level</b>${u.rivals.map((r) => `<button data-rival="${r.id}" class="${beaten(r) ? 'done' : ''}${r === next ? ' now' : ''}"><i>${beaten(r) ? CHECK : r.rating.toLocaleString('en-US')}</i><span><b>${r.name}</b>${r.how}</span></button>`).join('')}</div>`;
 const tiles = (u, next) => u.lessons.map((l) => `<button class="sc-tile${isDone(l.id) ? ' done' : ''}${l === next ? ' now' : ''}" data-lesson="${l.id}">${picture(l.fen)}<span>${l.name}</span>${isDone(l.id) ? `<i class="sc-tick" aria-label="Done">${CHECK}</i>` : ''}</button>`).join('');
@@ -51,9 +51,9 @@ export function renderHome() {
   const next = nextUp(), foe = next?.plays ? next : null, count = ALL.filter((l) => isDone(l.id)).length, card = foe ? { fen: foe.fen || (foe.fen = after(foe.open)) } : next || ALL[0], started = ALL.some((l) => !FIRST.includes(l) && isDone(l.id));
   const unit = (u, i) => { const mine = u.lessons.includes(next) || !!u.rivals?.includes(next), full = u.rivals && u.lessons.every((l) => isDone(l.id)) && u.rivals.every(beaten); return `<details class="sc-unit" data-u="${i}"${mine ? ' open' : ''}><summary><h2>${u.name}<span>${full ? 'Cleared' : `${u.lessons.filter((l) => isDone(l.id)).length} of ${u.lessons.length}`}</span></h2>${u.about ? `<p>${u.about}</p>` : ''}</summary><div class="sc-tiles">${mine ? tiles(u, next) : ''}</div>${u.rivals ? players(u, next) : ''}</details>`; };
   root.innerHTML = `<button class="sc-next" ${foe ? `data-rival="${foe.id}"` : `data-lesson="${next ? next.id : ''}"`}>${picture(card.fen)}<span class="sc-next-text">
-      <span class="sc-small">${foe ? `${ROAD[foe.tier].name}: beat this level` : next ? `Lesson ${ALL.indexOf(next) + 1} of ${ALL.length}` : `All ${ALL.length} lessons done`}</span>
+      <span class="sc-small">${foe ? `${levelOf(foe).name}: beat this level` : next ? `Lesson ${ALL.indexOf(next) + 1} of ${ALL.length}` : `All ${ALL.length} lessons done`}</span>
       <b>${next ? next.name : 'Now play a game'}</b><span class="sc-go">${!next || foe ? 'Play' : count ? 'Keep going' : 'Start here'}</span></span></button>
-    ${FIRST.includes(next) && !started ? '<button class="sc-jump" data-jump>I know the basics. Start at Past 900.</button>' : ''}
+    ${FIRST.includes(next) && !started ? '<button class="sc-jump" data-jump>I know the basics. Start at 900 to 1200.</button>' : ''}
     <h3 class="sc-part">The basics</h3>${BASICS.map(unit).join('')}
     <h3 class="sc-part">The road to 2400</h3>${ROAD.map((u, i) => unit(u, i + BASICS.length)).join('')}`;
   for (const d of root.querySelectorAll('.sc-unit')) d.addEventListener('toggle', () => { const box = d.querySelector('.sc-tiles'); if (d.open && !box.innerHTML) { box.innerHTML = tiles(UNITS[Number(d.dataset.u)], next); if (B3.is3d()) photograph(); } });
