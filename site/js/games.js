@@ -103,6 +103,59 @@ const LIST = [
   ], 'You are White. He wants to trade queens, and he thinks he is safe.', { say: 'He offers the queens. What does the best player in the world do?', options: ['Trade them', 'Give a rook on d4', 'Move the queen away'], right: 1, ok: 'Give a rook. If he takes it, the second rook comes in with check, and his king has to run through the whole board.' }, [
     'Rook takes the pawn.', 'The other rook goes in, with check. If he takes it, your queen comes in and it ends in mate.', 'Queen in, with check. He takes your knight to get away.', 'Pawn check. He has to walk to your side of the board.', 'A quiet move, with mate coming. There is no way back for him.',
   ], 'He ran on for a while, and lost.', 'You are Black, and he offers the queens. What do you do?'),
-];
 
+  famous('g-reykjavik', 'The quiet move, 1972', 'c4 e6 Nf3 d5 d4 Nf6 Nc3 Be7 Bg5 O-O e3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7 Nxd5 exd5 Rc1 Be6 Qa4 c5 Qa3 Rc8 Bb5 a6 dxc5 bxc5 O-O Ra7 Be2 Nd7 Nd4 Qf8 Nxe6 fxe6 e4 d4 f4 Qe7 e5 Rb8 Bc4 Kh8 Qh3 Nf8 b3 a5 f5 exf5 Rxf5 Nh7 Rcf1 Qd8 Qg3 Re7 h4 Rbb7 e6 Rbc7 Qe5 Qe8 a4 Qd8 R1f2 Qe8 R2f3 Qd8 Bd3 Qe8 Qe4 Nf6 Rxf6 gxf6 Rxf6 Kg8 Bc4 Kh8 Qf4', 74, 7, 8, [
+    'Bobby Fischer against Boris Spassky in Reykjavik, game 6 of the match for the world title. Spassky joined the crowd and clapped.', 'All of his pieces guard, and all of yours attack. The two strong pawns in the middle take his room away.', 'When every piece of his is tied to a job, take away one guard. The rest falls by itself.',
+  ], 'You are White. He can only wait. Watch your last pieces come in.', { say: 'His knight came to f6 to help. What do you play?', options: [
+    ['best', 'f5f6', 'Give a rook for that knight', 'It was the last guard of his king. The other rook comes in right behind it.'],
+    ['also', 'e4f4', 'Queen behind the rook', 'Also winning. But the hammer is there right now.'],
+    ['risky', 'h4h5', 'Push the edge pawn', 'It gives him one free move, and he gets out of it.'],
+  ] }, ['Rook takes the knight.', 'The second rook. Now nobody guards his king.', 'Bishop back to the long line, aimed at the king.', 'And the queen comes. He gave up here.'], 'Mate is coming and nothing stops it.', 'You are Black, and his knight came to f3 to help. What do you play?'),
+
+  famous('g-machine', 'The machine gives a knight, 1997', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Ng5 Ngf6 Bd3 e6 N1f3 h6 Nxe6 Qe7 O-O fxe6 Bg6+ Kd8 Bf4 b5 a4 Bb7 Re1 Nd5 Bg3 Kc8 axb5 cxb5 Qd3 Bc6 Bf5 exf5 Rxe7 Bxe7 c4', 14, 7, 8, [
+    'The computer Deep Blue against Garry Kasparov in New York, the last game of the match. It was over after 19 moves.', 'He asked your knight to leave with a pawn. His king is in the middle, and his queen and bishop stand in each other\'s way.', 'A gift works when his king stays in the middle and your pieces come out with every move.',
+  ], 'You are White. He just hit your knight with a pawn.', { say: 'Your knight is hit. Where does it go?', options: [
+    ['best', 'g5e6', 'Take the pawn next to his king', 'He gets a knight, but his king gets stuck in the middle for the rest of the game.'],
+    ['also', 'g5e4', 'Back to the middle', 'Safe and even. But he castles, and nothing is left of your lead.'],
+    ['risky', 'g5f7', 'Take the other pawn', 'His king takes it and simply walks to safety. It is the wrong pawn.'],
+  ] }, ['Take the pawn in front of his king.', 'No hurry. Castle, and let the knight hang.', 'Now the check. His king has to walk.', 'And the bishop takes the last quiet line away.'], 'His king never found a home. A few moves later it was over.', 'You are Black, and your knight is hit. Where does it go?'),
+
+  famous('g-zug', 'He has no move left, 1923', 'd4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7 Nc3 O-O O-O d5 Ne5 c6 cxd5 cxd5 Bf4 a6 Rc1 b5 Qb3 Nc6 Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1 b4 Nb1 Bb5 Rg1 Bd6 e4 fxe4 Qxh5 Rxf2 Qg5 Raf8 Kh1 R8f5 Qe3 Bd3 Rce1 h6', 39, 11, 8, [
+    'Friedrich Samisch against Aron Nimzowitsch in Copenhagen. At the end White had a full army and no good move.', 'You give a knight for two pawns and one open line. His pieces are home, but they step on each other\'s feet.', 'You do not always need checks. If all his moves are bad, a quiet pawn move wins.',
+  ], 'You are Black. He opens the line to your knight and thinks he wins it.', { say: 'He attacks your knight on the edge. What do you do?', options: [
+    ['best', 'f5e4', 'Let it go, take the pawn', 'He takes the knight, and your rook gets to f2, deep in his house. He never gets it out again.'],
+    ['also', 'h5g3', 'Give it for a pawn', 'You get something for it, and you are fine. But the other way wins.'],
+    ['risky', 'h5f4', 'Jump into the middle', 'He just takes it, and you have nothing for it.'],
+  ] }, ['Take the pawn. He may have the knight.', 'The rook goes deep.', 'The other one behind it.', 'Close the net around his queen.', 'And his rooks are locked in.', 'A tiny pawn move. Now he has to move, and every move loses something.'], 'White gave up. Not one check, and he could not move.', 'You are White this time. He attacks your knight on the edge. What do you do?'),
+
+  famous('g-tal', 'The queen takes on f7, 1959', 'e4 c6 d3 d5 Nd2 e5 Ngf3 Nd7 d4 dxe4 Nxe4 exd4 Qxd4 Ngf6 Bg5 Be7 O-O-O O-O Nd6 Qa5 Bc4 b5 Bd2 Qa6 Nf5 Bd8 Qh4 bxc4 Qg5 Nh5 Nh6+ Kh8 Qxh5 Qxa2 Bc3 Nf6 Qxf7 Qa1+ Kd2 Rxf7 Nxf7+ Kg8 Rxa1 Kxf7 Ne5+ Ke6 Nxc6', 36, 7, 8, [
+    'Mikhail Tal against Vasily Smyslov in the tournament to pick the next challenger. Tal was 22.', 'His queen went far away to eat a pawn. His king has one square, and your knight stands right next to it.', 'Count the squares his king has. With one or zero, look at every gift.',
+  ], 'You are White. He goes after your king too.', { say: 'He attacks your queen and threatens your king. What do you play?', options: [
+    ['best', 'h5f7', 'Take on f7 with the queen', 'If he takes her at once, your rook takes on d8 and mates on the back row. Everything else costs him a lot.'],
+    ['also', 'h5e5', 'Queen to the middle', 'You keep the balance. That is all.'],
+    ['risky', 'h5h4', 'Queen steps back', 'He gets the move he needs, and then he is the one attacking.'],
+  ] }, ['Queen takes. She cannot be taken for free.', 'King up. Nothing else happens there.', 'Now the knight takes back, with check.', 'And his queen is gone too. Count what is left.'], 'You came out ahead with a won ending.', 'You are Black, and your queen is hit. What do you play?'),
+
+  famous('g-botvinnik', 'The bishop goes where nobody looks, 1938', 'd4 Nf6 c4 e6 Nc3 Bb4 e3 d5 a3 Bxc3+ bxc3 c5 cxd5 exd5 Bd3 O-O Ne2 b6 O-O Ba6 Bxa6 Nxa6 Bb2 Qd7 a4 Rfe8 Qd3 c4 Qc2 Nb8 Rae1 Nc6 Ng3 Na5 f3 Nb3 e4 Qxa4 e5 Nd7 Qf2 g6 f4 f5 exf6 Nxf6 f5 Rxe1 Rxe1 Re8 Re6 Rxe6 fxe6 Kg7 Qf4 Qe8 Qe5 Qe7 Ba3 Qxa3 Nh5+ gxh5 Qg5+ Kf8 Qxf6+ Kg8 e7 Qc1+ Kf2 Qc2+ Kg3 Qd3+ Kh4 Qe4+ Kxh5 Qe2+ Kh4 Qe4+ g4 Qe1+ Kh5', 58, 9, 8, [
+    'Mikhail Botvinnik against Jose Raul Capablanca in the Netherlands. One of the most famous gifts ever.', 'Your pawn on e6 is two steps from the end. Only his queen stops it.', 'If one piece does all the work, pull it away. It does not matter what that costs.',
+  ], 'You are White. His queen stands in front of your pawn.', { say: 'His queen holds everything together. How do you get her out of the way?', options: ['Give the bishop on a3', 'Trade the queens', 'Push the pawn'], right: 0, ok: 'Give the bishop. The queen has to take it, and then she is on the far side of the board, away from your pawn.' }, [
+    'Bishop to the edge. She has to take it.', 'And the knight too. It opens the way to her king.', 'Queen in, with check.', 'Take the knight, with check.', 'Now the pawn. Nobody is left to stop it.',
+  ], 'His queen gave checks for a while, and then they ran out.', 'You are Black, and her job is to stop your pawn. How do you get her away?'),
+
+  famous('g-capa', 'The king goes for a walk, 1924', 'd4 e6 Nf3 f5 c4 Nf6 Bg5 Be7 Nc3 O-O e3 b6 Bd3 Bb7 O-O Qe8 Qe2 Ne4 Bxe7 Nxc3 bxc3 Qxe7 a4 Bxf3 Qxf3 Nc6 Rfb1 Rae8 Qh3 Rf6 f4 Na5 Qf3 d6 Re1 Qd7 e4 fxe4 Qxe4 g6 g3 Kf8 Kg2 Rf7 h4 d5 cxd5 exd5 Qxe8+ Qxe8 Rxe8+ Kxe8 h5 Rf6 hxg6 hxg6 Rh1 Kf8 Rh7 Rc6 g4 Nc4 g5 Ne3+ Kf3 Nf5 Bxf5 gxf5 Kg3 Rxc3+ Kh4 Rf3 g6 Rxf4+ Kg5 Re4 Kf6 Kg8 Rg7+ Kh8 Rxc7', 68, 9, 8, [
+    'Jose Raul Capablanca against Savielly Tartakower in New York. One of the best known rook endings there is.', 'You have a rook deep in his side and a pawn on g5. Your king is still at home.', 'In a rook ending an active king is worth more than two pawns.',
+  ], 'You are White. The knights and bishops just came off.', { say: 'He wants your pawns on c3 and f4. What do you do?', options: ['Guard them both', 'Let him have them, and walk with the king', 'Check him with the rook'], right: 1, ok: 'Walk. The king goes to f6, right next to his king. Then your g-pawn and rook make mate threats all by themselves.' }, ['Step up. He may take with check.', 'Keep walking.', 'Now the pawn runs.', 'Another pawn gone, and you are almost there.', 'King to f6. Look at his king now.'], 'He is two pawns ahead and completely lost.', 'You are Black, and he wants two of your pawns. What do you do?'),
+
+  famous('g-octopus', 'A knight in the middle of his camp, 1985', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nb5 d6 c4 Nf6 N1c3 a6 Na3 d5 cxd5 exd5 exd5 Nb4 Be2 Bc5 O-O O-O Bf3 Bf5 Bg5 Re8 Qd2 b5 Rad1 Nd3 Nab1 h6 Bh4 b4 Na4 Bd6 Bg3 Rc8 b3 g5', 31, 7, 8, [
+    'Anatoly Karpov against Garry Kasparov in Moscow, game 16 for the world title.', 'You are a pawn behind. But there is a square deep in his side that none of his pawns can ever hit.', 'A knight on such a square is worth a rook. Get it there, then guard it and keep it there.',
+  ], 'You are Black. Look for the hole in his camp.', { say: 'You are a pawn down. What is your best idea?', options: ['Win the pawn back', 'Knight to d3', 'Trade some pieces'], right: 1, ok: 'Knight to d3. It cuts his army in two. His rooks have no squares, and his knights went to the edge.' }, [
+    'In it goes.', 'Ask the bishop to choose.', 'Push the knight to the edge.', 'And take the last good square away.',
+  ], 'All of his pieces are out of play. Kasparov won it, and soon he was the champion.', 'You are White, and a pawn down. What is your best idea?'),
+
+  famous('g-carlsen', 'The last move of the match, 2016', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5 Nb3 Be7 c4 a5 Be3 a4 Nc1 O-O Nc3 Qa5 Qd2 Na6 Be2 Nc5 O-O Bd7 Rb1 Rfc8 b4 axb3 axb3 Qd8 Nd3 Ne6 Nb4 Bc6 Rfd1 h5 Bf1 h4 Qf2 Nd7 g3 Ra3 Bh3 Rca8 Nc2 R3a6 Nb4 Ra5 Nc2 b6 Rd2 Qc7 Rbd1 Bf8 gxh4 Nf4 Bxf4 exf4 Bxd7 Qxd7 Nb4 Ra3 Nxc6 Qxc6 Nb5 Rxb3 Nd4 Qxc4 Nxb3 Qxb3 Qe2 Be7 Kg2 Qe6 h5 Ra3 Rd3 Ra2 R3d2 Ra3 Rd3 Ra7 Rd5 Rc7 Qd2 Qf6 Rf5 Qh4 Rc1 Ra7 Qxf4 Ra2+ Kh1 Qf2 Rc8+ Kh7 Qh6+ gxh6 Rxf7#', 98, 3, 8, [
+    'Magnus Carlsen against Sergey Karjakin in New York. The last fast game for the world title, and the last move of it.', 'He is about to mate you. It is your move, so you have to do it first, and with check every time.', 'When both kings are open, the one with the checks wins. Look at all of them, the silly ones too.',
+  ], 'You are White. He threatens mate next to your king.', { say: 'He mates you on the next move. What do you have?', options: ['Another rook check', 'The queen on h6', 'Guard with the rook'], right: 1, ok: 'Queen to h6, with check. King takes and the rook mates on h8. Pawn takes and the other rook mates on f7.' }, [
+    'Give the queen. Both ways of taking her lose.', 'And the rook ends it.',
+  ], 'Checkmate. He won the title with this move.', 'You are Black, and he mates you next move. What do you have?'),
+];
 export const GAMES = [{ name: 'Famous games', about: 'Guess the move that made them famous, then play the finish with your own hands.', open: true, lessons: LIST.map((l) => ({ ...l, fen: l.big })) }];

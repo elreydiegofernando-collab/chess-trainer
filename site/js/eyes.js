@@ -74,7 +74,22 @@ const TOPICS = [
   ['mate', 'Tap the mate square', 'Your queen, and the squares next to his king.', 'Finding the last move fast wins games when the clock is low.', 'She has to be guarded there, or too far away for him to take.'],
 ];
 const ask = (key, fen) => { const { at, right } = look(key, fen), [say, ok, no] = WORDS[key](right.length, at); return { ...tap(fen, say, right, ok, no), see: key }; };
-export const SEE = [{ name: 'See the board', about: 'No moves, only looking. Nine boards at a time, about two minutes. The fastest way to stop losing pieces.', lessons: TOPICS.map(([key, name, ...own]) => {
-  const boards = (EYES[key] || []).filter((fen) => look(key, fen)).map((fen) => ask(key, fen)); return { ...lesson(`v-${key}`, name, [idea(...own), ...boards.slice(0, 4)], boards.slice(4)), fen: EYES[key]?.[0] };
-}) }];
+// v is the easy set, w the full boards.
+function course(set, [key, name, ...own]) {
+  const list = EYES[set + key] || [], boards = list.filter((fen) => look(key, fen)).map((fen) => ask(key, fen));
+  return { ...lesson(`${set}-${key}`, name, [idea(...own), ...boards.slice(0, 4)], boards.slice(4)), fen: list[0] };
+}
+// The same nine questions on boards with almost everything still on. The tip is a new one.
+const HARD = [
+  ['loose', 'Loose pieces, full board', 'Go piece by piece, and ask the same thing each time: who guards you?', 'On a full board your eyes jump to the action. Loose pieces stand where nothing is going on.', 'A piece guarded only by the king or the queen is almost loose. Remember those too.'],
+  ['threat', 'What does he want? Full board', 'Every line of his that ends on your side, long bishops first.', 'The one you miss is the long one, from the far corner. Follow each line all the way.', 'More than one piece can be in trouble. Do not stop at the first one.'],
+  ['checks', 'Every check, full board', 'All your pieces, and the ones standing in front of your own lines.', 'Moving a piece out of the way can be a check too. Those are the ones people miss.', 'Find them all first. Judge them after.'],
+  ['hit', 'Who can take there? Full board', 'Pawns first, then knights and bishops, then rooks, queen and king.', 'If you count in the same order every time, you do not forget one.', 'The king can only take when nothing of his guards the square.'],
+  ['guards', 'Who guards it? Full board', 'Look out from the piece in every direction, and add the knights at the end.', 'Knights are the guards you forget, because there is no line to follow.', 'Two guards and three hitters means you win something. Count both sides.'],
+  ['run', 'His way out, full board', 'The eight squares around his king, one after the other.', 'Go around like a clock. It takes three seconds and you do not skip one.', 'A square next to his king is only free if no line of yours goes through it.'],
+  ['pinned', 'Pinned pieces, full board', 'Your long pieces, and the first man on each line to his king.', 'If only one man stands between, he is stuck. That is a free target.', 'Two men between means nobody is pinned yet. One of them can still go.'],
+  ['fork', 'The fork square, full board', 'Every square your knight reaches, and what it would hit from there.', 'Start from his king and queen and go one jump back. That is faster than trying every move.', 'Check that no pawn of his guards the square.'],
+  ['mate', 'The mate square, full board', 'Her checks next to his king, and her checks from far away.', 'Most of the time one of your other pieces already took his way out. Find that piece first.', 'If he can block or take, it is only a check.'],
+];
+export const SEE = [{ name: 'See the board', about: 'No moves, only looking. Nine boards at a time, about two minutes. The fastest way to stop losing pieces.', lessons: TOPICS.map((t) => course('v', t)) }, { name: 'See the board, full', about: 'The same questions with almost everything still on the board, like move 15 of your own game.', lessons: HARD.map((t) => course('w', t)) }];
 export const TOPIC_KEYS = TOPICS.map((t) => t[0]);

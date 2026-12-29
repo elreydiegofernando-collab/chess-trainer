@@ -129,10 +129,81 @@ const MATES = [
   pattern('n-twob', 'Two bishops, the easy ones', 'doubleBishopMate', 850, 1250),
 ];
 
+// ---------- trades and choices ----------
+const HEAT = 'r4rk1/ppp2ppp/8/4n3/6q1/2N1B1P1/PPP1QP1P/R4RK1 w - - 0 1';
+const heat = plan(HEAT, 'You are a piece ahead. His queen and knight come at your king. What do you play?', [
+  ['best', 'e2g4', 'Trade the queens', 'His attack was the queen. Now it is gone, and you are still a piece ahead.'],
+  ['also', 'f2f3', 'Block with the pawn', 'It holds, and you are still winning. But the queens stay on, and so does the danger.'],
+  ['risky', 'e2b5', 'Go after a pawn', 'His knight checks, his queen comes to h3, and you have to fight for your life.'],
+]);
+const OUT = '8/pp3pp1/3rk3/8/3RK3/7P/PP3PP1/8 w - - 0 1', FAR = '8/5ppp/3rk3/p7/3RK3/8/5PPP/8 w - - 0 1';
+const tradeYes = plan(OUT, 'You are one pawn ahead. He offers the rooks. Do you trade?', [
+  ['best', 'd4d6', 'Yes, trade', 'King and pawns with one pawn more is the simplest win. And your king is just as far as his.'],
+  ['also', 'b2b3', 'Wait, and keep them on', 'You are better. But in a rook ending one extra pawn is often not enough.'],
+  ['risky', 'd4a4', 'Go after his pawn', 'His rook gets to your second row and eats too. Your extra pawn is gone.'],
+]);
+const tradeNo = plan(FAR, 'He is one pawn ahead, and it is far away from the kings. Do you trade rooks?', [
+  ['best', 'd4a4', 'No. Get in front of that pawn', 'It is his only trump. As long as your rook stops it, you can hold on.'],
+  ['also', 'd4c4', 'No. Keep the rook free', 'Also right. With rooks on, you can still make trouble.'],
+  ['risky', 'd4d6', 'Yes, trade', 'Now his far pawn pulls your king away, and he eats everything on the other side.'],
+]);
+const CORNERS = '3q1rk1/r4ppp/bp2pn2/p2p4/3P4/PPN1PN2/2Q2PPP/R4RK1 w - - 0 1', BUSY = 'r1b2rk1/pp3ppp/2n1pn2/q7/3P4/P1N2N2/1PQ1BPPP/R4RK1 w - - 0 1';
+const hitRook = plan(CORNERS, 'You want a rook on the open line. Which one goes?', [
+  ['best', 'f1c1', 'The one next to the king', 'Look at his bishop on a6. It hits that rook, so it leaves with a gain, and it lands on the open line.'],
+  ['also', 'f1d1', 'The same rook, one line over', 'It gets away from the bishop too. But the open line is better.'],
+  ['risky', 'a1c1', 'The one in the corner', 'His bishop takes the other rook. Always look why a rook has to move first.'],
+]);
+const twoRooks = plan(BUSY, 'Your center pawn needs a rook behind it. Which one?', [
+  ['best', 'f1d1', 'The one next to the king', 'The corner rook has a job of its own: the open line next to the queen. Now both have work.'],
+  ['also', 'a1d1', 'The one in the corner', 'It works. But now the other rook has nowhere good to go.'],
+  ['risky', 'g2g4', 'No rook, push a pawn', 'You open your own king, and your rooks still do nothing.'],
+]);
+const HOLES = 'r1bq1rk1/pp3p1p/2n1p1p1/3p4/3P4/2N2N2/PPQ2PPP/R1B2RK1 w - - 0 1';
+const holes = plan(HOLES, 'His pawn went to g6, and he has no bishop for the dark squares. What do you play?', [
+  ['best', 'c1h6', 'Bishop into the hole', 'It hits the rook and stays next to his king. No piece of his can ever chase it away.'],
+  ['also', 'c1f4', 'Bishop to the long dark line', 'Good too. It looks at the dark squares from further away.'],
+  ['risky', 'c3d5', 'Take the center pawn', 'He takes back with a pawn. You gave a knight, and the holes are still not used.'],
+]);
+const CHOICES = [
+  lesson('s-queens', 'When to trade the queens', [
+    idea('Ask who needs the queens. The one who attacks does. The one who is ahead does not.', 'Trade when you are ahead, when your king is open, or when his queen is his best piece.', 'Do not trade just because you can. If his king is the open one, keep her.'),
+    heat, show(HEAT, 'This is what happens if you go for the pawn.', ['e2b5', 'e5f3', 'g1g2', 'g4h3']),
+    pick(HEAT, 'Now you are Black, a piece behind, and you attack. Do you want the queens off?', ['Yes', 'No'], 1, 'No. Without her there is no attack, and only the missing piece is left.', { side: 'b' }),
+  ], [turned(heat, { say: 'You are Black, a piece ahead, and he attacks. What do you play?' }), mirror(heat, { say: 'Turned around. You are ahead and he attacks. What now?' })]),
+  lesson('s-rook', 'Which rook goes there?', [
+    idea('One open line, and two rooks that could go.', 'Send the one that has nothing else to do. The other one keeps its own line, or gets away from a hit.', 'The wrong rook can cost you one. Look what hits them before you choose.'),
+    hitRook, twoRooks,
+  ], [turned(hitRook, { say: 'You are Black. Which rook goes to the open line?' }), turned(twoRooks, { say: 'You are Black. Your center pawn needs a rook. Which one?' })]),
+  lesson('s-into', 'Trade into the pawn ending?', [
+    idea('Only rooks are left, and one of you offers to trade them.', 'Before you trade, picture the board with only kings and pawns. Who has a free pawn, and whose king is closer?', 'There is no way back. A pawn ending is won or lost, with very little between.'),
+    tradeYes, tradeNo,
+  ], [turned(tradeYes, { say: 'You are Black, one pawn ahead. He offers the rooks. Trade?' }), turned(tradeNo, { say: 'You are Black. He has a far pawn. Do you trade rooks?' })], { key: 'pawnEndgame', lo: 1100, hi: 1500, n: 4 }),
+  lesson('s-holes', 'Holes next to his king', [
+    idea('A pawn in front of his king moved up. The two squares beside it have no pawn guard any more.', 'If his bishop of that color is gone too, those squares are yours for good. Put a piece there.', 'If he still has that bishop, trade it first.'),
+    holes, show(HOLES, 'Bishop first, then the queen comes to the same squares.', ['c1h6', 'f8e8', 'c2d2', 'c8d7', 'd2f4']),
+    pick(HOLES, 'Your bishop stands on h6 and your queen gets to g7. What is that?', ['A strong check', 'Mate'], 1, 'Mate. The bishop guards her there, and his own men block him in.', { side: 'w' }),
+  ], [turned(holes, { say: 'You are Black. His pawn went to g3, and he has no bishop for the light squares. What do you play?' }), mirror(holes, { say: 'Turned around. Where does your bishop go?' })], { key: 'kingsideAttack', lo: 1100, hi: 1700, n: 2 }),
+];
+
+// ---------- ten minutes on the clock ----------
+const EASY = '8/5pk1/6p1/7p/8/1P6/P4PPP/2R3K1 w - - 0 1', QUEENING = '6k1/5ppp/8/8/8/1P6/P4PPP/2R3K1 b - - 0 1';
+const CLOCK = [
+  lesson('t-low', 'Winning, with 30 seconds left', [
+    idea('You are far ahead and the clock is low. Pick the plan that needs no thinking.', 'Trade pieces, run a free pawn, make a queen. Safe and simple beats best.', 'One look for his checks before each move. That is the only way he can still get you.'),
+    pick(EASY, 'You have a rook more and 30 seconds. What is the plan?', ['Win all his pawns first', 'Run the free pawns on the far side', 'Look for a quick mate'], 1, 'Run the pawns. Nobody is over there to stop them, and you can play those moves without thinking.'),
+    pick(QUEENING, 'It is his move, and your rook looks at c8. Why does he have to be careful?', ['Your rook takes a pawn', 'Mate on his back row'], 1, 'Mate on c8. If he forgets it, the game is over on the spot. Always keep that one in mind when the clock is low.', { side: 'w' }),
+    game(EASY, 'win', 30, 'Win it fast. Give yourself two seconds a move.', 'That is all it takes. No clever moves.'),
+  ], [game(turnFen(EASY), 'win', 30, 'Now as Black. Two seconds a move.', 'Good.'), pick(turnFen(EASY), 'You are far ahead and the clock is low. He offers a rook trade. Do you take it?', ['Yes', 'No'], 0, 'Yes. Fewer pieces, fewer ways to go wrong, and less to think about.', { side: 'b' })]),
+  pattern('t-last', 'One last look', 'hangingPiece', 900, 1300, ['He just moved. Before your own plan: did he leave something?', 'In fast games people leave pieces standing all the time. Two seconds of looking wins more than a clever plan.', 'If it looks free, ask once why. Then take it.']),
+  pattern('t-fast', 'Finish it before the clock does', 'mateIn1', 1000, 1450, ['His king has few squares, and your clock is low.', 'Go through your checks, big pieces first. One of them ends it.', 'Do not take a pawn or a piece when there is mate on the board.']),
+];
+
 // scripts/pick-road.mjs fills the puzzles of these, the same as for the road.
 export const SKILL_BANDS = [
   { name: 'When he attacks', to: 1200, about: 'Stop his threat, then win. What to look for when it is your king that is in trouble.', lessons: DEFEND },
   { name: 'Endings you will get', to: 1200, about: 'The ones that come up again and again after the queens are gone.', lessons: ENDINGS },
   { name: 'Checkmates by name', to: 1200, about: 'Nine pictures. Once you know them, you see them coming, yours and his.', lessons: MATES },
+  { name: 'Trades and choices', to: 1200, about: 'Queens on or off, which rook, and when to go for the pawn ending.', lessons: CHOICES },
+  { name: 'Ten minutes on the clock', to: 1200, about: 'How to win fast games: simple plans, one last look, and the quick finish.', lessons: CLOCK },
 ];
 export const SKILLS = [...SEE, ...SKILL_BANDS.map((b) => ({ ...b, lessons: b.lessons.map((l) => { const x = build(l); return { ...x, fen: x.steps.find((s) => s.fen)?.fen }; }) }))];
