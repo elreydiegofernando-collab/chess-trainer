@@ -16,6 +16,7 @@ import { ENGINE_FROM, HIGH, clamp, pickMove, playedLike, newRating, hisTurn, thr
 import { PATTERNS } from './patterns.js';
 import { RIVALS, byId as rivalById, bookMove, liking, lineup } from './rivals.js';
 import { levelOf } from './road.js';
+import * as BL from './blunders.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -46,6 +47,7 @@ const PRACTICE = {
 };
 const START_FEN = new Chess().fen();
 
+if (!getStore().blunders) update((s) => { s.blunders = BL.fromSaved(s.puzzles, Date.now()); });
 ensure({ puzzles: [], guided: { rating: 900, games: 0, last: [] } });
 const toCp = (s) => (!s ? 0 : s.mate != null ? (s.mate > 0 ? 100000 - s.mate : -100000 - s.mate) : s.cp);
 
@@ -363,6 +365,7 @@ function renderGameOver() {
   goEl.classList.remove('hidden');
   goEl.querySelector('[data-turn]')?.addEventListener('click', (e) => { const t = report.turn; showMe({ fen: t.fen, played: t.exp.lines.played, better: t.exp.lines.better, which: 'played', back: e.target }); });
   goEl.querySelector('[data-next-rival]')?.addEventListener('click', (e) => window.playRival(e.target.dataset.nextRival));
+  goEl.querySelector('[data-fix]')?.addEventListener('click', () => window.openFix?.());
   goEl.querySelector('[data-drill]')?.addEventListener('click', (e) => window.openDrill?.(e.target.dataset.drill));
   document.getElementById('go-analyze').addEventListener('click', () => { goEl.classList.add('hidden'); analyzeGame(); });
   document.getElementById('go-review').addEventListener('click', copyForReview);
@@ -388,6 +391,7 @@ function reportHtml() {
     foe = report.clear ? `<p><b>You beat ${rival.name}.</b> ${left.length ? `${tier.length - left.length} of ${tier.length} at this level.` : 'That is the whole level.'} ${next ? `<button class="linkish" data-next-rival="${next.id}">Next: ${next.name}</button>` : ''}</p>`
       : report.won ? `<p><b>You won, but you took back ${report.took} moves.</b> Win it with two or fewer and it counts.</p>` : `<p><b>${rival.name} is still standing.</b> ${esc(rival.beat)}</p>`; }
   else if (style) foe = `<p><b>He played like ${style.name}.</b> ${esc(style.beat)}</p>`;
+  const k = toFix(); if (k) foe += `<button class="go-fix" data-fix>${k === 1 ? 'Fix the blunder from this game' : `Fix your ${k} blunders from this game`}</button>`;
   if (n < 5) return `<div class="go-report">${foe}<p class="go-new-rating">Your level here: ${num(was)} to <b>${num(now)}</b>.</p></div>`;
   return `<div class="go-report">${foe}
     <p>${like ? `You played this one like about <b>${num(like.rating)}</b>. That is an estimate from ${n} moves.` : 'Too short to say how well you played.'}</p>
@@ -861,6 +865,7 @@ async function coachMove(preFen, mv) {
   } catch (_) {}
   if (!exp) { setWhy(null); return maybeEngineMove(); }
   if (isFlagged(exp.grade) && exp.tag) noteMistake(exp.tag, gid, ply);
+  keepBlunder(exp, preFen, gid);
   const nudge = !isOver() && exp.loss >= NUDGE_LOSS && (exp.grade === 'mistake' || exp.grade === 'blunder' || (isFlagged(exp.grade) && !!exp.tag));
   myMoves = myMoves.filter((m) => m.ply < ply); myMoves.push({ ply, no: Math.floor(ply / 2) + 1, loss: exp.loss || 0, exp, fen: preFen });
   setWhy({ kind: 'coach', exp, fen: preFen, nudge, others: others(preFen, uciOf(mv), pre.lines) });
@@ -874,6 +879,13 @@ async function coachMove(preFen, mv) {
   }
   maybeEngineMove();
 }
+
+// A big mistake goes to Drills, "Fix your blunders", by itself. Taking the move back does not take it off the list.
+function keepBlunder(exp, fen, gid) {
+  if (!BL.isBlunder(exp)) return;
+  update((s) => { BL.add(s.blunders, BL.make({ exp, fen, game: gid, foe: rival ? rival.name : '', at: Date.now() })); });
+}
+const toFix = () => (getStore().blunders || []).filter((b) => b.g === gameId).length;
 
 function takeBack() {
   if (!whyState || !whyState.nudge) return;
@@ -1026,6 +1038,7 @@ async function analyzeGame() {
   // Remember confirmed mistakes; a category that keeps coming back gets the tip card.
   let repeat = null;
   for (const it of items) {
+    if (mode === 'computer' && it.mover === playerColor) keepBlunder(it.exp, it.fen, gid);
     if (!it.exp.tag) continue;
     const n = recordMistake(it.exp.tag, gid, it.i);
     if (n >= 2 && (!repeat || n > repeat.n)) repeat = { n, tag: it.exp.tag };

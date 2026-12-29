@@ -8,7 +8,8 @@ import { wait, legal, kingAt } from './lessonboard.js';
 
 const mv = (chess, u) => chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const late = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('too slow'); })]);
-const sentences = (t) => t.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || [];
+// A point inside a number (-0.3) does not end a sentence.
+export const sentences = (t) => t.replace(/([.!?])\s+/g, '$1\n').split('\n').filter(Boolean);
 
 // Why a move is not the answer. Never names the answer. Returns { text, reply, fine }: fine = it was about as good.
 // What his reply picks up, when the longer explanation has nothing to say.
@@ -22,8 +23,8 @@ export async function whyNot(fen, move, answer) {
       const pre = await late(engine.analyze(fen, { movetime: 420 }), 9000), post = c.isGameOver() ? null : await late(engine.analyze(c.fen(), { movetime: 420 }), 9000);
       const line = post?.lines[0], exp = explainMove({ fen, move, pre: pre.lines, post: line }), g = line && gradeMove(pre.score, flip(line.score), false);
       if (!answer) names.push(exp.better?.san?.replace(/[+#]/g, '') || '?');
-      const text = sentences([exp.headline, ...exp.why].join(' ')).map((x) => x.trim()).filter((x) => !names.some((n) => x.includes(n)) && !/engine prefers|Missed|misses/i.test(x)).slice(0, 3).join(' ');
-      return { reply: line?.pv?.[0], fine: !!g && (g.grade === 'best' || g.grade === 'good') && g.loss < 35, text: text || taken(c, m, line?.pv?.[0]) || 'It is not a terrible move, but it lets a much better one go.' };
+      const text = sentences([exp.headline, ...exp.why].join(' ')).map((x) => x.trim()).filter((x) => !names.some((n) => x.includes(n)) && !/engine (prefers|likes)|Missed|misses|instead of [+-]?[\d#]/i.test(x)).slice(0, 3).join(' ');
+      return { loss: g ? g.loss : null, reply: line?.pv?.[0], fine: !!g && (g.grade === 'best' || g.grade === 'good') && g.loss < 35, text: text || taken(c, m, line?.pv?.[0]) || 'It is not a terrible move, but it lets a much better one go.' };
     } catch { /* fall back to what the rules alone can tell */ }
   }
   const p = punish(load(fen), m); return p?.kind === 'mate' ? { reply: p.move, text: 'That lets him checkmate you.' } : p?.kind === 'take' ? { reply: p.move, text: `He takes your ${p.what}.` } : { text: 'It does nothing to him.' };

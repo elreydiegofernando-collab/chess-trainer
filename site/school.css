@@ -142,3 +142,8 @@ details.sc-unit .sc-tiles { padding: 8px 6px 14px 0; }
 
 /* These take the width of the board and never push it wider. */
 #rival, #cue { width: 0; min-width: 100%; box-sizing: border-box; }
+
+/* ---- his own blunders ---- */
+.dr-fix { display: block; width: 100%; margin-bottom: 12px; padding: 13px 16px; text-align: left; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #e5766b; }
+.dr-fix b { display: block; font-size: 19px; } .dr-fix span { font-size: 15.5px; line-height: 1.35; color: #c3cddd; font-weight: 500; }
+.go-fix { display: block; width: 100%; min-height: 48px; margin: 14px 0; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 700; }

@@ -3,14 +3,16 @@
 import { PATTERNS, GROUPS, parse, because, mainPattern } from './patterns.js';
 import { getStore, update, ensure } from './store.js';
 import { newItem, grade, isDue } from './srs.js';
-import { load } from './lessons.js';
-import { makeBoard, viewButton, wait } from './lessonboard.js';
-import { solve, whyCard } from './solve.js';
+import { load, uci, NAME } from './lessons.js';
+import { makeBoard, viewButton, wait, legal, kingAt } from './lessonboard.js';
+import { solve, whyCard, whyNot } from './solve.js';
+import * as BL from './blunders.js';
 import { TAG_PATTERN } from './guided.js';
 import { engine } from './engine.js';
 import * as B3 from './board3d.js';
 
 ensure({ drill: {} });
+if (!getStore().blunders) update((s) => { s.blunders = BL.fromSaved(s.puzzles, Date.now()); });
 const D = () => ({ rating: 900, n: 0, right: 0, pat: {}, again: {}, seen: [], rush: 0, trap: 0, day: '', today: 0, streak: 0, ...getStore().drill });
 const save = (f) => update((s) => { const d = D(); f(d); s.drill = d; });
 const root = document.getElementById('drill-view'), app = document.getElementById('app');
@@ -57,11 +59,12 @@ function record(pz, right, weight) {
 
 // ---------- the first screen ----------
 export function renderHome() {
-  run += 1; clearInterval(clock); app.classList.remove('in-lesson'); B3.leave(); const d = D(), alive = d.day === today() || d.day === yesterday(), w = weak(), bar = Math.max(2, Math.min(100, ((d.rating - FLOOR) / (GOAL - FLOOR)) * 100)), n = due().length;
+  run += 1; clearInterval(clock); app.classList.remove('in-lesson'); B3.leave(); const d = D(), alive = d.day === today() || d.day === yesterday(), w = weak(), mine = BL.due(getStore().blunders, Date.now()).length, bar = Math.max(2, Math.min(100, ((d.rating - FLOOR) / (GOAL - FLOOR)) * 100)), n = due().length;
   root.innerHTML = `<div class="dr-top"><div class="dr-now"><span>Puzzle rating</span><b>${d.rating.toLocaleString('en-US')}</b></div>
       <div class="dr-road"><i style="width:${bar}%"></i></div><div class="dr-ends"><span>${d.rating >= GOAL ? 'You made it.' : `${(GOAL - d.rating).toLocaleString('en-US')} to go`}</span><span>${GOAL.toLocaleString('en-US')}</span></div>
       <p>${d.n ? `${d.day === today() ? d.today : 0} today. ${alive && d.streak > 1 ? `${d.streak} days in a row. ` : ''}${d.right} of ${d.n} solved on the first try.` : 'It starts at 900 and finds your level in about 25 puzzles.'} Puzzle ratings run higher than game ratings, so watch it climb.</p></div>
     <button class="dr-go" data-run="daily"><b>Daily mix</b><span>10 puzzles at your level. Your weak spots and the ones you missed come back.</span></button>
+    <button class="dr-fix" data-run="fix"><b>Fix your blunders</b><span>${mine ? `${mine === 1 ? 'One position' : `${mine} positions`} from your own games. Play ${mine === 1 ? 'it' : 'them'} again and get ${mine === 1 ? 'it' : 'them'} right.` : 'Puzzles on what goes wrong most in your games. New blunders are saved here by themselves.'}</span></button>
     <div class="dr-kinds"><button data-run="rush"><b>Quick eyes</b><span>3 minutes, easy to hard. For fast games.</span><i>${d.rush ? `Best: ${d.rush}` : 'New'}</i></button>
       <button data-run="trap"><b>Would you play it?</b><span>A good move or a mistake? Then prove it.</span><i>${d.trap ? `Best: ${d.trap} of 10` : 'New'}</i></button>
       ${n ? `<button data-run="again"><b>Missed ones</b><span>Back until you get them right.</span><i>${n} ready</i></button>` : ''}</div>
@@ -77,7 +80,7 @@ async function ready() {
 }
 async function start(kind) {
   if (!(await ready())) return; const d = D();
-  if (kind === 'rush') { rush(); return; } if (kind === 'trap') { trap(); return; }
+  if (kind === 'rush') { rush(); return; } if (kind === 'trap') { trap(); return; } if (kind === 'fix') { fix(); return; }
   if (kind === 'again') { play({ name: 'Missed ones', items: due().slice(0, 12).map((id) => byId.get(id)), weight: 0 }); return; }
   play({ name: 'Daily mix', items: dailySet(), weight: 1, before: d.rating });
 }
@@ -89,6 +92,7 @@ export async function openPattern(t) {
   el('sc-x').onclick = home; buttons(['Drill 8 of these', () => { const d = D(), skip = new Set(); play({ name: p.name, items: Array.from({ length: 8 }, (_, i) => near(d.rating - 200 + i * 45, { pattern: t, skip })).filter(Boolean), weight: 0.5, before: d.rating, pattern: t }); }, 'primary']);
 }
 window.openDrill = (t) => { window.showDrills?.(); if (PATTERNS[t]) openPattern(t); };
+window.openFix = () => { window.showDrills?.(); start('fix'); };
 window.drillBoard = () => { const w = root.querySelector('.sc-wrap'); if (w && app.classList.contains('in-lesson')) B3.attach(w); else renderHome(); };
 const home = () => { renderHome(); top(); };
 
@@ -139,6 +143,56 @@ function rush() {
     solve({ B, pz, live, note, buttons, fast: true, onDone: ({ clean }) => { record(pz, clean, 0); if (clean) { score += 1; want += want < 1000 ? 45 : 30; } else { wrong += 1; missed.push(pz); } if (wrong >= 3) end(); else go(); } });
   };
   clearInterval(clock); show(); clock = setInterval(() => { left -= 1; show(); if (left <= 0) end(); }, 1000); go();
+}
+
+// His own blunders: see what went wrong, go back, and find something better. Then puzzles of the same kind.
+function fix() {
+  const d = D(), skip = new Set(), own = BL.due(getStore().blunders, Date.now()).slice(0, 6), k = BL.kinds(getStore().mistakes), t = k.length ? k : ['hangingPiece', 'defensiveMove', 'fork'], items = own.map((b) => ({ b }));
+  for (let i = 0; items.length < Math.max(6, own.length + 3); i += 1) { const pz = near(d.rating - 200 + i * 40, { pattern: t[i % t.length], skip }); if (!pz) break; items.push({ pz }); }
+  let i = 0, right = 0; screen('Fix your blunders', items.length);
+  const on = (ok) => { if (ok) right += 1; dot(i, ok ? 'on p' : 'on p miss'); i += 1; buttons([i < items.length ? 'Next' : 'Finish', i < items.length ? () => { top(); go(); } : end, 'primary']); };
+  const go = () => {
+    const my = run += 1, live = () => my === run, { b, pz } = items[i]; dot(i, 'now'); more(''); note('');
+    if (b) { replay(b, live, (ok) => { update((s) => { s.blunders = BL.result(s.blunders, b.id, ok, Date.now()); }); on(ok); }); return; }
+    const me = side(pz); say(`Same kind of mistake, new position. You are ${WHO[me]}. He just moved. Find the best answer.`);
+    solve({ B: makeBoard(el('sc-stage'), me === 'b'), pz, live, note, buttons, onDone: ({ clean }) => { record(pz, clean, 0.5); note(clean ? 'Right on the first try.' : 'You will see this one again.', clean ? 'good' : ''); more(whyCard(pz, true)); on(clean); } });
+  };
+  const end = () => {
+    run += 1; top(); const left = BL.due(getStore().blunders, Date.now()).length;
+    root.querySelector('.sc-lesson').innerHTML = `<div class="sc-end"><div class="sc-badge ${right === items.length ? '' : 'no'}">${right === items.length ? CHECK : `${right}/${items.length}`}</div><h2>${right === items.length ? 'All fixed' : `${right} on the first try`}</h2><p>${own.length ? 'Your own positions come back tomorrow, then after three days and a week, until they stick. ' : ''}In every game, ask it before you let go of the piece: what can he take, and what can he check?</p><div class="sc-btns"></div></div>`;
+    buttons(left ? ['The rest of them', () => { app.classList.add('in-lesson'); fix(); }, 'primary'] : ['Would you play it?', () => { app.classList.add('in-lesson'); trap(); }, 'primary'], ['All drills', home]);
+  };
+  go();
+}
+function replay(b, live, done) {
+  let chess = load(b.fen), misses = 0, hints = 0, shown = false; const me = chess.turn(), B = makeBoard(el('sc-stage'), me === 'b'), first = !b.it.seen && !!b.u, against = b.foe ? ` against ${b.foe}` : '';
+  const red = () => { B.clear('check'); if (chess.isCheck()) B.mark('check', [kingAt(chess, chess.turn())]); }, mv = (u) => { const m = chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); B.slide(m); red(); return m; };
+  const back = () => { chess = load(b.fen); B.set(chess); B.clear('last', 'yes'); B.arrow(); red(); };
+  const best = load(b.fen).move({ from: b.best.slice(0, 2), to: b.best.slice(2, 4), promotion: b.best[4] || undefined });
+  const card = () => more(`<div class="sc-why"><p><b>What went wrong${b.san ? `: ${b.san}` : ''}</b>${b.head} ${b.why}</p><p><b>Better: ${best.san}</b>${b.more || 'It keeps your pieces safe and gives him nothing.'}</p><p><b>Next time</b>Before you let go of a piece, look at every check and every capture he will have.</p></div>`);
+  const finish = (text) => { B.input = null; B.select(null); B.clear('yes'); const ok = !misses && !hints && !shown; card(); done(ok); note(text || (ok ? 'That is it. You fixed it.' : 'That is the one. It comes back tomorrow.'), 'good'); };
+  const idle = () => buttons([hints || misses ? 'Another hint' : 'Hint', tip], ...(misses || hints > 1 ? [['Show me', reveal]] : []));
+  function tip() { hints += 1; if (hints === 1) note('First find his threat. What can he take next, and what can he check?'); else if (hints === 2) { note(`Look at your ${NAME[best.piece]} on ${best.from}.`); B.mark('yes', [best.from]); } else { note('This one.'); B.arrow(best.from, best.to, 'good'); } idle(); }
+  async function reveal() { shown = true; B.input = null; buttons(); note(''); back(); await wait(500); if (!live()) return; mv(b.best); await wait(700); if (live()) finish(); }
+  function arm() {
+    say(first ? `Now you. You are ${WHO[me]}. Find a better move.` : `From your game${against}. You are ${WHO[me]}, and you went wrong here. Find a better move.`);
+    B.input = { dots: true, mine: (sq) => chess.get(sq)?.color === me, moves: (sq) => legal(chess, sq), empty() { note('Tap one of your pieces first.'); }, go(a, z) {
+      const all = legal(chess, a).filter((x) => x.to === z); if (!all.length) { B.shake(a); B.select(a, true); note(chess.isCheck() ? 'You are still in check.' : 'It cannot go there.', 'bad'); return; }
+      if (all.length > 1) { B.input = null; B.select(null); note('Turn it into what?'); buttons(...['q', 'r', 'b', 'n'].map((x) => [NAME[x][0].toUpperCase() + NAME[x].slice(1), () => attempt(a + z + x), 'pick'])); return; } attempt(uci(all[0]));
+    } }; idle();
+  }
+  async function attempt(u) {
+    B.input = null; B.select(null); B.arrow(); B.clear('yes'); note(''); buttons(); mv(u); if (u === b.best || chess.isCheckmate()) { finish(); return; }
+    const again = ['Try again', () => { back(); note(''); arm(); }, 'primary'], same = u === b.u && b.reply; if (!same) note('Let me see what he does about that.');
+    const w = same ? { reply: b.reply, text: `That is the move from the game. ${b.head}` } : await whyNot(b.fen, u, b.best); if (!live()) return;
+    if (!same && (w.fine || (w.loss != null && w.loss < 80))) { finish(`Yes, that works. ${best.san} was the strongest.${misses || hints || shown ? '' : ' You fixed it.'}`); return; }
+    misses += 1; await wait(200); if (!live()) return; if (w.reply) mv(w.reply); note(w.text, 'bad'); buttons(['Show me', reveal], again);
+  }
+  async function watchIt() {
+    say(`From your game${against}. You are ${WHO[me]}, and you played ${b.san}. Watch what it let him do.`); buttons(); back(); await wait(900); if (!live()) return; mv(b.u); await wait(900); if (!live()) return;
+    if (b.reply) { mv(b.reply); B.arrow(b.reply.slice(0, 2), b.reply.slice(2, 4), 'bad'); } note(`${b.head} ${b.why}`, 'bad'); buttons(['See it again', watchIt], ['Go back and fix it', () => { back(); note(''); arm(); }, 'primary']);
+  }
+  B.set(chess); red(); if (first) watchIt(); else arm();
 }
 
 // Someone is about to play a move. Good, or a mistake? Then play the answer that proves it.
