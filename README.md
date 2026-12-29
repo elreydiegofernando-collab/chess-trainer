@@ -8,7 +8,9 @@ it to Claude in chat for a beginner-friendly review.
 **Open it: https://elreydiegofernando-collab.github.io/chess-trainer/**
 
 No accounts, no ads, no tracking, no API keys, no cost. Progress is saved in your
-browser on that device. After the first visit it works offline.
+browser on that device. After the first visit it works offline. The one thing that needs a
+connection is Drills > Check my real games: it reads public games from chess.com or
+Lichess for the username typed there, and sends that username to that site only.
 
 ## Put it on your home screen
 

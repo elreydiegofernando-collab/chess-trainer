@@ -1,5 +1,6 @@
 // One puzzle on the lesson board, used by the lessons and the drills.
 // He makes his mistake, you find the answer. A wrong move shows what he does back and why.
+import { sentences } from './blunders.js';
 import { load, uci, punish, NAME } from './lessons.js';
 import { PATTERNS, because, mainPattern } from './patterns.js';
 import { explainMove, gradeMove, flip } from './why.js';
@@ -9,7 +10,7 @@ import { wait, legal, kingAt } from './lessonboard.js';
 const mv = (chess, u) => chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const late = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('too slow'); })]);
 // A point inside a number (-0.3) does not end a sentence.
-export const sentences = (t) => t.replace(/([.!?])\s+/g, '$1\n').split('\n').filter(Boolean);
+export { sentences };
 
 // Why a move is not the answer. Never names the answer. Returns { text, reply, fine }: fine = it was about as good.
 // What his reply picks up, when the longer explanation has nothing to say.

@@ -8,6 +8,8 @@ import { makeBoard, viewButton, wait, legal, kingAt } from './lessonboard.js';
 import { solve, whyCard, whyNot } from './solve.js';
 import * as BL from './blunders.js';
 import { TAG_PATTERN } from './guided.js';
+import { recordMistake } from './tips.js';
+import * as MG from './mygames.js';
 import { engine } from './engine.js';
 import * as B3 from './board3d.js';
 
@@ -65,6 +67,7 @@ export function renderHome() {
       <p>${d.n ? `${d.day === today() ? d.today : 0} today. ${alive && d.streak > 1 ? `${d.streak} days in a row. ` : ''}${d.right} of ${d.n} solved on the first try.` : 'It starts at 900 and finds your level in about 25 puzzles.'} Puzzle ratings run higher than game ratings, so watch it climb.</p></div>
     <button class="dr-go" data-run="daily"><b>Daily mix</b><span>10 puzzles at your level. Your weak spots and the ones you missed come back.</span></button>
     <button class="dr-fix" data-run="fix"><b>Fix your blunders</b><span>${mine ? `${mine === 1 ? 'One position' : `${mine} positions`} from your own games. Play ${mine === 1 ? 'it' : 'them'} again and get ${mine === 1 ? 'it' : 'them'} right.` : 'Puzzles on what goes wrong most in your games. New blunders are saved here by themselves.'}</span></button>
+    <button class="dr-fix mg" data-run="mine"><b>Check my real games</b><span>${G().name ? 'Get your newest games and turn the biggest mistakes into drills.' : 'From chess.com or Lichess. Your biggest mistakes there become drills here.'}</span></button>
     <div class="dr-kinds"><button data-run="rush"><b>Quick eyes</b><span>3 minutes, easy to hard. For fast games.</span><i>${d.rush ? `Best: ${d.rush}` : 'New'}</i></button>
       <button data-run="trap"><b>Would you play it?</b><span>A good move or a mistake? Then prove it.</span><i>${d.trap ? `Best: ${d.trap} of 10` : 'New'}</i></button>
       ${n ? `<button data-run="again"><b>Missed ones</b><span>Back until you get them right.</span><i>${n} ready</i></button>` : ''}</div>
@@ -72,15 +75,15 @@ export function renderHome() {
     ${GROUPS.map((g) => `<h3 class="sc-part">${g}</h3><div class="dr-pats">${Object.keys(PATTERNS).filter((t) => PATTERNS[t].group === g).map(pat).join('')}</div>`).join('')}`;
 }
 const pat = (t) => { const p = pct(D().pat[t]); return `<button data-pattern="${t}"><b>${PATTERNS[t].name}</b><span class="dr-bar"><i style="width:${p ?? 0}%" class="${p == null ? '' : p >= 75 ? 'g' : p >= 50 ? 'm' : 'r'}"></i></span><em>${p == null ? 'New' : `${p}%`}</em></button>`; };
-root.addEventListener('click', (e) => { const b = e.target.closest('[data-run], [data-pattern]'); if (!b) return; if (b.dataset.pattern) openPattern(b.dataset.pattern); else start(b.dataset.run); });
+root.addEventListener('click', (e) => { const b = e.target.closest('[data-run], [data-pattern]'); if (!b) return; if (b.dataset.pattern) openPattern(b.dataset.pattern); else if (b.dataset.run === 'mine') mine(); else start(b.dataset.run); });
 
 async function ready() {
   const my = run += 1; app.classList.add('in-lesson'); root.innerHTML = '<div class="sc-end"><p>Getting the puzzles...</p></div>'; engine.ready().catch(() => {});
   try { await puzzles(); return my === run; } catch { if (my === run) { root.innerHTML = '<div class="sc-end"><h2>No puzzles yet</h2><p>They need a connection the first time.</p><div class="sc-btns"><button class="sc-btn primary">Back</button></div></div>'; root.querySelector('button').onclick = renderHome; } return false; }
 }
-async function start(kind) {
+async function start(kind, front) {
   if (!(await ready())) return; const d = D();
-  if (kind === 'rush') { rush(); return; } if (kind === 'trap') { trap(); return; } if (kind === 'fix') { fix(); return; }
+  if (kind === 'rush') { rush(); return; } if (kind === 'trap') { trap(); return; } if (kind === 'fix') { fix(front); return; }
   if (kind === 'again') { play({ name: 'Missed ones', items: due().slice(0, 12).map((id) => byId.get(id)), weight: 0 }); return; }
   play({ name: 'Daily mix', items: dailySet(), weight: 1, before: d.rating });
 }
@@ -92,7 +95,8 @@ export async function openPattern(t) {
   el('sc-x').onclick = home; buttons(['Drill 8 of these', () => { const d = D(), skip = new Set(); play({ name: p.name, items: Array.from({ length: 8 }, (_, i) => near(d.rating - 200 + i * 45, { pattern: t, skip })).filter(Boolean), weight: 0.5, before: d.rating, pattern: t }); }, 'primary']);
 }
 window.openDrill = (t) => { window.showDrills?.(); if (PATTERNS[t]) openPattern(t); };
-window.openFix = () => { window.showDrills?.(); start('fix'); };
+window.openFix = (game) => { window.showDrills?.(); start('fix', game ? [game] : []); };
+window.openMyGames = () => { window.showDrills?.(); mine(); };
 window.drillBoard = () => { const w = root.querySelector('.sc-wrap'); if (w && app.classList.contains('in-lesson')) B3.attach(w); else renderHome(); };
 const home = () => { renderHome(); top(); };
 
@@ -146,8 +150,8 @@ function rush() {
 }
 
 // His own blunders: see what went wrong, go back, and find something better. Then puzzles of the same kind.
-function fix() {
-  const d = D(), skip = new Set(), own = BL.due(getStore().blunders, Date.now()).slice(0, 6), k = BL.kinds(getStore().mistakes), t = k.length ? k : ['hangingPiece', 'defensiveMove', 'fork'], items = own.map((b) => ({ b }));
+function fix(front = []) {
+  const d = D(), skip = new Set(), own = BL.due(getStore().blunders, Date.now(), front).slice(0, 6), k = BL.kinds(getStore().mistakes), t = k.length ? k : ['hangingPiece', 'defensiveMove', 'fork'], items = own.map((b) => ({ b }));
   for (let i = 0; items.length < Math.max(6, own.length + 3); i += 1) { const pz = near(d.rating - 200 + i * 40, { pattern: t[i % t.length], skip }); if (!pz) break; items.push({ pz }); }
   let i = 0, right = 0; screen('Fix your blunders', items.length);
   const on = (ok) => { if (ok) right += 1; dot(i, ok ? 'on p' : 'on p miss'); i += 1; buttons([i < items.length ? 'Next' : 'Finish', i < items.length ? () => { top(); go(); } : end, 'primary']); };
@@ -160,7 +164,7 @@ function fix() {
   const end = () => {
     run += 1; top(); const left = BL.due(getStore().blunders, Date.now()).length;
     root.querySelector('.sc-lesson').innerHTML = `<div class="sc-end"><div class="sc-badge ${right === items.length ? '' : 'no'}">${right === items.length ? CHECK : `${right}/${items.length}`}</div><h2>${right === items.length ? 'All fixed' : `${right} on the first try`}</h2><p>${own.length ? 'Your own positions come back tomorrow, then after three days and a week, until they stick. ' : ''}In every game, ask it before you let go of the piece: what can he take, and what can he check?</p><div class="sc-btns"></div></div>`;
-    buttons(left ? ['The rest of them', () => { app.classList.add('in-lesson'); fix(); }, 'primary'] : ['Would you play it?', () => { app.classList.add('in-lesson'); trap(); }, 'primary'], ['All drills', home]);
+    buttons(left ? ['The rest of them', () => { app.classList.add('in-lesson'); fix(front); }, 'primary'] : ['Would you play it?', () => { app.classList.add('in-lesson'); trap(); }, 'primary'], ['All drills', home]);
   };
   go();
 }
@@ -169,7 +173,7 @@ function replay(b, live, done) {
   const red = () => { B.clear('check'); if (chess.isCheck()) B.mark('check', [kingAt(chess, chess.turn())]); }, mv = (u) => { const m = chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); B.slide(m); red(); return m; };
   const back = () => { chess = load(b.fen); B.set(chess); B.clear('last', 'yes'); B.arrow(); red(); };
   const best = load(b.fen).move({ from: b.best.slice(0, 2), to: b.best.slice(2, 4), promotion: b.best[4] || undefined });
-  const card = () => more(`<div class="sc-why"><p><b>What went wrong${b.san ? `: ${b.san}` : ''}</b>${b.head} ${b.why}</p><p><b>Better: ${best.san}</b>${b.more || 'It keeps your pieces safe and gives him nothing.'}</p><p><b>Next time</b>Before you let go of a piece, look at every check and every capture he will have.</p></div>`);
+  const card = () => more(`<div class="sc-why"><p><b>What went wrong${b.san ? `: ${b.san}` : ''}</b>${/engine/i.test(b.head) ? BL.hush(b) : `${b.head} ${b.why}`}</p><p><b>Better: ${best.san}</b>${b.more || 'It keeps your pieces safe and gives him nothing.'}</p><p><b>Next time</b>Before you let go of a piece, look at every check and every capture he will have.</p></div>`);
   const finish = (text) => { B.input = null; B.select(null); B.clear('yes'); const ok = !misses && !hints && !shown; card(); done(ok); note(text || (ok ? 'That is it. You fixed it.' : 'That is the one. It comes back tomorrow.'), 'good'); };
   const idle = () => buttons([hints || misses ? 'Another hint' : 'Hint', tip], ...(misses || hints > 1 ? [['Show me', reveal]] : []));
   function tip() { hints += 1; if (hints === 1) note('First find his threat. What can he take next, and what can he check?'); else if (hints === 2) { note(`Look at your ${NAME[best.piece]} on ${best.from}.`); B.mark('yes', [best.from]); } else { note('This one.'); B.arrow(best.from, best.to, 'good'); } idle(); }
@@ -184,15 +188,75 @@ function replay(b, live, done) {
   async function attempt(u) {
     B.input = null; B.select(null); B.arrow(); B.clear('yes'); note(''); buttons(); mv(u); if (u === b.best || chess.isCheckmate()) { finish(); return; }
     const again = ['Try again', () => { back(); note(''); arm(); }, 'primary'], same = u === b.u && b.reply; if (!same) note('Let me see what he does about that.');
-    const w = same ? { reply: b.reply, text: `That is the move from the game. ${b.head}` } : await whyNot(b.fen, u, b.best); if (!live()) return;
+    const w = same ? { reply: b.reply, text: `That is the move from the game. ${BL.hush(b)}` } : await whyNot(b.fen, u, b.best); if (!live()) return;
     if (!same && (w.fine || (w.loss != null && w.loss < 80))) { finish(`Yes, that works. ${best.san} was the strongest.${misses || hints || shown ? '' : ' You fixed it.'}`); return; }
     misses += 1; await wait(200); if (!live()) return; if (w.reply) mv(w.reply); note(w.text, 'bad'); buttons(['Show me', reveal], again);
   }
   async function watchIt() {
     say(`From your game${against}. You are ${WHO[me]}, and you played ${b.san}. Watch what it let him do.`); buttons(); back(); await wait(900); if (!live()) return; mv(b.u); await wait(900); if (!live()) return;
-    if (b.reply) { mv(b.reply); B.arrow(b.reply.slice(0, 2), b.reply.slice(2, 4), 'bad'); } note(`${b.head} ${b.why}`, 'bad'); buttons(['See it again', watchIt], ['Go back and fix it', () => { back(); note(''); arm(); }, 'primary']);
+    if (b.reply) { mv(b.reply); B.arrow(b.reply.slice(0, 2), b.reply.slice(2, 4), 'bad'); } note(BL.hush(b), 'bad'); buttons(['See it again', watchIt], ['Go back and fix it', () => { back(); note(''); arm(); }, 'primary']);
   }
   B.set(chess); red(); if (first) watchIt(); else arm();
+}
+
+// ---------- his real games ----------
+const G = () => ({ site: 'chesscom', name: '', also: [], seen: [], ...getStore().mygames });
+const saveG = (f) => update((s) => { const g = G(); f(g); s.mygames = g; });
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const TROUBLE = { net: 'No connection to the site. Check your internet and try again.', name: 'No player with that name. Check the spelling, and which site it is.', busy: 'The site is not answering right now. Try again in a minute, or paste a game below.' };
+const AT_ONCE = 5, day = (t) => (t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
+const frame = (title, body) => { top(); app.classList.add('in-lesson'); root.innerHTML = `<div class="sc-lesson"><header class="sc-head"><button class="sc-x" aria-label="Back to all drills">${CROSS}</button><b>${title}</b></header>${body}</div>`; el('sc-x').onclick = home; };
+const versus = (g) => { const f = MG.foeOf(g, g.me); return `${esc(f.name)}${f.elo ? ` (${f.elo})` : ''}`; };
+
+function mine(trouble = '', pasted = '') {
+  const my = run += 1, g = G(); let site = g.site;
+  frame('Check my real games', `<p class="mg-lead">I look at every move you made and keep the biggest mistakes as drills.</p>
+    <div class="mg-sites" role="group" aria-label="Where you play">${Object.entries(MG.SITES).map(([k, n]) => `<button data-site="${k}">${n}</button>`).join('')}</div>
+    <form class="mg-form"><label for="mg-name">Your username</label><input id="mg-name" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(g.name)}">
+      <button class="sc-btn primary">Find my games</button></form><p class="mg-note" role="status">${esc(trouble)}</p>
+    <p class="mg-small">It reads public games only. No password, and nothing is posted.</p>
+    <details class="mg-paste"${pasted ? ' open' : ''}><summary>Paste a game instead</summary><p class="mg-small">On the site, open the game, tap Share, and copy the PGN. That is the list of moves.</p><textarea rows="5" aria-label="Paste the PGN here">${esc(pasted)}</textarea><button class="sc-btn">Check this game</button></details>`);
+  const marks = () => root.querySelectorAll('[data-site]').forEach((b) => { b.classList.toggle('on', b.dataset.site === site); b.setAttribute('aria-pressed', b.dataset.site === site); }); marks();
+  el('mg-sites').onclick = (e) => { const b = e.target.closest('[data-site]'); if (b) { site = b.dataset.site; marks(); } };
+  const note = (t) => { el('mg-note').textContent = t; };
+  el('mg-form').onsubmit = async (e) => {
+    e.preventDefault(); const input = root.querySelector('#mg-name'), name = MG.cleanName(input.value), go = el('mg-form').querySelector('button'); if (!name) { note('Type your username first.'); return; } input.blur(); go.disabled = true; note('Getting your games...');
+    try { const games = await MG.recent(site, name); if (my !== run) return; saveG((x) => { x.site = site; x.name = name; }); if (!games.length) { note('That player is there, but has no finished games in the last months.'); go.disabled = false; return; } choose(games); } catch (err) { if (my === run) { note(TROUBLE[err.code] || TROUBLE.busy); go.disabled = false; } }
+  };
+  el('mg-paste').querySelector('button').onclick = () => { const text = el('mg-paste').querySelector('textarea').value, games = MG.fromText(text); if (!games.length) { note('I cannot read that as a game. Copy the whole PGN, with the moves.'); el('mg-note').scrollIntoView({ block: 'center' }); return; } sides(games.slice(0, 10)); };
+}
+// A pasted game does not say which side he was. Ask once for each name, and remember it.
+function sides(games) {
+  run += 1; const g = G(); for (const x of games) x.me ||= MG.sideOf(x, [g.name, ...g.also]); const x = games.find((y) => !y.me); if (!x) { check(games); return; }
+  frame('Which one were you?', '<p class="mg-lead">So I check your moves and not his.</p><div class="sc-btns"></div>');
+  const pick = (c, name) => () => { x.me = c; if (name && !/^(white|black|me|you|\?+)$/i.test(name)) saveG((s) => { s.also = [...new Set([...s.also, name])].slice(-6); }); sides(games); };
+  buttons([`White${x.white ? `: ${x.white}` : ''}`, pick('w', x.white), 'pick'], [`Black${x.black ? `: ${x.black}` : ''}`, pick('b', x.black), 'pick']);
+}
+function choose(games) {
+  run += 1; const seen = new Set(G().seen), fresh = games.filter((g) => !seen.has(g.id)).slice(0, AT_ONCE), n = fresh.length;
+  frame('Your newest games', `<div class="sc-btns"></div><p class="mg-small">${n ? 'About 10 to 20 seconds a game. Or tap one game to check only that one.' : 'You checked all of these. Tap one to check it again.'}</p>
+    <div class="mg-list">${games.map((g, i) => { const o = MG.outcome(g, g.me); return `<button data-game="${i}"><b class="${o.toLowerCase().split(' ')[0]}">${o}</b><span>${versus(g)}</span><i>${[g.speed, day(g.at), seen.has(g.id) ? 'checked' : ''].filter(Boolean).join(' · ')}</i></button>`; }).join('')}</div>`);
+  buttons(...(n ? [[n === 1 ? 'Check newest' : `Check newest ${n}`, () => check(fresh), 'primary']] : []), ['Change name', () => mine()]);
+  el('mg-list').onclick = (e) => { const b = e.target.closest('[data-game]'); if (b) check([games[+b.dataset.game]]); };
+}
+async function check(games) {
+  const my = run += 1, live = () => my === run, found = [], done = []; let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (live()) lock = l; else l.release(); }).catch(() => {});
+  frame(games.length === 1 ? 'Checking your game' : 'Checking your games', '<div class="mg-run"><p class="mg-lead" aria-live="polite"></p><div class="dr-road"><i style="width:2%"></i></div><p class="mg-small">Keep this open. Every finished game is saved, so you can stop when you like.</p></div><div class="sc-btns"></div>'); let stop = false; buttons(['Stop here', () => { stop = true; el('sc-btns').innerHTML = ''; }]);
+  const bar = root.querySelector('.mg-run i'); let failed = false;
+  for (const [i, g] of games.entries()) {
+    if (stop) break; el('mg-lead').innerHTML = `${games.length > 1 ? `Game ${i + 1} of ${games.length}. ` : ''}Against ${versus(g)}.${found.length ? ` ${found.length} big ${found.length === 1 ? 'mistake' : 'mistakes'} so far.` : ''}`;
+    let r; try { r = await MG.scan(g, g.me, (fen, o) => engine.analyze(fen, o), { live: () => live() && !stop, progress: (x) => { if (live()) bar.style.width = `${Math.max(2, ((i + x) / games.length) * 100)}%`; } }); } catch { failed = true; break; }
+    if (!live()) { lock?.release(); return; } if (!r) break; done.push(g);
+    update((s) => { for (const { no, ply, sec, kind, grade: _, ...b } of r) BL.add(s.blunders, b); }); for (const b of r) if (b.tag) recordMistake(b.tag, g.id, b.ply); saveG((s) => { s.seen = [...s.seen.filter((x) => x !== g.id), g.id].slice(-300); }); found.push(...r);
+  }
+  lock?.release(); if (!live()) return; if (!done.length) { mine(failed ? 'The engine stopped. Close other apps and try again.' : ''); return; } found.sort((a, b) => b.size - a.size); report(found, done);
+}
+function report(found, games) {
+  run += 1; const h = MG.habits(found), n = found.length, g = games.length, front = games.map((x) => x.id), of = `${g} ${g === 1 ? 'game' : 'games'}`;
+  frame('What I found', `<p class="mg-count"><b>${n}</b> big ${n === 1 ? 'mistake' : 'mistakes'} in ${of}</p>${n ? '' : '<p class="mg-lead">No big ones. That is a clean set. Check some more, or play the daily mix.</p>'}
+    ${h.list.length ? `<div class="sc-idea"><div><b>What went wrong most</b>${h.list.map((x) => `<p>${x.text}${x.n > 1 ? `: ${x.n} times` : ''}</p>`).join('')}</div>${h.fast > 1 && h.fast * 4 >= h.timed ? `<div class="c"><b>Slow down</b><p>${h.fast} of ${h.timed} were played in ${MG.HURRY} seconds or less. Look at his checks and captures first.</p></div>` : ''}</div>` : ''}<div class="sc-btns mg-go"></div>
+    ${n ? `<h3 class="sc-part">Biggest first</h3><ol class="mg-found">${found.map((b) => `<li><b>Move ${b.no}: ${esc(b.san)}</b><span>${esc(BL.hush(b))}</span><i>against ${esc(b.foe)}${b.sec != null ? `, ${b.sec < 1 ? 'under a second' : `${Math.round(b.sec)} ${Math.round(b.sec) === 1 ? 'second' : 'seconds'}`}` : ''}</i></li>`).join('')}</ol>` : ''}`);
+  buttons(...(n ? [[n === 1 ? 'Drill it now' : 'Drill them now', () => start('fix', front), 'primary']] : []), ['More games', () => mine()], ...(n ? [] : [['All drills', home]]));
 }
 
 // Someone is about to play a move. Good, or a mistake? Then play the answer that proves it.

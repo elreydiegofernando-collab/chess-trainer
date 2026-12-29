@@ -147,3 +147,17 @@ details.sc-unit .sc-tiles { padding: 8px 6px 14px 0; }
 .dr-fix { display: block; width: 100%; margin-bottom: 12px; padding: 13px 16px; text-align: left; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #e5766b; }
 .dr-fix b { display: block; font-size: 19px; } .dr-fix span { font-size: 15.5px; line-height: 1.35; color: #c3cddd; font-weight: 500; }
 .go-fix { display: block; width: 100%; min-height: 48px; margin: 14px 0; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 700; }
+
+/* His real games */
+.dr-fix.mg { border-left-color: var(--accent); }
+.mg-lead { margin: 6px 2px 14px; font-size: 18px; line-height: 1.4; } .mg-small { margin: 10px 2px; font-size: 15px; line-height: 1.4; color: #b9c5d9; } .mg-note { min-height: 1.4em; margin: 10px 2px 0; font-size: 16.5px; line-height: 1.4; color: #ffd9a0; }
+.mg-sites { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mg-sites button { min-height: 50px; font-size: 17px; font-weight: 700; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); } .mg-sites .on { background: #2b3a57; border-color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent-strong); }
+.mg-form { display: grid; gap: 8px; margin-top: 16px; } .mg-form label { font-size: 15px; font-weight: 600; color: #b9c5d9; }
+.mg-form input, .mg-paste textarea { width: 100%; box-sizing: border-box; padding: 13px 14px; font: inherit; font-size: 18px; color: var(--text); background: #111826; border: 1px solid #51607c; border-radius: 12px; } .mg-paste textarea { font-size: 16px; resize: vertical; }
+.mg-form .sc-btn, .mg-paste .sc-btn { width: 100%; margin-top: 4px; }
+.mg-paste { margin-top: 14px; padding: 4px 14px 12px; border-radius: 13px; background: var(--panel); border: 1px solid var(--line); } .mg-paste:not([open]) { padding-bottom: 4px; } .mg-paste summary { padding: 11px 0; font-size: 17px; font-weight: 600; cursor: pointer; }
+.mg-list { display: grid; gap: 8px; } .mg-list button { display: grid; grid-template-columns: 62px 1fr; gap: 0 10px; align-items: center; padding: 11px 14px; text-align: left; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.mg-list b { grid-row: span 2; font-size: 16px; } .mg-list .won { color: #8fd694; } .mg-list .lost { color: #ff9d92; } .mg-list span { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; } .mg-list i { font-style: normal; font-size: 14.5px; color: #b9c5d9; }
+.mg-run { padding: 8vh 0 20px; } .mg-run .mg-lead { min-height: 2.8em; overflow-wrap: anywhere; }
+.mg-count { margin: 4px 2px 14px; font-size: 20px; font-weight: 600; } .mg-count b { font-size: 38px; margin-right: 4px; } .mg-go { margin-top: 14px; }
+.mg-found { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; } .mg-found li { padding: 11px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #e5766b; } .mg-found b, .mg-found span, .mg-found i { display: block; } .mg-found b { font-size: 17px; } .mg-found span { font-size: 16.5px; line-height: 1.38; } .mg-found i { margin-top: 3px; font-style: normal; font-size: 14.5px; color: #b9c5d9; overflow-wrap: anywhere; }

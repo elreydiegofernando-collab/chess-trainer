@@ -493,7 +493,7 @@ function winWords(t, foeName) {
       const names = t.targets.map((x) => (x.type === 'k' ? 'the king' : `the ${NAME[x.type]} on ${x.sq}`));
       const rest = t.targets.filter((x) => x.type !== 'k').map((x) => `the ${NAME[x.type]} on ${x.sq}`);
       const detail = t.targets.some((x) => x.type === 'k')
-        ? `Your ${NAME[t.piece.type]} checks the king and attacks ${list(rest)} at once. The king has to move, so ${list(rest)} falls.`
+        ? `Your ${NAME[t.piece.type]} checks the king and attacks ${list(rest)} at once. The king has to move, ${rest.length > 1 ? "so you win one of them" : `so ${list(rest)} falls`}.`
         : `Your ${NAME[t.piece.type]} attacks ${list(names)} at once, and only one can be saved.`;
       return { tag: 'fork', headline: 'This is a fork.', detail, short: `It forks ${list(names)}.` };
     }

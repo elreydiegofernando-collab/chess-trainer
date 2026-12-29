@@ -365,7 +365,7 @@ function renderGameOver() {
   goEl.classList.remove('hidden');
   goEl.querySelector('[data-turn]')?.addEventListener('click', (e) => { const t = report.turn; showMe({ fen: t.fen, played: t.exp.lines.played, better: t.exp.lines.better, which: 'played', back: e.target }); });
   goEl.querySelector('[data-next-rival]')?.addEventListener('click', (e) => window.playRival(e.target.dataset.nextRival));
-  goEl.querySelector('[data-fix]')?.addEventListener('click', () => window.openFix?.());
+  goEl.querySelector('[data-fix]')?.addEventListener('click', () => window.openFix?.(gameId));
   goEl.querySelector('[data-drill]')?.addEventListener('click', (e) => window.openDrill?.(e.target.dataset.drill));
   document.getElementById('go-analyze').addEventListener('click', () => { goEl.classList.add('hidden'); analyzeGame(); });
   document.getElementById('go-review').addEventListener('click', copyForReview);

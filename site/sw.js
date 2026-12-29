@@ -25,6 +25,7 @@ const FILES = [
   'js/engine.js',
   'js/guided.js',
   'js/blunders.js',
+  'js/mygames.js',
   'js/learn.js',
   'js/lessonboard.js',
   'js/lessons.js',
