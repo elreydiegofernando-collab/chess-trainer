@@ -39,5 +39,65 @@ export const ANY = [
   {
    "no": "r2q1rk1/pbpnbppp/1p2pn2/3p4/5P2/1PNBPN2/PBPP2PP/R2Q1RK1 w - - 6 9"
   }
+ ],
+ [
+  {
+   "yes": "6rjPC|1036|exposedKing,fork,hangingPiece|r7/2k3p1/p1p1Q1Bp/1p1pP3/1P1P2Pb/2P2r1P/P1q5/5R1K w - - 0 35|g6c2 f3f1 h1h2 f1f2 h2g1 f2c2"
+  },
+  {
+   "no": "r5k1/p4ppp/1p1p1q2/1QpPr3/2P3b1/6P1/PP3PP1/R3RBK1 b - - 1 20"
+  },
+  {
+   "no": "r3kb1r/ppp1pp1p/2n3p1/3q4/3P4/5B1P/PPP2PP1/R1BQK2R b KQkq - 0 9"
+  },
+  {
+   "yes": "WJrnr|1150|hangingPiece|5rk1/rpp3p1/2n5/4p3/1p1p3p/1P1P1q1P/1KP1QP1R/4RB2 b - - 3 23|f8a8 e2f3 a7a2 b2c1 a2a1 c1d2"
+  },
+  {
+   "yes": "06hFC|1283|kingsideAttack,mateIn2|4rr1k/pp3pb1/3p1N1P/2p1nRQ1/3qP3/3P2P1/P1P3BK/8 b - - 0 25|g7f6 g5f6 h8h7 f6g7"
+  },
+  {
+   "no": "r1b1k2r/pp3pp1/3q1b1p/3p4/2p5/2N5/PPPQBPPP/R3K2R w KQkq - 0 15"
+  }
+ ],
+ [
+  {
+   "no": "1k1r3r/pp3pp1/1q1ppnp1/3p4/2nP4/1NPBP2P/PPQ2PP1/1KR4R w - - 5 18"
+  },
+  {
+   "yes": "GfvXr|1393|discoveredAttack,kingsideAttack|3r1rk1/pp2qpp1/5n1p/2p4b/3nP3/2NB1N1P/PPP2PP1/R2QR1K1 w - - 3 16|d3e2 d4f3 e2f3 d8d1"
+  },
+  {
+   "no": "r1bqkbnr/ppp4p/2Pp4/4p3/2B1Pp2/2P2p2/PP3PPP/RNBQ1RK1 b kq - 0 9"
+  },
+  {
+   "yes": "o1mqI|1483|deflection,pin|1r3bk1/1pR2R1p/3p2p1/pN1P4/P3r2q/3Q3P/1P4P1/6K1 w - - 0 26|f7h7 e4e1 g1h2 h4f4 d3g3 e1h1 h2h1 f4g3"
+  },
+  {
+   "no": "r2qkbnr/pp3ppp/2p1b3/3p4/3Bp3/1P2P3/P1PPBPPP/RN1QK2R b KQkq - 1 8"
+  },
+  {
+   "yes": "DHl5W|1574|trappedPiece|Qn3rk1/p2bqppp/3p4/8/3pP3/2N5/P1P2PPP/R3KB1R w KQ - 0 15|c3e2 d7c6 a8c6 b8c6"
+  }
+ ],
+ [
+  {
+   "yes": "NZrP4|1663|kingsideAttack,mateIn3,quietMove|3r3k/p1br1p1p/5p1N/2p1p3/2PpR3/1P4RP/P4PP1/6K1 b - - 6 30|d4d3 e4g4 d3d2 g4g8 d8g8 g3g8"
+  },
+  {
+   "no": "r2q1rk1/b1p2ppp/p1n5/1p1pP3/3Pn1b1/1BN2N2/PP3PPP/R1BQ1RK1 w - - 5 13"
+  },
+  {
+   "yes": "KRnH1|1810|fork,intermezzo|rn1qkb1r/ppp2ppp/4pn2/3p2B1/6b1/2PP1N2/PPQ1PPPP/RN2KB1R b KQkq - 1 5|f8e7 g5f6 e7f6 c2a4 c7c6 a4g4"
+  },
+  {
+   "no": "r2qk2r/1pp2pp1/p1npbn1p/2b1p3/2P5/1QN1P1N1/PP1P1PPP/RBB1K2R w KQkq - 2 9"
+  },
+  {
+   "no": "2rq1rk1/ppp1bpp1/3p1n1p/4nP2/7B/2N5/PPP2PPP/R2QRBK1 b - - 4 13"
+  },
+  {
+   "yes": "Y06TR|1915|attraction|1r2k2r/pbp1bppp/2n5/1p1q4/2p5/2Nn1NP1/PP2QPBP/R1BR2K1 b k - 1 15|c6d4 e2e7 e8e7 c3d5 b7d5 f3d4"
+  }
  ]
 ];

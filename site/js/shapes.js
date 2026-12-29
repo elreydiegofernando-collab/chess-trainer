@@ -71,6 +71,34 @@ export const SHAPES = [
     ['also', 'a1c1', 'Rook behind the clamp', 'It guards your knight and steps off the long line. Castle next.'],
     ['risky', 'c3d5', 'Jump into the middle', 'It let go of your center pawn. His knight takes that, and it hits your queen too.'],
   ], 'O-O Qa5 Rac1 Rfc8 b3 a6 f4', ['No hurry.', 'Guard the knight, and leave the long line.', 'Now both your center pawns are safe.', 'And take a little more room.'], 'He has nothing to push and nothing to hit. Most people lose their nerve here and give you something.', 'You are Black, and you hold the clamp. How do you keep it?'),
+  shape('z-hole', 'A hole in the middle of his side', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 e5 Nb5 d6 N1c3 a6 Na3 b5 Nd5 Nf6 Bg5 Be7', [
+    'His pawns on d6 and e5. Both went past the square between them, so no pawn can guard d5.', 'A knight on that square stays for the whole game. Trade off the pieces that could take it, then bring a second knight behind.', 'He got his pieces out fast for it. Do not leave your center pawn hanging while you dream about the hole.',
+  ], find('One of your pieces sits where no pawn of his can ever hit it. Tap it.', ['d5'], 'Right. The pawns that could chase it are past it, or gone.', 'A pawn can still get at that one, or it has no home yet. Look in his half.'), 'Your knight sits in the hole. His knight and your bishop look at each other. What do you play?', [
+    ['best', 'g5f6', 'Take the knight', 'It was the piece that could trade off yours, and it was hitting your center pawn. Now d5 is yours.'],
+    ['also', 'd5e7', 'Take the bishop', 'You get two bishops, but your best piece is gone and the hole is empty.'],
+    ['risky', 'f1e2', 'Bishop out, castle next', 'He takes your center pawn with the knight, and it opens up on your bishop too.'],
+  ], 'Bxf6 Bxf6 c3 O-O Nc2 Bg5 a4 bxa4 Rxa4', ['Take the piece that fights for the hole.', 'Now the other knight can come around.', 'It is on its way. From e3 or b4 it backs up the first one.', 'Hit his pawns on the side.', 'And your rook has work. His edge pawn is weak now.'], 'One knight that cannot be chased, a second one coming, and a weak pawn to hit.', 'You are Black, and your knight sits in the hole this time. What do you play?'),
+  shape('z-wedge', 'He pushes past you on one side', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 c5 Be7 b4 O-O Bd3', [
+    'His pawns on b4 and c5. He has the whole queen side.', 'When he spends his moves on the side, hit him in the middle. That is where his king still stands.', 'If you only sit and wait, he keeps pushing and you run out of room.',
+  ], find('Two of his pawns hold up the one on c5. Tap both.', ['b4', 'd4'], 'Right. If one of them has to go, the front one gets weak.', 'Which pawns of his could take back on c5?'), 'You are Black. He runs on the queen side. What do you do?', [
+    ['best', 'e6e5', 'Hit the middle', 'He has not castled. If he takes, your knights come at him, and his front pawn loses a friend.'],
+    ['also', 'b7b6', 'Hit the front pawn', 'Good too. You ask him about c5 right away, only slower than in the middle.'],
+    ['risky', 'f6e4', 'Knight into the middle', 'He takes it twice, and you are just a pawn down.'],
+  ], 'e5 dxe5 Ng4 e6 fxe6', ['Hit the middle. He has not castled yet.', 'Do not hurry to take back. The knight hits the pawn, and it looks at his king.', 'He gave it back. Now you have an open line for the rook, and pawns in the middle.'], 'His center is gone, your rook looks down the f-line, and his pawns on the side do nothing.', 'You are White, and he pushes past you on one side. What do you do?'),
+  shape('z-big', 'His big center: hit it', 'd4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3', [
+    'His pawns on c3, d4 and e4. They look great, and that is the point.', 'A big center has to be guarded all the time. Hit d4 with a pawn, a knight, the bishop and the queen, until his pieces are tied down.', 'If you leave it alone, it rolls over you. Start hitting it now, not in five moves.',
+  ], find('Your bishop on g7 already looks at one pawn of his center. Tap it.', ['d4'], 'Right. That is the one everything of yours goes after.', 'Follow the long line from g7, square by square.'), 'You are Black. He has the whole middle. What do you do?', [
+    ['best', 'c7c5', 'Hit it with the pawn', 'Bishop and pawn both look at d4 now. Your knight comes to c6 next and makes it three.'],
+    ['also', 'e8g8', 'Castle first', 'Safe, and the c-pawn goes next. Do not wait longer than that.'],
+    ['risky', 'b7b6', 'Get the other bishop ready', 'Too slow. He gets one more free move and comes at your king with his edge pawn.'],
+  ], 'c5 Be3 Qa5 Qd2 Nc6 Rc1 cxd4 cxd4 Qxd2+ Kxd2 O-O', ['First hit.', 'The queen pins his pawn on c3.', 'The knight joins. That is three on d4.', 'Now trade, and the c-line opens.', 'Queens off. His king has to take, and he stands in the middle.', 'Castle. Your rook goes to the open side, and d4 needs guards for good.'], 'His center still stands, but all his pieces have to look after it. Yours are free.', 'You are White, and he built the big center this time. What do you do?'),
+  shape('z-hedge', 'Four small steps, and then you jump', 'c4 c5 Nf3 Nf6 Nc3 e6 g3 b6 Bg2 Bb7 O-O Be7 d4 cxd4 Qxd4 d6 Rd1 a6 b3 Nbd7 e4', [
+    'You are Black. Your pawns stand on a6, b6, d6 and e6, all one or two steps out. People call it the hedgehog.', 'He has more room, but he cannot get in anywhere. Put your pieces behind the pawns and wait for the push to b5 or d5.', 'Do not push too soon. The push only works when more of your pieces than his look at that square.',
+  ], find('Four of your pawns stand next to each other on the third row from your side, two and two. Tap them.', ['a6', 'b6', 'd6', 'e6'], 'Right. Together they guard every square in front of them.', 'Look at the row just in front of your knight on f6.'), 'He has more room, but no way in. What do you do?', [
+    ['best', 'e8g8', 'Castle', 'No weak spots and a safe king. You are in no hurry, and he has to find a plan.'],
+    ['also', 'd8c7', 'Queen behind the pawns', 'She belongs there, looking down the c-line. Castle next.'],
+    ['risky', 'd7e5', 'Knight into the middle', 'He takes, you take back with the pawn, and his queen just takes that pawn.'],
+  ], 'O-O Bb2 Qc7 Nd2 Rac8 Rac1 Rfe8', ['King first.', 'The queen stands behind the pawns, on the same line as his c-pawn.', 'The rook behind her.', 'And the other one behind the middle. Now everything is ready for the jump.'], 'Nothing of yours is weak, and every piece is ready. If he pushes too far, your b-pawn or d-pawn jumps.', 'You are White this time, with the four small steps. What do you do?'),
 ];
 const SHAPE = Object.fromEntries(SHAPES.map((l) => [l.id, l.big]));
 const which = (id, say, options, right, ok) => pick(SHAPE[id], say, options, right, ok);
@@ -89,6 +117,7 @@ SHAPES.push(lesson('z-mix', 'Which plan is it?', [
 
 // ---------- finish what you have won ----------
 const EXCH = '6k1/pp3p1p/2pb2p1/8/8/2P5/PP3PPP/4R1K1 w - - 0 1', TWO = '3r2k1/5ppp/8/PP6/8/8/5PPP/1R3K2 w - - 0 1', QUEEN = '5rk1/5ppp/8/8/8/2N5/1Q3PPP/6K1 w - - 0 1';
+const BISH = '6k1/pp3ppp/4p3/8/8/3B4/PP3PPP/6K1 w - - 0 1', ROOKUP = '3r2k1/pp3ppp/1q6/8/8/2Q2N2/PP3PPP/R2R2K1 w - - 0 1', RUNNER = '1r4k1/5ppp/8/P7/8/8/5PPP/R5K1 w - - 0 1';
 export const FINISH = [
   lesson('f-exch', 'A rook for a bishop: win it', [
     idea('You have a rook, he has a bishop, and the pawns are equal.', 'His bishop only sees one color. Your rook goes behind his pawns and takes the ones on the other color.', 'Do not let his bishop and pawns build a wall. Get the rook in early, and bring your king.'),
@@ -111,6 +140,28 @@ export const FINISH = [
     pick(QUEEN, 'You are far ahead. He has almost no moves left. What do you look out for?', ['Stalemate', 'Losing a pawn'], 0, 'Stalemate. Leave him one free move until the mate is there.'),
     game(QUEEN, 'win', 30, 'Finish it. Queen and knight together.', 'Clean. That is how a won game should end.'),
   ], [game(turnFen(QUEEN), 'win', 30, 'Now as Black. Queen and knight together.', 'Good.'), pick(turnFen(QUEEN), 'He offers a pawn on the far side. Your knight is on its way to his king. Take the pawn?', ['Yes', 'No'], 1, 'No. You do not need pawns any more, you need the king.', { side: 'b' })]),
+  lesson('f-bish', 'A bishop up: win it', [
+    idea('You have a bishop, he has an extra pawn, and that is all that is left.', 'Bring your king to the middle first. King and bishop together win a pawn, and then another one.', 'Keep your pawns. Every pair of pawns that comes off helps him. A bishop alone cannot win.'),
+    pick(BISH, 'What do you do first?', ['Trade all the pawns', 'Bring the king to the middle', 'Chase a pawn with the bishop'], 1, 'The king. With queens and rooks gone he is safe out there, and he is your second piece.'),
+    pick(BISH, 'He offers you a pawn trade. Do you want it?', ['Yes, always', 'No, not without a reason'], 1, 'Trade pieces when you are ahead, but keep pawns. You need one of them to become a queen.'),
+    game(BISH, 'win', 40, 'You are a bishop up. Win it.', 'King in, pawns off, new queen. That is the whole recipe.'),
+  ], [game(turnFen(BISH), 'win', 40, 'Now as Black. King first.', 'Good.'), pick(BISH, 'You win a pawn on the far side, but your bishop gets locked in there. Is that a good deal?', ['Yes', 'No'], 1, 'No. The bishop is the reason you are winning. One pawn is not worth it.')]),
+  lesson('f-knight', 'A knight up with queens on: win it', [
+    idea('You have a queen, two rooks and a knight. He has a queen and one rook.', 'Do not look for a brilliant mate. Offer trades. Every piece that comes off makes your extra ones bigger.', 'With queens on, his only hope is your king. Look at his checks before each move.'),
+    pick(ROOKUP, 'You are a rook and a knight ahead. What do you want?', ['Trade queens and rooks', 'Keep everything and attack', 'Take pawns with the queen'], 0, 'Trade. He has two pieces left. When they are gone, nothing can go wrong any more.'),
+    plan(ROOKUP, 'His rook looks at yours. What do you play?', [
+      ['best', 'd1d8', 'Trade the rooks', 'He takes back with the queen, and he has one piece left. Your other rook comes to the open line.'],
+      ['also', 'd1e1', 'Rook to the other open line', 'It keeps more on the board than you need. You are still winning by a lot.'],
+      ['risky', 'c3c7', 'Offer the queens', 'The right idea on the wrong square. Nothing of yours guards it, so his queen just takes yours.'],
+    ]),
+    game(ROOKUP, 'win', 45, 'Win it the simple way. Trade when you can.', 'No fireworks, no risk. That is how good players win.'),
+  ], [game(turnFen(ROOKUP), 'win', 45, 'Now as Black. Trade when you can.', 'Good.'), pick(turnFen(ROOKUP), 'You can win one more pawn, or trade the queens. Which one?', ['The pawn', 'The queens'], 1, 'The queens. One pawn more changes nothing. No queens means no surprises.', { side: 'b' })]),
+  lesson('f-run', 'One free pawn, rooks on: win it', [
+    idea('You have one pawn more, and it is free on the edge. Each side has a rook.', 'Push it, with your rook behind it. His rook has to stand in front, and then your king walks over to help.', 'If you leave the pawn to grab another one, his rook wakes up. That is how these get drawn.'),
+    pick(RUNNER, 'Your rook stands behind the pawn. Is that the right place?', ['Yes', 'No, in front of it is better'], 0, 'Yes. Each step of the pawn gives your rook more room, and takes room from his.'),
+    pick('r5k1/P4ppp/8/8/8/8/4KPPP/R7 w - - 0 1', 'His rook is stuck in front of your pawn. Now what?', ['Bring your king over', 'Take his pawns with the rook'], 0, 'The king. He walks to b7 and chases the rook away. Your rook must stay, or the pawn falls.'),
+    game(RUNNER, 'win', 46, 'You have the free pawn. Win it.', 'Rook behind, king across. You will get this ending many times.'),
+  ], [game(turnFen(RUNNER), 'win', 46, 'Now as Black. Rook behind, king across.', 'Good.'), pick(turnFen(RUNNER), 'He offers to trade rooks. You have the free pawn on the far side. Do you take it?', ['Yes', 'No'], 0, 'Yes. Without rooks his king has to run after your pawn, and yours eats what he leaves behind.', { side: 'b' })]),
 ];
 
 // ---------- checkups ----------
@@ -140,5 +191,8 @@ const ask = (x) => {
 const about = [
   ['Is something there, or not? Decide that first.', 'Puzzles always have an answer. Games do not. Good players know when to look long and when to just play.', 'If you see a trick that is not there, you lose a piece. That costs as many games as missing one.'],
   ['The signs: a loose piece, an open king, two big pieces on one line.', 'No sign, no trick. Then you play a normal move and keep your time.', 'One sign is not proof. It only tells you to look longer.'],
+  ['His last move. What does it no longer guard?', 'Most tricks are there because somebody just made a mistake. If his move changed nothing, there is probably nothing.', 'Quiet boards feel wrong when you expect a trick. Trust what you see.'],
+  ['Count hitters and guards on every spot where pieces meet.', 'A trick is almost always one guard too few. If the counts are even everywhere, improve a piece.', 'Look for his trick too. Your quiet move must not walk into one.'],
+  ['Give yourself 30 seconds. Checks, takes, threats, and then decide.', 'Strong players do not see more, they stop sooner. That saves their clock for the moves that matter.', 'If you are not sure, write down in your head what the trick would win. If you cannot say it, it is not there.'],
 ];
-export const ANYTHING = ANY.map((six, i) => { const all = six.map(ask); return { ...lesson(`k-any${i + 1}`, ['Is there anything here?', 'Is there anything here? Harder'][i], [idea(...about[i]), ...all.slice(0, 3).flat()], all.slice(3).flat()), any: true }; });
+export const ANYTHING = ANY.map((six, i) => { const all = six.map(ask); return { ...lesson(`k-any${i + 1}`, ['Is there anything here?', 'Is there anything here? Harder', 'Is there anything here? His last move', 'Is there anything here? Count it', 'Is there anything here? 30 seconds'][i], [idea(...about[i]), ...all.slice(0, 3).flat()], all.slice(3).flat()), any: true }; });

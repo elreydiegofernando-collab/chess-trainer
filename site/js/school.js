@@ -75,7 +75,9 @@ window.schoolIdle = () => !root.classList.contains('hidden') && !app.classList.c
 
 // ---------- one lesson ----------
 let L = null;
-window.openSchool = (id) => openLesson(id);
+window.openSchool = (id) => { window.showLessons?.(); openLesson(id); };
+// The first lesson not done yet for each of these patterns, road first.
+window.schoolFor = (patterns) => patterns.map((t) => [...ROAD, ...SKILLS].flatMap((u) => u.lessons).find((l) => l.key === t && !isDone(l.id))).filter(Boolean).map(({ id, name, key }) => ({ id, name, key }));
 export function openLesson(id, from = 0) {
   const lesson = ALL.find((l) => l.id === id); if (!lesson) return;
   const list = [...lesson.steps.map((s) => ({ s, prove: false })), ...lesson.prove.map((s) => ({ s, prove: true }))];

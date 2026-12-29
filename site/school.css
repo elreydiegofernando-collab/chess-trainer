@@ -151,6 +151,10 @@ details.sc-unit .sc-tiles { padding: 8px 6px 14px 0; }
 
 /* His real games */
 .dr-fix.mg { border-left-color: var(--accent); }
+.dr-fix.mix { border-left-color: #7fc98a; }
+.mg-learn { display: grid; gap: 8px; margin-bottom: 14px; }
+.mg-learn button { display: block; width: 100%; padding: 12px 14px; text-align: left; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.mg-learn b { display: block; font-size: 17px; } .mg-learn span { font-size: 14.5px; color: #c3cddd; font-weight: 500; }
 .mg-lead { margin: 6px 2px 14px; font-size: 18px; line-height: 1.4; } .mg-small { margin: 10px 2px; font-size: 15px; line-height: 1.4; color: #b9c5d9; } .mg-note { min-height: 1.4em; margin: 10px 2px 0; font-size: 16.5px; line-height: 1.4; color: #ffd9a0; }
 .mg-sites { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mg-sites button { min-height: 50px; font-size: 17px; font-weight: 700; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); } .mg-sites .on { background: #2b3a57; border-color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent-strong); }
 .mg-form { display: grid; gap: 8px; margin-top: 16px; } .mg-form label { font-size: 15px; font-weight: 600; color: #b9c5d9; }

@@ -35,9 +35,22 @@ for (const r of RIVALS) { for (const k of ['how', 'spot', 'beat']) must(r[k].len
 must(LEVELS.length === ROAD.length - 1 && !LEVELS.some((b) => b.name === 'Past 900' || b.lessons.some((l) => ROAD[0].lessons.includes(l))), 'levels', 'the Past 900 lessons are back on the list'); must(ROAD.flatMap((b) => b.rivals).every((r) => levelOf(r)), 'levels', 'a player has no level');
 const every = [...ALL, ...ROAD_ALL, ...[...SKILLS, ...OPENINGS, ...GAMES].flatMap((u) => u.lessons)]; must(new Set(every.map((l) => l.id)).size === every.length, 'ids', 'two lessons share an id'); for (const b of LEVELS) { const names = b.lessons.map((l) => l.name); must(new Set(names).size === names.length, b.name, 'two lessons with one name'); }
 for (const [k, p] of Object.entries(PATTERNS)) { must(GROUPS.includes(p.group), k, 'group'); for (const x of ['look', 'why', 'care']) must(p[x].length < 190, k, `${x} is ${p[x].length}`); }
-const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard', 'roadmore', 'openlessons', 'games', 'steps', 'eyes', 'skills', 'moreskills', 'plans', 'shapes'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');
+const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard', 'roadmore', 'openlessons', 'games', 'steps', 'eyes', 'skills', 'moreskills', 'plans', 'shapes', 'losing', 'checkup'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');
 must(!/[\u2013\u2014]/.test(text), 'words', 'a long dash'); must(!/\b(colour|centre|defence|offence|practise|grey|programme|favourite)\b/i.test(text), 'words', 'British spelling');
 let drills = []; try { drills = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n').map(parse); } catch { must(false, 'puzzles', 'no data/puzzles.txt'); }
+// Today's checkup: 60 days in a row, three ratings.
+if (!process.argv.includes('--engine')) {
+  const CU = await import('../site/js/checkup.js'), sets = new Set(); let there = 0;
+  for (const rating of [600, 950, 2100]) for (let k = 0; k < 60; k += 1) {
+    const day = `2027-1-${k + 1}`, o = { list: drills, rating, weak: ['fork', 'pin'], seen: drills.slice(0, 300).map((p) => p.id) }, a = CU.make(day, o), at = `checkup ${rating} ${day}`, pz = a.filter((x) => x.pz).map((x) => x.pz), any = a.filter((x) => x.kind === 'any');
+    must(JSON.stringify(a) === JSON.stringify(CU.make(day, o)), at, 'not the same set twice'); must(a.length === CU.SIZE && a.map((x) => x.kind).join() === 'look,look,any,any,any,puzzle,puzzle,puzzle,puzzle,puzzle', at, 'ten questions in order');
+    must(a[0].step.see !== a[1].step.see && a.slice(0, 2).every((x) => look(x.step.see, x.step.fen)?.right.join() === x.step.right.join()), at, 'the boards to look at'); must(any.some((x) => x.fen) && any.some((x) => x.pz), at, 'some with a trick, some without'); there += any.filter((x) => x.pz).length;
+    must(new Set(pz.map(mainPattern)).size === pz.length && new Set(pz.map((p) => p.id)).size === pz.length, at, 'two of one kind'); must(!pz.some((p) => o.seen.slice(-200).includes(p.id)), at, 'seen before'); must(['fork', 'pin'].every((t) => pz.some((p) => mainPattern(p) === t)), at, 'his weak spots'); must(pz.every((p) => Math.abs(p.r - rating) < 420), at, `ratings ${pz.map((p) => p.r)}`); sets.add(JSON.stringify(a));
+  }
+  must(sets.size === 180, 'checkup', `only ${sets.size} different sets`); must(there > 220 && there < 320, 'checkup', `a trick in ${there} of 540`);
+  const R = CU.result, one = R(null, { day: 'b', yesterday: 'a', right: 7, of: 10 }), two = R(one, { day: 'c', yesterday: 'b', right: 5, of: 10 }), same = R(two, { day: 'c', yesterday: 'b', right: 9, of: 10 }), gap = R(two, { day: 'z', yesterday: 'y', right: 1, of: 10 });
+  must(one.streak === 1 && two.streak === 2 && two.best === 7 && same.streak === 2 && same.right === 9 && gap.streak === 1 && gap.best === 7, 'checkup', 'days in a row');
+}
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 const part = process.argv.find((a) => /^\d+of\d+$/.test(a)), [k, of] = part ? part.split('of').map(Number) : [1, 1], wanted = ([at]) => !only || only.some((o) => at.startsWith(o)), mine = (x, i) => i % of === k - 1;
 if (!process.argv.includes('--engine')) { for (const p of drills) puzzle(p, `puzzle ${p.id}`); must(new Set(drills.map((p) => p.id)).size === drills.length, 'puzzles', 'the same one twice'); for (const t of Object.keys(PATTERNS)) must(drills.filter((p) => mainPattern(p) === t || p.tags.includes(t)).length >= 15, 'puzzles', `${t} has too few`); }

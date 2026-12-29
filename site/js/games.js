@@ -193,5 +193,36 @@ const LIST = [
   ] }, ['Pawn at the queen. Take it if you like.', 'She left the line, so now the pawn falls.', 'Check on the open line. His king has to move.', 'Queen to g3. His queen cannot stay and cannot take.'], 'He gave up. Take his queen away in your head and look at f6: that is mate.', 'You are Black, and his queen has to guard g2. What do you play?', [
     ['h4g3', ['g7f6'], 'He gave up here. If he takes your queen instead, you have mate in one.', 'Checkmate. She was the only one watching that square.'],
   ]),
+
+  famous('g-greco', 'The bishop that ate a rook, about 1620', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Nxc3 bxc3 Bxc3 Qb3 Bxa1 Bxf7+ Kf8 Bg5 Ne7 Ne5 Bxd4 Bg6 d5 Qf3+ Bf5 Bxf5 Bxe5 Be6+ Bf6 Bxf6 gxf6 Qxf6+ Ke8 Qf7#', 20, 19, 8, [
+    'From the notebook of Gioachino Greco, a traveling player from Italy. It is about 400 years old, and people still fall for it.', 'His bishop takes a pawn, then another one, then a rook. In that time all your pieces come out, and his king never castles.', 'Count moves, not only pieces. If one piece of his did all the work, the rest of them are still asleep.',
+  ], 'You are White. Watch what his bishop does, and what the rest of his men do.', { say: 'His bishop just took your rook in the corner. What do you play?', options: ['Bishop takes f7, with check', 'Bishop to a3, so he cannot castle', 'Bishop to g5, at his queen'], right: 0, ok: 'Take on f7 first. The check costs him the right to castle, and your queen looks down the same line. After that the other bishop comes with a threat.' }, [
+    'Check. He can never castle now.', 'At his queen. Everything comes with a threat.', 'Knight in. It looks at f7 and g6.', 'The bishop steps back and opens the line behind it.', 'Queen over, with check.', 'Take the one that blocked.', 'Open the line again, with check from the queen.', 'Take the next one that blocked.', 'Queen in, right next to him.', 'And there it is.',
+  ], 'Checkmate. His queen, both rooks and all his extra pieces watched.', 'You are Black this time. His bishop just took your rook. What do you play?'),
+
+  famous('g-spy', 'The game from the spy movie, 1960', 'e4 e5 f4 exf4 Nf3 d5 exd5 Bd6 Nc3 Ne7 d4 O-O Bd3 Nd7 O-O h6 Ne4 Nxd5 c4 Ne3 Bxe3 fxe3 c5 Be7 Bc2 Re8 Qd3 e2 Nd6 Nf8 Nxf7 exf1=Q+ Rxf1 Bf5 Qxf5 Qd7 Qf4 Bf6 N3e5 Qe7 Bb3 Bxe5 Nxe5+ Kh7 Qe4+', 30, 15, 8, [
+    'Boris Spassky against David Bronstein in Leningrad, for the Soviet championship. A James Bond movie used the end of it three years later.', 'His pawn is one step from a new queen and hits your rook. You leave it there and jump at his king.', 'If your threat is bigger than his, you do not have to answer. Count it out first, and be sure.',
+  ], 'You are White. He has a pawn on its way, and you do not even look at it.', { say: 'His pawn takes your rook next, with check. What do you play?', options: ['Knight takes f7', 'Knight takes his rook', 'Save your own rook'], right: 0, ok: 'Take on f7. He gets your rook, and you get his king. If you save the rook, he just takes your knight, and you are the one who is lost.' }, [
+    'Let him have the rook.', 'Take the new queen. Your last rook joins on the open line.', 'His bishop hit your queen, so she takes it.', 'She steps back and keeps an eye on everything.', 'The second knight comes in.', 'And the bishop, on the long line to his king.', 'Take back, with check. Everybody is there.', 'Check from the middle. He gave up here.',
+  ], 'Two moves later it would have been mate, or he loses his queen. You never answered his threat.', 'You are Black, and a pawn is about to take your rook with check. What do you play?'),
+
+  famous('g-block', 'The rook in front of the pawn, 1963', 'e4 g6 d4 Bg7 Nc3 d6 f4 Nf6 Nf3 O-O Bd3 Bg4 h3 Bxf3 Qxf3 Nc6 Be3 e5 dxe5 dxe5 f5 gxf5 Qxf5 Nd4 Qf2 Ne8 O-O Nd6 Qg3 Kh8 Qg4 c6 Qh5 Qe8 Bxd4 exd4 Rf6 Kg8 e5 h6 Ne2', 36, 5, 8, [
+    'Bobby Fischer against Pal Benko in New York. Fischer won all eleven games of this championship.', 'You want to push the e-pawn and give mate on h7. But then he pushes his f-pawn two steps, and it is all blocked.', 'When your attack almost works, ask which one move of his stops it. Then take that move away.',
+  ], 'You are White. Your queen looks at h7, and only your own pawn stands in the way.', { say: 'You want mate on h7. What do you play first?', options: ['Push the e-pawn now', 'Rook to f6, in front of his pawn', 'Trade the queens'], right: 1, ok: 'The rook to f6. It looks crazy, but now his f-pawn cannot move, and the e-pawn comes next. If you push first, he blocks with the f-pawn and lives.' }, [
+    'Rook in front of his pawn. It cannot move any more.', 'Now push. Mate on h7 is coming.', 'And the knight steps out of the way. He cannot stop everything, and he gave up.',
+  ], 'If his knight moves, your queen gets in. If he takes the rook, it is mate too. Look at both.', 'You are Black this time, and you want mate on h2. What do you play first?', [
+    ['d6b5', ['h5f5', 'h6h5', 'f5h7'], 'His knight ran away. Finish it.', 'Checkmate. The knight was the only one looking at f5.'],
+    ['g7f6', ['h5h6', 'd6e4', 'd3e4', 'e8e5', 'h6h7'], 'He took the rook. Finish it.', 'Checkmate. He took the rook and lost the guard of his king.'],
+  ]),
+
+  famous('g-four', 'He gives all four small pieces, about 1929', 'd4 f5 c4 Nf6 Nc3 e6 Nf3 d5 e3 c6 Bd3 Bd6 O-O O-O Ne2 Nbd7 Ng5 Bxh2+ Kh1 Ng4 f4 Qe8 g3 Qh5 Kg2 Bg1 Nxg1 Qh2+ Kf3 e5 dxe5 Ndxe5+ fxe5 Nxe5+ Kf4 Ng6+ Kf3 f4 exf4 Bg4+ Kxg4 Ne5+ fxe5 h5#', 25, 19, 8, [
+    'Miguel Najdorf as a young man in Warsaw. Nobody is sure of the year. It is called the Polish Immortal.', 'White moves the same knight again and leaves the pawn next to his king. That opens the edge line, and your queen comes in.', 'Each gift pulls his king one step further out. If one of them does not come with a threat, the attack is over.',
+  ], 'You are Black. His king steps up and hits your bishop.', { say: 'His king attacks your bishop on h2. What do you do?', options: [
+    ['best', 'h2g1', 'Bishop into the corner', 'Nobody expects it. Your queen gets to h2 with check, and whoever takes the bishop only helps you.'],
+    ['also', 'e6e5', 'Open the middle', 'It brings your other bishop in. Good, but he gets time to breathe.'],
+    ['risky', 'g4e3', 'Take the pawn with check', 'His bishop takes the knight, and you gave a piece for one pawn.'],
+  ] }, [
+    'The first gift. Now the edge line is open.', 'Queen in, with check. He has to come out.', 'Open the middle for the other pieces.', 'The second gift, with check.', 'The next knight, with check again.', 'Back to g6 with check, so he cannot stay.', 'A small pawn. It takes his last way back.', 'The third gift. He has to take it.', 'And the fourth. Every one of them came with check.', 'The edge pawn ends it.',
+  ], 'Checkmate with a pawn. Both knights and both bishops are gone, and you needed none of them.', 'You are White this time, and he attacks your bishop. What do you do?'),
 ];
 export const GAMES = [{ name: 'Famous games', about: 'Guess the move that made them famous, then play the finish with your own hands.', open: true, lessons: LIST.map((l) => ({ ...l, fen: l.big })) }];

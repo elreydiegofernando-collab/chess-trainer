@@ -1626,6 +1626,7 @@ window.showPlay = () => {
   window.scrollTo(0, 0);
 };
 window.showDrills = () => showTab('drills');
+window.showLessons = () => showTab('lessons');
 for (const [name, [tab]] of Object.entries(TABS)) tab.addEventListener('click', () => showTab(name));
 
 if (!hasEngine) {

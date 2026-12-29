@@ -946,6 +946,26 @@ export const SET = {
   "9Lke7|1163|rookEndgame|8/3r1k2/2p2p2/1p3K2/1P1P2P1/2P5/8/4R3 w - - 10 50|e1e6 d7d5 e6e5 f6e5",
   "X2hQO|1430|advancedPawn,rookEndgame|r7/2k3pp/2P2p2/3Pp3/p1K1P3/1p3P2/6PP/2R5 w - - 0 32|c4b4 b3b2 c1b1 a4a3"
  ],
+ "u-next": [
+  "sj7HN|863|defensiveMove,pawnEndgame,zugzwang|8/p1p5/1p3kpK/1P1p4/P2P2P1/4P3/8/8 w - - 6 39|g4g5 f6f5 h6g7 f5g5",
+  "3cyud|933|advancedPawn,defensiveMove,knightEndgame,promotion|8/8/1N1p4/1P6/P7/5p2/K3k3/8 w - - 0 56|b6d5 f3f2 b5b6 f2f1q b6b7 f1f8",
+  "TuHjm|988|defensiveMove,zugzwang|8/4k3/5p2/5P2/1bK5/3nB3/8/8 b - - 1 49|b4c5 e3c5 d3c5 c4c5 e7d7 c5d5",
+  "vW9x2|991|advancedPawn,defensiveMove,deflection,knightEndgame,promotion|8/8/5p1P/3P1p2/2K1nk2/8/8/8 b - - 0 58|f4e5 h6h7 e4d6 c4c5 d6f7 d5d6 f7d6 h7h8q",
+  "TlIPU|1021|defensiveMove,zugzwang|8/8/2rk4/3p1p1p/5P2/2RK2PP/8/8 w - - 7 46|c3c6 d6c6 d3d4 c6d6",
+  "gepTy|1034|defensiveMove,knightEndgame|8/5p2/3K4/2N5/5kp1/7p/6PP/8 w - - 0 43|g2g3 f4f3 c5d3 f3g2 d3e5 g2h2 e5g4 h2g3"
+ ],
+ "u-care": [
+  "rCfLN|923|advancedPawn,backRankMate,mateIn2,promotion|1rr3k1/2PR1ppp/4p3/3p1n2/3Pn3/4PN1P/5qPK/2Q2N2 b - - 0 32|b8b7 d7d8 c8d8 c7d8q",
+  "kSEed|974|mateIn1|5r2/2Q1k3/1p2p3/3p1q2/3P4/4P3/PP5P/5rRK b - - 4 38|e7f6 c7g7",
+  "FOpiZ|932|fork|8/3kP3/p1b5/2P1P2p/1P3pr1/3p4/3B1RPP/6K1 w - - 1 42|f2f4 g4g2 g1f1 g2d2",
+  "sDVq0|1135|mateIn2|4rr1k/6b1/p1p3Rp/1p6/4N3/1BPP2KQ/Pq5P/8 b - - 1 34|e8e4 g6h6 g7h6 h3h6",
+  "xs723|1131|deflection,mateIn4|1k1r3q/pPp2p2/3p4/8/5BQ1/3BR1p1/PP4P1/3R3K w - - 1 27|h1g1 h8h2 g1f1 h2h1 f1e2 h1g2 e2e1 g2f2",
+  "llvya|1183|mateIn2,pin|2b1r1k1/3p1ppp/p1p2q2/2p5/1n6/6PP/3PPPB1/RN1QK1NR w KQ - 0 15|b1c3 b4d3 e1f1 f6f2",
+  "vYtq3|1199|discoveredAttack|8/pppk1pp1/8/3P2q1/2P1Q2r/2N5/PPP2KP1/R7 w - - 2 21|e4e3 h4f4 f2g1 f4f1 a1f1 g5e3",
+  "UZTSl|1298|attraction,fork,sacrifice|r4n2/p2b1qk1/1p2p1p1/3pP3/P2P4/1PRBKN2/8/7R b - - 0 25|f8h7 h1h7 g7h7 f3g5 h7g8 g5f7",
+  "bDwsz|1341|advancedPawn,mateIn2|5rk1/4Qp1p/p3bPP1/1p2P3/3n2P1/2r1q3/PPP5/1K5R b - - 0 31|c3c2 g6h7 g8h8 e7f8",
+  "XF44x|1389|skewer|6k1/5p2/1B4p1/p2b3p/P3r2P/2P5/1P3P1P/R5K1 w - - 2 32|b6a5 e4g4 g1f1 d5c4 f1e1 g4g1 e1d2 g1a1"
+ ],
  "n-one": [
   "pRdjT|907|mateIn1|6k1/pp4rp/2p1P2Q/3p4/4qr2/8/PP2N1P1/4R1K1 w - - 0 32|h6f4 e4g2",
   "Iie6c|961|mateIn1|1k6/pp6/5q2/1b1rp3/3P1bQ1/8/PP5P/2R1KR2 b - - 3 27|d5d4 c1c8",
