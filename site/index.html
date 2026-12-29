@@ -32,6 +32,7 @@
         <div class="brand"><span class="logo" aria-hidden="true">&#9822;</span><span>Chess Trainer</span></div>
         <nav class="tabs" role="tablist">
           <button id="tab-lessons" class="tab on" role="tab" aria-selected="true">Lessons</button>
+          <button id="tab-drills" class="tab" role="tab" aria-selected="false">Drills</button>
           <button id="tab-play" class="tab" role="tab" aria-selected="false">Play</button>
           <button id="tab-learn" class="tab" role="tab" aria-selected="false">Study <span id="learn-due" class="pill hidden"></span></button>
         </nav>
@@ -40,6 +41,9 @@
 
       <!-- Lessons first: the app opens here (js/school.js). -->
       <div id="school-view"></div>
+
+      <!-- Puzzles by pattern and level (js/drills.js). -->
+      <div id="drill-view" class="hidden"></div>
 
       <div id="play-view" class="hidden">
         <main class="layout">
@@ -50,6 +54,7 @@
               <span id="strip-sub" class="strip-sub"></span>
               <span id="strip-eval" class="strip-eval"></span>
             </div>
+            <div id="clock" class="clock hidden" aria-label="Your clock"></div>
             <div id="strip-cct" class="strip-cct hidden">Look for <b>Checks</b> · <b>Captures</b> · <b>Threats</b>, for both sides.</div>
             <div class="board-row">
               <div class="evalbar" id="evalbar" aria-hidden="true"><div class="eval-fill" id="eval-fill"></div></div>
@@ -84,6 +89,10 @@
             </div>
             <!-- New look: the game-over card sits here, so the final position stays in view. -->
             <div id="gameover-card" class="gameover-card hidden" role="status"></div>
+            <!-- Who you are playing, and how to beat him. -->
+            <div id="rival" class="hidden"></div>
+            <!-- Guided games: what he threatens, and whether there is a strong move. -->
+            <div id="cue" class="cues hidden" aria-live="polite"></div>
             <!-- The coach: why a move is good or bad, the hint's reason, and "Show me". -->
             <section id="why" class="why hidden" aria-live="polite" aria-label="Coach"></section>
             <!-- One tip card from the lessons: at the start of a game, or for a mistake that keeps coming back. -->
@@ -117,11 +126,26 @@
               <div class="field" id="field-diff">
                 <label for="sel-diff">Difficulty</label>
                 <select id="sel-diff">
+                  <option value="5" selected>My level</option>
                   <option value="0">Very easy</option>
-                  <option value="1" selected>Easy</option>
+                  <option value="1">Easy</option>
                   <option value="2">Medium</option>
                   <option value="3">Hard</option>
                   <option value="4">Very hard</option>
+                </select>
+              </div>
+              <div class="field" id="field-rating">
+                <label>My rating</label>
+                <div class="stepper-row"><button type="button" data-by="-50" aria-label="Lower my rating">&minus;</button><b id="my-rating">900</b><button type="button" data-by="50" aria-label="Raise my rating">+</button></div>
+              </div>
+              <div class="field" id="field-clock">
+                <label for="sel-clock">Clock</label>
+                <select id="sel-clock">
+                  <option value="0">No clock</option>
+                  <option value="15">15 minutes</option>
+                  <option value="10">10 minutes</option>
+                  <option value="5">5 minutes</option>
+                  <option value="3">3 minutes</option>
                 </select>
               </div>
               <div class="field" id="field-practice">
@@ -135,7 +159,7 @@
                 </select>
               </div>
               <div class="toggles">
-                <label class="chk"><input type="checkbox" id="chk-coach" /> Coach mode: grade each move and say why</label>
+                <label class="chk"><input type="checkbox" id="chk-coach" /> Coach: grade each move, say why, and what else works</label>
                 <label class="chk"><input type="checkbox" id="chk-cct" /> Show Checks · Captures · Threats reminder</label>
               </div>
             </div>
@@ -175,6 +199,7 @@
         · Rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (BSD-2-Clause)
         · Pieces: <a href="https://github.com/notofonts/symbols" target="_blank" rel="noopener">Noto Sans Symbols 2</a> (OFL)
         · 3D: <a href="https://github.com/mrdoob/three.js" target="_blank" rel="noopener">three.js</a> (MIT)
+        · Puzzles: <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess</a> (public domain)
         · <a href="https://github.com/elreydiegofernando-collab/chess-trainer" target="_blank" rel="noopener">App source</a>
       </footer>
     </div>
@@ -185,6 +210,7 @@
     <script type="module" src="js/app.js"></script>
     <script type="module" src="js/learn.js"></script>
     <script type="module" src="js/school.js"></script>
+    <script type="module" src="js/drills.js"></script>
     <script>
       // Offline cache. Only on HTTPS (the live site), so local runs always load fresh files.
       if ('serviceWorker' in navigator && location.protocol === 'https:') {

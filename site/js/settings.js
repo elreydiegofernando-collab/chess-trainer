@@ -16,5 +16,7 @@ export function mergeSettings(old, cur) {
   // is disabled and always off, so keep the saved value there.
   if (cur.hasEngine) next.coach = cur.coach;
   else if (old.coach !== undefined) next.coach = old.coach;
+  if (cur.clock !== undefined) next.clock = cur.clock;
+  if (cur.v !== undefined) next.v = cur.v;
   return next;
 }

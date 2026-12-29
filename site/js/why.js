@@ -971,11 +971,51 @@ function goodReason(ctx, w, m) {
   }
   const r = positive(ctx, w, m, true, after);
   if (r) return r;
-  if (grade === 'best') return { tag: null, generic: true, headline: "This is the engine's top choice.", why: [] };
+  const quiet = purpose(ctx, m, w.fens[1]);
+  if (grade === 'best') return { tag: null, generic: true, headline: quiet ? quiet.headline : 'A quiet move that keeps things solid.', why: [quiet ? quiet.detail : 'It wins nothing right away, and it gives nothing away.'] };
   return {
-    tag: null, generic: true, headline: 'Close to the best move.',
-    why: bestSan ? [`The engine likes ${bestSan} a little more (${fmtScore(before)} instead of ${fmtScore(after)}).`] : [],
+    tag: null, generic: true, headline: quiet ? quiet.headline : 'Close to the best move.',
+    why: quiet ? [quiet.detail] : bestSan ? [`The engine likes ${bestSan} a little more (${fmtScore(before)} instead of ${fmtScore(after)}).`] : [],
   };
+}
+
+// What a quiet move is for, read off the board: every line here is a fact that can be checked.
+function purpose(ctx, m, fenAfter) {
+  const { me, opp, snapBefore: b } = ctx, a = snap(fenAfter), O = sideName(opp), name = NAME[m.promotion || m.piece], say = (headline, detail, short) => ({ headline, detail, short });
+  const up = (s) => (me === 'w' ? Number(s[1]) : 9 - Number(s[1])), reach = attacksFrom(a, m.to), safe = !enPrise(a, m.to), total = (c) => Object.values(b).reduce((n, p) => n + (p.color === c ? VAL[p.type] : 0), 0);
+  if (m.captured) {
+    const v = NAME[m.captured]; if (!attackersOf(a, m.to, opp).length) return say(`This takes the ${v}.`, `${O} has nothing that can take back.`, `It takes the ${v}, and nothing can take back.`);
+    if (m.piece === 'p' && m.captured === 'p') { const f = m.from[0], clear = !Object.keys(a).some((s) => s[0] === f && a[s].type === 'p' && a[s].color === me); return say('This trades pawns.', clear ? `None of your pawns are on the ${f}-file now, so a rook can use it.` : 'Fewer pawns means more open lines for both sides.', clear ? `It trades pawns and clears the ${f}-file for your rooks.` : 'It trades pawns.'); }
+    if (VAL[m.captured] >= VAL[m.piece]) return say(`This trades your ${NAME[m.piece]} for the ${v}.`, total(me) - total(opp) >= 2 ? 'You are ahead, and every even trade makes the win easier.' : `That ${v} reached ${attacksFrom(b, m.to).length} squares. Now it is gone.`, `It trades your ${NAME[m.piece]} for the ${v}.`);
+    return say(`This gives your ${NAME[m.piece]} for the ${v}.`, 'It looks like a loss, but he pays for it in what comes next.', `It gives your ${NAME[m.piece]} for the ${v}, and he pays for it later.`);
+  }
+  if (/[+]/.test(m.san)) return say('This is a check.', `${O} has to answer it before doing anything else.`, 'It gives check, so he has to answer.');
+  const big = (x, y) => VAL[a[y].type] - VAL[a[x].type], fresh = (s) => a[s] && a[s].color === opp && a[s].type !== 'k' && enPrise(a, s) && !enPrise(b, s);
+  const hit = safe ? reach.filter(fresh).sort(big)[0] : null; if (hit) return say(`This attacks the ${NAME[a[hit].type]} on ${hit}.`, `${O} has to move it, guard it, or lose it.`, `It attacks the ${NAME[a[hit].type]} on ${hit}.`);
+  const lines = Object.keys(a).filter((s) => a[s].color === me && s !== m.to && 'brq'.includes(a[s].type) && b[s]);
+  for (const s of lines) { const t = attacksFrom(a, s).filter(fresh).sort(big)[0]; if (t) return say(`This opens the way for your ${NAME[a[s].type]}.`, `It now hits the ${NAME[a[t].type]} on ${t}.`, `It opens the way for your ${NAME[a[s].type]} to hit the ${NAME[a[t].type]} on ${t}.`); }
+  if (m.piece === 'p') {
+    const c = reach.find((s) => CENTER.includes(s) && a[s] && a[s].color === opp && a[s].type === 'p'); if (c) return say(`This hits the ${O} pawn on ${c}.`, 'If it trades off, your pieces get more room in the middle.', `It hits the center pawn on ${c}.`);
+  }
+  if (m.piece === 'r' && m.from[0] !== m.to[0]) {
+    const pawns = Object.keys(a).filter((s) => s[0] === m.to[0] && a[s].type === 'p');
+    if (!pawns.length) return say('This puts your rook on an open file.', `There are no pawns left on the ${m.to[0]}-file, so the rook looks down the whole line.`, `It puts your rook on the open ${m.to[0]}-file.`);
+    if (pawns.every((s) => a[s].color === opp)) return say('This gives your rook a line to work on.', `None of your own pawns are on the ${m.to[0]}-file, and ${O} has one there to guard.`, `It puts your rook on the ${m.to[0]}-file, with no pawn of yours in the way.`);
+  }
+  if ((m.piece === 'n' || m.piece === 'b') && up(m.to) >= 5 && safe) {
+    const x = m.to.charCodeAt(0), chase = Object.keys(a).some((s) => a[s].color === opp && a[s].type === 'p' && Math.abs(s.charCodeAt(0) - x) === 1 && up(s) > up(m.to));
+    if (!chase) return say(`Your ${name} gets a strong square.`, `No ${O} pawn is left that can chase it away from ${m.to}.`, `It puts your ${name} on ${m.to}, where no pawn can chase it.`);
+  }
+  if (m.piece === 'p' && up(m.to) === 3) {
+    for (const s of reach) { if (a[s] || attackersOf(b, s, me).some((q) => b[q].type === 'p')) continue; const v = attackersOf(b, s, opp).find((q) => b[q].type === 'n' || b[q].type === 'b'); if (v) return say(`This keeps ${O} off ${s}.`, `The ${NAME[b[v].type]} on ${v} could have come there.`, `It keeps the ${NAME[b[v].type]} on ${v} off ${s}.`); }
+  }
+  const held = reach.filter((s) => a[s] && a[s].color === me && a[s].type !== 'k' && b[s] && !guarded(b, s)).sort(big)[0];
+  if (held) return say(`This guards your ${NAME[a[held].type]} on ${held}.`, 'Nothing was guarding it before.', `It guards your ${NAME[a[held].type]} on ${held}, which had no guard.`);
+  let best = null; for (const s of lines) { const x = attacksFrom(b, s).length, y = attacksFrom(a, s).length; if (y - x >= 2 && (!best || y - x > best.y - best.x)) best = { s, x, y }; }
+  if (best) return say(`This opens a line for your ${NAME[a[best.s].type]}.`, `From ${best.s} it reached ${best.x} squares. Now it reaches ${best.y}.`, `It opens a line for your ${NAME[a[best.s].type]} on ${best.s}.`);
+  const x = attacksFrom(b, m.from).length; if ('nbrq'.includes(m.piece) && reach.length - x >= 2) return say(`Your ${name} does more from here.`, `From ${m.from} it reached ${x} squares. From ${m.to} it reaches ${reach.length}.`, `Your ${name} reaches more squares from ${m.to}.`);
+  if (m.piece === 'p' && up(m.to) >= 4) return say('This takes space.', `Your pawn now covers ${list(reach)}, so ${O}'s pieces cannot settle there.`, 'It takes space.');
+  return null;
 }
 
 // A confirmed good thing a move does: a tactic, a save, castling, a principle.
@@ -1060,7 +1100,7 @@ function positive(ctx, w, m, full, score) {
 function betterWhy(ctx, bad) {
   const { better, bestMv, top, before, after, me, played } = ctx;
   if (!better || !bestMv) return null;
-  if (bad && bad.generic) return null; // the headline already names it and gives the scores
+  if (bad && bad.generic) return (positive(ctx, better, bestMv, false, top && top.score) || purpose(ctx, bestMv, better.fens[1]))?.short || null; // the headline already gives the scores
   if (new Chess(better.fens[1]).isCheckmate()) return 'It is checkmate.';
   if (bad && bad.betterShort) return bad.betterShort; // the reason already says what the better move does
   if (top && top.score && top.score.mate != null && top.score.mate > 0) return `It starts a forced checkmate in ${top.score.mate}.`;
@@ -1087,7 +1127,7 @@ function betterWhy(ctx, bad) {
     if (bm >= 0) return `It keeps all your pieces safe.${plus}`;
   }
   if (r && r.short) return r.short;
-  return evalPhrase(before, after);
+  return purpose(ctx, bestMv, better.fens[1])?.short || evalPhrase(before, after);
 }
 
 // ---------- pattern helpers ----------

@@ -1,6 +1,6 @@
 {
   "name": "chess-trainer",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Phone-friendly chess trainer in the browser for a beginner: play full games against Stockfish with a coach that says why each move is good or bad, learn step by step, and copy games (PGN) for Claude to review.",
   "keywords": [
@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test-settings.mjs && node scripts/test-school.mjs && node scripts/test-why.mjs",
+    "test": "node scripts/test-settings.mjs && node scripts/test-school.mjs && node scripts/test-road.mjs && node scripts/test-guided.mjs && node scripts/test-why.mjs",
     "vendor": "node scripts/vendor.mjs"
   },
   "engines": {

@@ -49,8 +49,18 @@ export async function startEngine() {
     queue = run.catch(() => {});
     return run;
   }
+  // A move the way the app asks for one at a set rating.
+  function play(fen, elo, movetime = 60) {
+    const run = queue.then(async () => {
+      send("setoption name MultiPV value 1"); send("setoption name UCI_LimitStrength value true"); send("setoption name UCI_Elo value " + elo);
+      send("position fen " + fen); send("go movetime " + movetime); const l = await waitFor((x) => x.startsWith("bestmove")); send("setoption name UCI_LimitStrength value false"); return l.split(" ")[1];
+    });
+    queue = run.catch(() => {});
+    return run;
+  }
   return {
     analyze,
+    play,
     quit() {
       try { send('quit'); } catch (_) {}
     },

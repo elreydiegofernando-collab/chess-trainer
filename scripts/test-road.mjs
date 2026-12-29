@@ -1,0 +1,53 @@
+// Checks the road to 2400: every position, move, verdict and puzzle.
+//   node scripts/test-road.mjs                      rules and answers (seconds)
+//   node scripts/test-road.mjs --engine [part of n] also asks Stockfish about every verdict and plays out the endings
+import { readFileSync } from 'node:fs';
+import { ROAD, ROAD_ALL } from '../site/js/road.js';
+import { load, play, uci } from '../site/js/lessons.js';
+import { PATTERNS, GROUPS, parse, because, mainPattern } from '../site/js/patterns.js';
+import { RIVALS, liking, bookMove, lineup } from '../site/js/rivals.js';
+import { Chess } from '../site/vendor/chess.js';
+const bad = []; let n = 0; const must = (ok, at, what) => { n += 1; if (!ok) bad.push(`${at}: ${what}`); };
+const solid = (fen, at) => { try { new Chess(fen); } catch (e) { must(false, at, `position: ${e.message}`); return false; } const f = fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'; must(!load(f.join(' ')).isCheck(), at, 'the side that just moved is in check'); return true; };
+const runs = (fen, moves, at) => { const c = load(fen); for (const m of moves) { try { play(c, m); } catch { must(false, at, `cannot play ${m}`); return null; } } n += 1; return c; };
+const puzzle = (p, at) => { if (!solid(p.fen, at)) return; const c = runs(p.fen, p.moves, at); if (!c) return; must(p.moves.length % 2 === 0, at, 'ends on the wrong side'); must(p.tags.length && p.tags.every((t) => PATTERNS[t]), at, `tags ${p.tags}`); if (p.tags.some((t) => /^mateIn/.test(t))) must(c.isCheckmate(), at, 'should end in checkmate'); const w = because(p); must(w.first.length > 6 && w.first.length < 190 && !/undefined|NaN/.test(w.first + w.end), at, `why: ${w.first} ${w.end}`); };
+const plans = [], games = []; const seen = new Set();
+for (const b of ROAD) for (const l of b.lessons) {
+  must(l.steps.length >= 2, l.id, 'too few steps'); must(l.prove.length >= 2, l.id, 'too few to prove'); must(solid(l.fen, l.id), l.id, 'picture');
+  for (const [part, list] of [['steps', l.steps], ['prove', l.prove]]) list.forEach((s, i) => {
+    const at = `${l.id} ${part} ${i + 1}`;
+    if (s.t === 'idea') { for (const k of ['look', 'why', 'care']) must(s[k] && s[k].length < 210, at, `${k}: ${s[k]?.length}`); return; }
+    if (s.t === 'pz') { must(!seen.has(s.pz.id), at, 'puzzle used twice'); seen.add(s.pz.id); puzzle(s.pz, at); must(s.how === 'prove' || part === 'steps', at, 'how'); return; }
+    must(s.say && s.say.length <= 135, at, `line is ${s.say?.length} letters`); if (!solid(s.fen, at)) return; must(load(s.fen).turn() === (s.side || 'w') || s.t === 'show' || s.t === 'pick', at, 'side');
+    if (s.t === 'show' || s.t === 'line') { runs(s.fen, s.moves, at); if (s.t === 'line') must(s.moves.length % 2 === 1, at, 'ends on your move'); }
+    else if (s.t === 'plan') { must(s.options.length === 3 && ['best', 'also', 'risky'].every((k) => s.options.some((o) => o.k === k)), at, 'needs best, also and risky'); must(new Set(s.options.map((o) => o.m)).size === 3, at, 'same move twice'); for (const o of s.options) { runs(s.fen, [o.m], at); must(o.text.length < 60 && o.why.length < 190, at, `words ${o.text.length} ${o.why.length}`); } plans.push([at, s]); }
+    else if (s.t === 'pick') { must(s.options[s.right] !== undefined, at, 'no answer'); if (s.after) runs(s.fen, s.after, at); }
+    else if (s.t === 'play') { must(['win', 'draw'].includes(s.goal) && s.limit > 5, at, 'goal'); games.push([at, s]); } else must(false, at, `step type ${s.t}`);
+  });
+}
+for (const r of RIVALS) { for (const k of ['how', 'spot', 'beat']) must(r[k].length < 210, r.id, `${k} ${r[k].length}`); must(liking(r.like, { san: 'e4', piece: 'p', to: 'e4', color: 'w' }) > 0, r.id, 'like'); const c = new Chess(); if (r.plays === 'b') c.move('e4'); must(!!bookMove(r, c) || r.plays === 'b', r.id, 'book'); must(lineup(r).length === 3 && lineup(r).includes(r), r.id, 'lineup'); must(/^[A-Z]/.test(r.name) && RIVALS.filter((x) => x.tier === r.tier).length === 3, r.id, 'three a level'); }
+must(new Set(ROAD_ALL.map((l) => l.id)).size === ROAD_ALL.length, 'ids', 'two lessons share an id');
+for (const [k, p] of Object.entries(PATTERNS)) { must(GROUPS.includes(p.group), k, 'group'); for (const x of ['look', 'why', 'care']) must(p[x].length < 190, k, `${x} is ${p[x].length}`); }
+const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');
+must(!/[\u2013\u2014]/.test(text), 'words', 'a long dash'); must(!/\b(colour|centre|defence|offence|practise|grey|programme|favourite)\b/i.test(text), 'words', 'British spelling');
+let drills = []; try { drills = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n').map(parse); } catch { must(false, 'puzzles', 'no data/puzzles.txt'); }
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+const part = process.argv.find((a) => /^\d+of\d+$/.test(a)), [k, of] = part ? part.split('of').map(Number) : [1, 1], mine = ([at], i) => (only ? only.some((o) => at.startsWith(o)) : i % of === k - 1);
+if (!process.argv.includes('--engine')) { for (const p of drills) puzzle(p, `puzzle ${p.id}`); must(new Set(drills.map((p) => p.id)).size === drills.length, 'puzzles', 'the same one twice'); for (const t of Object.keys(PATTERNS)) must(drills.filter((p) => mainPattern(p) === t || p.tags.includes(t)).length >= 15, 'puzzles', `${t} has too few`); }
+if (process.argv.includes('--engine')) {
+  const { startEngine } = await import('./node-engine.mjs'); const E = await startEngine(); const val = (s) => (s.mate != null ? (s.mate > 0 ? 10000 - s.mate : -10000 - s.mate) : s.cp);
+  for (const [at, s] of plans.filter(mine)) {
+    const top = val((await E.analyze(s.fen, { depth: 16 }))[0].score), v = {};
+    for (const o of s.options) { const c = load(s.fen); play(c, o.m); v[o.k] = c.isGameOver() ? (c.isCheckmate() ? 10000 : 0) : -val((await E.analyze(c.fen(), { depth: 15 }))[0].score); }
+    const cap = (x) => Math.max(-500, Math.min(500, x)), [B, A, R] = [v.best, v.also, v.risky].map(cap), gap = s.soft ? 15 : 40, ok = B >= cap(top) - 45 && (A >= B - 130 || A >= 0) && A > R + gap / 2 && B >= A - 35 && R < B - gap; must(ok, at, `top ${top} best ${v.best} also ${v.also} risky ${v.risky}`); console.log(`${ok ? '  ' : '> '}${at.padEnd(22)} top ${top}  best ${v.best}  also ${v.also}  risky ${v.risky}`);
+  }
+  // Best play against best play has to reach the goal inside the limit.
+  for (const [at, s] of games.filter(mine)) {
+    const c = load(s.fen), me = c.turn(); let k2 = 0, end = '';
+    while (!end) { const a = (await E.analyze(c.fen(), { depth: 14 }))[0]; play(c, a.pv[0]); k2 += 1; if (c.isCheckmate()) end = 'mate'; else if (c.isDraw()) end = 'draw'; if (end) break;
+      const r = (await E.analyze(c.fen(), { depth: 14 }))[0], v = -val(r.score); if (s.goal === 'win' && v >= 900 && c.board().flat().some((p) => p && p.color === me && p.type === 'q')) { end = 'queen'; break; } if (s.goal === 'win' && v < 120) { end = `slipped to ${v}`; break; } if (s.goal === 'draw' && v < -350) { end = `lost at ${v}`; break; } if (k2 >= s.limit) { end = 'limit'; break; } play(c, r.pv[0]); if (c.isDraw()) end = 'draw'; else if (c.isCheckmate()) end = 'mated'; }
+    const ok = s.goal === 'win' ? ['mate', 'queen'].includes(end) && k2 <= s.limit * 0.85 : ['draw', 'limit'].includes(end); must(ok, at, `${end} after ${k2} of ${s.limit}`); console.log(`${ok ? '  ' : '> '}${at.padEnd(22)} ${s.goal}: ${end} after ${k2} of ${s.limit}`);
+  }
+  E.quit();
+}
+console.log(`${ROAD.length} steps, ${ROAD_ALL.length} lessons, ${drills.length} drill puzzles, ${n} checks`); if (bad.length) { console.log(bad.slice(0, 40).join('\n')); process.exit(1); } console.log('all good'); process.exit(0);

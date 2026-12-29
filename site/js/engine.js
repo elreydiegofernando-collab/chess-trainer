@@ -20,6 +20,7 @@ let loading = null; // Promise while starting or once started
 let ready = false;
 let currentSkill = null;
 let currentMultiPV = 1;
+let currentElo = null;
 const lineHandlers = new Set();
 const failHandlers = new Set();
 
@@ -38,6 +39,7 @@ function fail(err) {
   ready = false;
   currentSkill = null;
   currentMultiPV = 1;
+  currentElo = null;
   lineHandlers.clear();
   const waiting = [...failHandlers];
   failHandlers.clear();
@@ -108,6 +110,14 @@ function setSkill(skill) {
   }
 }
 
+// Play like a player of this rating (1320 and up), or null for full strength.
+function setElo(elo) {
+  if (elo === currentElo) return;
+  send('setoption name UCI_LimitStrength value ' + (elo ? 'true' : 'false'));
+  if (elo) send('setoption name UCI_Elo value ' + Math.max(1320, Math.min(3190, Math.round(elo))));
+  currentElo = elo;
+}
+
 // Number of lines Stockfish reports (1 for play, 2-3 for the coach).
 function setMultiPV(n) {
   if (n !== currentMultiPV) {
@@ -164,6 +174,7 @@ export const engine = {
     const movetime = Number(opts && opts.movetime) || 500;
     const r = await enqueue(async () => {
       await load();
+      setElo(num(opts && opts.elo) || null);
       setSkill(typeof skill === 'number' ? skill : 20);
       setMultiPV(1);
       return search(fen, movetime);
@@ -180,6 +191,7 @@ export const engine = {
     const multipv = Math.max(1, Math.min(5, Number(opts && opts.multipv) || 1));
     return enqueue(async () => {
       await load();
+      setElo(null);
       setSkill(20); // analysis is always full strength
       setMultiPV(multipv);
       return search(fen, movetime);

@@ -1,17 +1,19 @@
 // Chess School: the first screen. A lesson for each thing, done with your hands on the board.
 // Watch it, do it, then prove it. The lessons themselves are in lessons.js.
-import { UNITS, ALL, load, again, play, uci, mates, rightMove, punish, kingReply, NAME } from './lessons.js';
+import { UNITS as BASICS, load, again, play, uci, mates, rightMove, punish, kingReply, NAME } from './lessons.js';
 import { getStore, update, ensure } from './store.js';
 import * as B3 from './board3d.js';
-import { face, art } from './pieces.js';
+import { art } from './pieces.js';
+import { ROAD, after } from './road.js';
+import { PATTERNS } from './patterns.js';
+import { makeBoard, viewButton, xy, wait, legal, kingAt } from './lessonboard.js';
+import { solve, watch, whyCard, whyNot } from './solve.js';
+import { engine } from './engine.js';
 
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3 1.8 9.3l7.1-.9z"/></svg>';
+const UNITS = [...BASICS, ...ROAD], ALL = UNITS.flatMap((u) => u.lessons), FIRST = BASICS.flatMap((u) => u.lessons);
+
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const xy = (sq) => [sq.charCodeAt(0) - 97, 8 - Number(sq[1])];
-const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const legal = (chess, sq) => chess.moves({ square: sq, verbose: true });
-const kingAt = (chess, color) => chess.board().flat().find((p) => p && p.type === 'k' && p.color === color)?.square;
 
 ensure({ school: { done: [] } });
 const root = document.getElementById('school-view'), app = document.getElementById('app');
@@ -38,89 +40,39 @@ async function photograph() {
     if (my !== run) return; const out = document.createElement('canvas'); out.width = out.height = 330; out.className = 'sc-pic'; out.getContext('2d').drawImage(c, 0, 0); svg.replaceWith(out);
   }
 }
+// The next lesson: the first one not done, on the road if he said he knows the basics.
+const beaten = (r) => !!getStore().guided?.beat?.[r.id];
+const PATH = [...FIRST, ...ROAD.flatMap((b) => [...b.lessons, ...b.rivals])]; // the lessons of a level, then its three players
+const nextUp = () => { const open = PATH.filter((x) => (x.plays ? !beaten(x) : !isDone(x.id))); return (getStore().school.road && open.find((x) => !FIRST.includes(x))) || open[0]; };
+const players = (u, next) => `<div class="sc-rivals"><b>Now beat this level</b>${u.rivals.map((r) => `<button data-rival="${r.id}" class="${beaten(r) ? 'done' : ''}${r === next ? ' now' : ''}"><i>${beaten(r) ? CHECK : r.rating.toLocaleString('en-US')}</i><span><b>${r.name}</b>${r.how}</span></button>`).join('')}</div>`;
+const tiles = (u, next) => u.lessons.map((l) => `<button class="sc-tile${isDone(l.id) ? ' done' : ''}${l === next ? ' now' : ''}" data-lesson="${l.id}">${picture(l.fen)}<span>${l.name}</span>${isDone(l.id) ? `<i class="sc-tick" aria-label="Done">${CHECK}</i>` : ''}</button>`).join('');
 export function renderHome() {
   run += 1; app.classList.remove('in-lesson'); B3.leave();
-  const next = ALL.find((l) => !isDone(l.id)), count = ALL.filter((l) => isDone(l.id)).length, card = next || ALL[0];
-  root.innerHTML = `<button class="sc-next" data-lesson="${next ? next.id : ''}">${picture(card.fen)}<span class="sc-next-text">
-      <span class="sc-small">${next ? `Lesson ${ALL.indexOf(next) + 1} of ${ALL.length}` : `All ${ALL.length} lessons done`}</span>
-      <b>${next ? next.name : 'Now play a game'}</b><span class="sc-go">${!next ? 'Play' : count ? 'Keep going' : 'Start here'}</span></span></button>
-    ${UNITS.map((u) => `<section class="sc-unit"><h2>${u.name}<span>${u.lessons.filter((l) => isDone(l.id)).length} of ${u.lessons.length}</span></h2><div class="sc-tiles">
-      ${u.lessons.map((l) => `<button class="sc-tile${isDone(l.id) ? ' done' : ''}${l === next ? ' now' : ''}" data-lesson="${l.id}">${picture(l.fen)}<span>${l.name}</span>${isDone(l.id) ? `<i class="sc-tick" aria-label="Done">${CHECK}</i>` : ''}</button>`).join('')}
-    </div></section>`).join('')}`;
+  const next = nextUp(), foe = next?.plays ? next : null, count = ALL.filter((l) => isDone(l.id)).length, card = foe ? { fen: foe.fen || (foe.fen = after(foe.open)) } : next || ALL[0], started = ALL.some((l) => !FIRST.includes(l) && isDone(l.id));
+  const unit = (u, i) => { const mine = u.lessons.includes(next) || !!u.rivals?.includes(next), full = u.rivals && u.lessons.every((l) => isDone(l.id)) && u.rivals.every(beaten); return `<details class="sc-unit" data-u="${i}"${mine ? ' open' : ''}><summary><h2>${u.name}<span>${full ? 'Cleared' : `${u.lessons.filter((l) => isDone(l.id)).length} of ${u.lessons.length}`}</span></h2>${u.about ? `<p>${u.about}</p>` : ''}</summary><div class="sc-tiles">${mine ? tiles(u, next) : ''}</div>${u.rivals ? players(u, next) : ''}</details>`; };
+  root.innerHTML = `<button class="sc-next" ${foe ? `data-rival="${foe.id}"` : `data-lesson="${next ? next.id : ''}"`}>${picture(card.fen)}<span class="sc-next-text">
+      <span class="sc-small">${foe ? `${ROAD[foe.tier].name}: beat this level` : next ? `Lesson ${ALL.indexOf(next) + 1} of ${ALL.length}` : `All ${ALL.length} lessons done`}</span>
+      <b>${next ? next.name : 'Now play a game'}</b><span class="sc-go">${!next || foe ? 'Play' : count ? 'Keep going' : 'Start here'}</span></span></button>
+    ${FIRST.includes(next) && !started ? '<button class="sc-jump" data-jump>I know the basics. Start at Past 900.</button>' : ''}
+    <h3 class="sc-part">The basics</h3>${BASICS.map(unit).join('')}
+    <h3 class="sc-part">The road to 2400</h3>${ROAD.map((u, i) => unit(u, i + BASICS.length)).join('')}`;
+  for (const d of root.querySelectorAll('.sc-unit')) d.addEventListener('toggle', () => { const box = d.querySelector('.sc-tiles'); if (d.open && !box.innerHTML) { box.innerHTML = tiles(UNITS[Number(d.dataset.u)], next); if (B3.is3d()) photograph(); } });
   if (B3.is3d()) photograph();
 }
 root.addEventListener('click', (e) => {
+  if (e.target.closest('[data-jump]')) { update((s) => { s.school.road = true; }); renderHome(); return; }
+  const foe = e.target.closest('[data-rival]'); if (foe) { window.playRival?.(foe.dataset.rival); return; }
   const b = e.target.closest('[data-lesson]'); if (!b) return;
   if (b.dataset.lesson) openLesson(b.dataset.lesson); else if (window.showPlay) window.showPlay();
 });
 // True when a new version may reload the page without taking anything away from him.
 // Coming back to this tab in the middle of a lesson: the 3D board stands on the lesson board again.
-window.schoolBoard = () => { const w = root.querySelector('.sc-wrap'); if (w && app.classList.contains('in-lesson')) B3.attach(w); else B3.leave(); };
+window.schoolBoard = () => { if (!app.classList.contains('in-lesson')) renderHome(); const w = root.querySelector('.sc-wrap'); if (w && app.classList.contains('in-lesson')) B3.attach(w); else B3.leave(); };
 window.schoolIdle = () => !root.classList.contains('hidden') && !app.classList.contains('in-lesson');
-
-// ---------- the board ----------
-function makeBoard(host, flip) {
-  host.innerHTML = '<div class="board-wrap sc-wrap"><div class="board sc-board"></div><div class="sc-men"></div><svg class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true"></svg><div class="sc-marks"></div></div>';
-  const wrap = host.firstChild, grid = wrap.querySelector('.sc-board'), menEl = wrap.querySelector('.sc-men'), arrows = wrap.querySelector('.arrows'), marksEl = wrap.querySelector('.sc-marks');
-  const cells = {}, men = new Map(), spot = (sq) => { const [x, y] = xy(sq); return flip ? [7 - x, 7 - y] : [x, y]; };
-  for (let r = 0; r < 8; r += 1) for (let c = 0; c < 8; c += 1) {
-    const f = flip ? 7 - c : c, k = flip ? r + 1 : 8 - r, sq = 'abcdefgh'[f] + k, el = document.createElement('div');
-    el.className = `sq ${(f + k) % 2 ? 'dark' : 'light'}`; el.dataset.sq = sq;
-    if (c === 0) el.innerHTML += `<span class="coord rank">${k}</span>`; if (r === 7) el.innerHTML += `<span class="coord file">${'abcdefgh'[f]}</span>`;
-    cells[sq] = el; grid.append(el);
-  }
-  const place = (el, sq) => { el.dataset.sq = sq; const [x, y] = spot(sq); el.style.transform = `translate(${x * 100}%, ${y * 100}%)`; };
-  const B = {
-    wrap, cells, men, input: null,
-    set(chess) { menEl.innerHTML = ''; men.clear(); for (const p of chess.board().flat()) if (p) { const el = document.createElement('div'); el.className = 'sc-man'; el.innerHTML = face(p.type, p.color); place(el, p.square); menEl.append(el); men.set(p.square, el); } },
-    home(sq) { const el = men.get(sq); if (el) { el.classList.remove('held'); place(el, sq); } },
-    // Play a move that chess.js already made: slide the piece, take what it takes, jump the rook, turn the pawn into a queen.
-    slide(m) {
-      const el = men.get(m.from), gone = m.captured && (m.flags.includes('e') ? m.to[0] + m.from[1] : m.to), dead = gone && men.get(gone);
-      if (dead) { men.delete(gone); dead.classList.add('gone'); setTimeout(() => dead.remove(), 260); }
-      if (!el) return; men.delete(m.from); men.set(m.to, el); const byHand = el.classList.contains('held'); el.classList.remove('held'); menEl.append(el);
-      // A piece he dropped is already there, so it does not slide a second time.
-      if (byHand) { el.style.transition = 'none'; place(el, m.to); void el.offsetWidth; el.style.transition = ''; } else { void el.offsetWidth; place(el, m.to); }
-      const rook = m.flags.includes('k') ? ['h', 'f'] : m.flags.includes('q') ? ['a', 'd'] : null; if (rook) { const y = m.from[1], r = men.get(rook[0] + y); if (r) { men.delete(rook[0] + y); men.set(rook[1] + y, r); place(r, rook[1] + y); } }
-      if (m.promotion) setTimeout(() => { el.innerHTML = face(m.promotion, m.color); el.classList.add('pop'); }, 230);
-      B.clear('last'); B.mark('last', [m.from, m.to]);
-    },
-    mark(cls, list) { for (const sq of list) cells[sq]?.classList.add(cls); },
-    clear(...cls) { for (const c of cls) for (const el of Object.values(cells)) el.classList.remove(c); },
-    shake(sq) { B3.shake(wrap, sq); const el = men.get(sq) || cells[sq]; el.classList.remove('sc-shake'); void el.offsetWidth; el.classList.add('sc-shake'); },
-    arrow(from, to, cls = '') { arrows.innerHTML = ''; if (!from) return; const [a, b] = spot(from), [c, d] = spot(to), len = Math.hypot(c - a, d - b), ux = (c - a) / len, uy = (d - b) / len, x2 = c + 0.5 - ux * 0.1, y2 = d + 0.5 - uy * 0.1, x1 = a + 0.5 + ux * 0.34, y1 = b + 0.5 + uy * 0.34, bx = x2 - ux * 0.42, by = y2 - uy * 0.42; arrows.innerHTML = `<g class="${cls}"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}"/><polygon points="${x2},${y2} ${bx - uy * 0.26},${by + ux * 0.26} ${bx + uy * 0.26},${by - ux * 0.26}"/></g>`; },
-    stars(list) { marksEl.innerHTML = ''; for (const sq of list) { const el = document.createElement('div'); el.className = `sc-star${men.has(sq) ? ' small' : ''}`; el.dataset.sq = sq; el.innerHTML = STAR; place(el, sq); marksEl.append(el); } },
-    take(sq) { const el = marksEl.querySelector(`[data-sq="${sq}"]`); if (el) { el.classList.add('got'); setTimeout(() => el.remove(), 380); } },
-    labels(map) { marksEl.innerHTML = ''; for (const [sq, t] of Object.entries(map)) { const el = document.createElement('div'); el.className = 'sc-label'; el.innerHTML = `<b>${t}</b>`; place(el, sq); marksEl.append(el); } },
-    select(sq, dots) { B.clear('sel', 'target', 'capture'); picked = sq; if (!sq) return; cells[sq].classList.add('sel'); if (dots) for (const m of B.input?.moves?.(sq) || []) cells[m.to].classList.add(m.captured ? 'capture' : 'target'); },
-    get picked() { return picked; },
-  };
-  let picked = null, held = null;
-  const at = (e) => { const deep = B3.at(wrap, e, B.input?.floor); if (deep !== undefined) return deep; const r = grid.getBoundingClientRect(), c = Math.floor((e.clientX - r.left) / (r.width / 8)), k = Math.floor((e.clientY - r.top) / (r.height / 8)); return c < 0 || k < 0 || c > 7 || k > 7 ? null : 'abcdefgh'[flip ? 7 - c : c] + (flip ? k + 1 : 8 - k); };
-  // Drag a piece, or tap it and then tap where it goes.
-  wrap.addEventListener('pointerdown', (e) => {
-    const sq = at(e), I = B.input; if (!sq || !I || held) return; e.preventDefault(); try { wrap.setPointerCapture(e.pointerId); } catch { /* fine without it */ }
-    const mine = !!I.mine?.(sq); held = { id: e.pointerId, sq, x: e.clientX, y: e.clientY, el: mine ? men.get(sq) : null, again: picked === sq, moved: false }; if (mine) B.select(sq, I.dots);
-  });
-  wrap.addEventListener('pointermove', (e) => {
-    if (!held || held.id !== e.pointerId || !held.el) return; if (!held.moved && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 7) return;
-    held.moved = true; held.el.classList.add('held'); B3.drag(wrap, held.sq, e); const r = grid.getBoundingClientRect(), w = r.width / 8; held.el.style.transform = `translate(${e.clientX - r.left - w / 2}px, ${e.clientY - r.top - w / 2 - (e.pointerType === 'touch' ? w * 0.55 : 0)}px) scale(1.25)`;
-    const over = at(e); B.clear('over'); if (over && over !== held.sq) cells[over].classList.add('over');
-  });
-  const drop = (e, off) => {
-    if (!held || held.id !== e.pointerId) return; const h = held, I = B.input, sq = off ? null : at(e); held = null; B.clear('over'); if (h.moved) B3.drop();
-    if (h.moved && I && !I.tap && sq && sq !== h.sq) { I.go(h.sq, sq); if (men.get(h.sq) === h.el) B.home(h.sq); return; }
-    if (h.moved) B.home(h.sq); if (!I || off) return;
-    if (I.tap) { if (sq === h.sq) I.tap(sq); return; }
-    if (h.moved) return;
-    if (sq !== h.sq) return; if (h.el) { if (h.again && !I.keep) B.select(null); return; } if (picked) I.go(picked, sq); else I.empty?.(sq);
-  };
-  wrap.addEventListener('pointerup', (e) => drop(e, false)); wrap.addEventListener('pointercancel', (e) => drop(e, true));
-  B3.attach(wrap); return B;
-}
 
 // ---------- one lesson ----------
 let L = null;
+window.openSchool = (id) => openLesson(id);
 export function openLesson(id, from = 0) {
   const lesson = ALL.find((l) => l.id === id); if (!lesson) return;
   const list = [...lesson.steps.map((s) => ({ s, prove: false })), ...lesson.prove.map((s) => ({ s, prove: true }))];
@@ -128,23 +80,27 @@ export function openLesson(id, from = 0) {
   root.innerHTML = `<div class="sc-lesson"><header class="sc-head"><button class="sc-x" id="sc-close" aria-label="Back to all lessons">${CROSS}</button><b>${lesson.name}</b><button class="sc-view" id="sc-view"></button></header>
     <div class="sc-bar">${list.map((x) => `<i class="${x.prove ? 'p' : ''}"></i>`).join('')}</div>
     <div class="sc-say"><span class="sc-tag" id="sc-tag"></span><p id="sc-line" aria-live="polite"></p></div><div id="sc-stage"></div>
-    <div class="sc-foot"><p id="sc-note" aria-live="polite"></p><div id="sc-btns"></div></div></div>`;
+    <div class="sc-foot"><p id="sc-note" class="sc-note" aria-live="polite"></p><div id="sc-btns" class="sc-btns"></div><div id="sc-more"></div></div></div>`;
   viewButton($('sc-view'));
   document.getElementById('sc-close').onclick = () => { renderHome(); window.scrollTo(0, 0); };
   window.scrollTo(0, 0); step();
 }
 const $ = (id) => document.getElementById(id);
-// Real board or flat board. Hidden on a device that cannot draw the real one.
-function viewButton(b) { const show = () => { b.textContent = B3.is3d() ? '2D' : '3D'; b.setAttribute('aria-label', B3.is3d() ? 'Show the flat board' : 'Show the 3D board'); }; b.hidden = !B3.can3d; show(); b.onclick = () => { B3.set3d(!B3.is3d()); show(); }; }
 const say = (t) => { $('sc-line').textContent = t; };
-const note = (t, kind = '') => { const n = $('sc-note'); n.textContent = t || ''; n.className = kind; };
+const note = (t, kind = '') => { const n = $('sc-note'); n.textContent = t || ''; n.className = `sc-note ${kind}`; };
+const more = (html) => { $('sc-more').innerHTML = html || ''; };
 function buttons(...list) { const box = $('sc-btns'); box.innerHTML = ''; for (const [text, fn, cls] of list) { const b = document.createElement('button'); b.className = `sc-btn ${cls || ''}`; b.textContent = text; b.onclick = fn; box.append(b); } }
 
 function step() {
   const my = run += 1, { s, prove } = L.list[L.i], steps = L.lesson.steps.length, live = () => my === run;
   [...root.querySelectorAll('.sc-bar i')].forEach((el, k) => { el.classList.toggle('on', k < L.i); el.classList.toggle('now', k === L.i); el.classList.toggle('miss', L.missed.has(k)); });
-  $('sc-tag').textContent = prove ? `Prove it, ${L.i - steps + 1} of ${L.lesson.prove.length}` : s.t === 'show' ? 'Watch' : 'Your turn'; $('sc-tag').className = `sc-tag ${prove ? 'p' : s.t === 'show' ? 'w' : 'y'}`;
-  say(s.say); note(''); buttons();
+  $('sc-tag').textContent = prove ? `Prove it, ${L.i - steps + 1} of ${L.lesson.prove.length}` : s.t === 'idea' ? 'The idea' : s.t === 'show' || s.how === 'watch' ? 'Watch' : 'Your turn'; $('sc-tag').className = `sc-tag ${prove ? 'p' : ['show', 'idea'].includes(s.t) || s.how === 'watch' ? 'w' : 'y'}`;
+  say(s.say || ''); note(''); buttons(); more('');
+  root.querySelector('.sc-say').classList.toggle('short', s.t === 'idea');
+  if (s.t === 'idea') {
+    B3.leave(); $('sc-stage').innerHTML = `<div class="sc-idea">${[s.look, s.why, s.care].map((t, i) => `<div class="${i === 2 && !s.names ? 'c' : ''}"><b>${(s.names || ['Look for', 'Why it works', 'Watch out'])[i]}</b><p>${t}</p></div>`).join('')}</div>`;
+    buttons(['Show me', () => { if (!live()) return; L.i += 1; step(); }, 'primary']); if (L.i === 0) known(); return;
+  }
   let chess = load(s.fen), bad = 0; const flip = s.side === 'b', B = makeBoard($('sc-stage'), flip); B.set(chess);
   const next = () => { if (!live()) return; L.i += 1; if (L.i >= L.list.length) finish(); else step(); };
   const label = L.i + 1 === steps ? 'Now prove it' : L.i + 1 === L.list.length ? 'Finish' : 'Next';
@@ -155,7 +111,25 @@ function step() {
   const make = (m) => { const r = play(chess, m); B.slide(r); checkRed(); return r; };
   checkRed();
 
-  if (s.t === 'show') {
+  if (s.t === 'pz') {
+    const p = PATTERNS[L.lesson.key], who = flip ? 'Black' : 'White', end = [label, next, 'primary'];
+    if (s.how === 'watch') { say('Watch one first. He just made a mistake, and this is the answer.'); const go = () => watch({ B, pz: s.pz, live, note, buttons, done: () => { buttons(['Again', go], end); more(whyCard(s.pz)); } }); go(); return; }
+    say(s.how === 'help' && p ? `You are ${who}. ${p.look}` : `You are ${who}. He just moved. Find the best answer.`);
+    solve({ B, pz: s.pz, live, note, buttons, help: s.how === 'help', onMiss: miss, onDone: ({ clean }) => { note(clean ? 'Right.' : 'That is the one.', 'good'); buttons(end); more(whyCard(s.pz)); } });
+  } else if (s.t === 'plan') {
+    const order = [...s.options].sort((a, b) => mix(s.fen + a.m) - mix(s.fen + b.m)), KIND = { best: 'Best', also: 'Also works', risky: 'Risky' };
+    const choose = async (o) => {
+      B.input = null; B.select(null); buttons(); make(o.m); if (o.k === 'risky') miss();
+      note({ best: 'That is the best one.', also: 'That works too. There is one a little better.', risky: 'Careful. That one costs you.' }[o.k], o.k === 'risky' ? 'bad' : 'good');
+      more(`<div class="sc-plans">${['best', 'also', 'risky'].map((k) => s.options.find((x) => x.k === k)).map((x) => `<div class="${x.k}${x === o ? ' mine' : ''}"><i>${KIND[x.k]}</i><b>${x.text}</b><p>${x.why}</p></div>`).join('')}</div>`);
+      buttons([label, next, 'primary']); if (o.k === 'best') return;
+      await wait(1100); if (!live()) return; chess = load(s.fen); B.set(chess); B.clear('last'); checkRed(); hint(s.options.find((x) => x.k === 'best').m);
+    };
+    B.input = hand((m) => { const o = s.options.find((x) => x.m === uci(m)); if (o) choose(o); else { B.select(null); note('That is not one of the three. Which of them would you play?'); } });
+    buttons(...order.map((o) => [o.text, () => choose(o), 'pick wide']));
+  } else if (s.t === 'play') {
+    playOut();
+  } else if (s.t === 'show') {
     if (s.labels) B.labels(s.labels);
     const go = async () => {
       buttons(['Next', () => {}, 'primary wait']); chess = load(s.fen); B.set(chess); B.clear('last', 'no', 'check'); B.arrow(); checkRed(); await wait(s.moves.length ? 900 : 700);
@@ -214,7 +188,7 @@ function step() {
     const choose = async (i) => {
       const ok = i === s.right; if (!ok) miss(); buttons();
       for (const m of s.after || []) { make(m); await wait(800); if (!live()) return; }
-      right(ok ? s.ok : `Not quite. ${s.ok.replace(/^(No|Yes)\. /, '')}`); if (!ok) $('sc-note').className = 'bad';
+      right(ok ? s.ok : `Not quite. ${s.ok.replace(/^(No|Yes)\. /, '')}`); if (!ok) $('sc-note').className = 'sc-note bad';
     };
     buttons(...s.options.map((o, i) => [o, () => choose(i), 'pick']));
   } else if (s.t === 'win') {
@@ -229,6 +203,27 @@ function step() {
       if (n >= s.limit) { lost('Out of moves. Try a shorter way.'); return; } arm();
     }); };
     count(); arm();
+  }
+
+  // Play a position out against Stockfish: win it, or hold the draw.
+  function playOut() {
+    const me = chess.turn(), win = s.goal === 'win'; let n = 0, before = s.fen;
+    const val = (x) => (x.mate != null ? (x.mate > 0 ? 10000 : -10000) : x.cp), count = () => note(win ? `Move ${n + 1}. Win it in ${s.limit}.` : `Hold on. ${s.limit - n} moves to go.`);
+    const reset = () => { chess = load(s.fen); n = 0; B.set(chess); B.clear('last'); B.arrow(); checkRed(); count(); buttons(...skip()); arm(); };
+    const back = async () => { chess = load(before); B.set(chess); B.clear('last'); B.arrow(); checkRed(); count(); buttons(...skip()); arm(); if (bad >= 2) { const r = await engine.analyze(before, { movetime: 500 }).catch(() => null); if (live() && r?.best && chess.fen() === load(before).fen()) hint(r.best); } };
+    const slipped = async (m, text) => { miss(); B.input = null; note('Let me check that one.'); buttons(); const w = await whyNot(before, uci(m)); if (!live()) return; if (w.reply) make(w.reply); note(`${text} ${w.text}`, 'bad'); buttons(['Start over', reset], ['Take it back', back, 'primary']); };
+    const queen = () => chess.board().flat().some((p) => p && p.color === me && p.type === 'q');
+    const arm = () => { B.input = hand(async (m) => {
+      before = chess.fen(); B.input = null; B.select(null); B.arrow(); make(uci(m)); n += 1; note(''); buttons();
+      if (chess.isCheckmate()) { B.wrap.classList.add('won'); right(`Checkmate. ${s.ok}`); return; } if (chess.isDraw()) { if (win) slipped(m, 'That is a draw.'); else right(s.ok); return; }
+      let r; try { r = await engine.analyze(chess.fen(), { movetime: 320 }); } catch { right('The engine did not load, so this one is skipped.'); return; } if (!live()) return;
+      const v = -val(r.score); if (win && v < 120) { slipped(m, 'That lets the win go.'); return; } if (!win && v < -350) { slipped(m, 'That loses.'); return; }
+      if (win && v >= 900 && queen()) { right(`${s.ok} It took you ${n}.`); return; }
+      await wait(260); if (!live()) return; make(r.best); if (chess.isDraw()) { if (win) { miss(); note('That is a draw. Start again and go for the pawn.', 'bad'); buttons(['Start over', reset, 'primary']); } else right(s.ok); return; }
+      if (n >= s.limit) { if (win) { miss(); note('Too slow. Try a shorter way.', 'bad'); buttons(['Start over', reset, 'primary']); } else right(s.ok); return; }
+      count(); buttons(...skip()); arm();
+    }); };
+    if (!engine.supported) { right('This one needs the engine, and it cannot run here.'); return; } engine.ready().catch(() => {}); count(); arm();
   }
 
   // Moving any of your own pieces by the rules.
@@ -254,15 +249,20 @@ function pawnCan(chess, from, star) {
   let front = [[chess, from]]; for (let d = 0; d < 7 && front.length; d += 1) { const more = []; for (const [c, sq] of front) for (const m of legal(c, sq)) { if (m.to === star || m.promotion) return true; const k = load(c.fen()); k.move(m); more.push([again(k), m.to]); } front = more; } return false;
 }
 
+// The three choices in a fixed order that has nothing to do with which one is best.
+function mix(t) { let h = 11; for (const c of t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h % 997; }
+
 function finish() {
-  run += 1; const { lesson, missed } = L, pass = missed.size <= 1, at = ALL.indexOf(lesson), was = isDone(lesson.id);
+  run += 1; const { lesson, missed } = L, pass = missed.size <= 1, was = isDone(lesson.id);
   if (pass && !was) update((s) => { s.school.done.push(lesson.id); });
-  const next = ALL.slice(at + 1).find((l) => !isDone(l.id)) || ALL.find((l) => !isDone(l.id)), count = ALL.filter((l) => isDone(l.id)).length;
+  const ahead = PATH.slice(PATH.indexOf(lesson) + 1).find((x) => (x.plays ? !beaten(x) : !isDone(x.id))), next = ahead || nextUp(), count = ALL.filter((l) => isDone(l.id)).length;
   root.querySelector('.sc-lesson').innerHTML = `<div class="sc-end"><div class="sc-badge ${pass ? '' : 'no'}">${pass ? CHECK : `${lesson.prove.length - missed.size}/${lesson.prove.length}`}</div>
-    <h2>${pass ? lesson.name : 'Almost'}</h2><p>${pass ? `Done. That is ${count} of ${ALL.length}.` : 'You need one more right on the first try.'}</p><div id="sc-btns"></div></div>`;
+    <h2>${pass ? lesson.name : 'Almost'}</h2><p>${pass ? `Done. That is ${count} of ${ALL.length}.` : 'You need one more right on the first try.'}</p><div id="sc-btns" class="sc-btns"></div></div>`;
+  const drill = lesson.key && PATTERNS[lesson.key] && window.openDrill ? [[`More: ${PATTERNS[lesson.key].name}`, () => { renderHome(); window.openDrill(lesson.key); }]] : [];
   const all = ['All lessons', () => { renderHome(); window.scrollTo(0, 0); }];
   if (!pass) buttons(['Test again', () => openLesson(lesson.id, lesson.steps.length), 'primary'], ['Do the lesson again', () => openLesson(lesson.id)], all);
-  else if (next) buttons([`Next: ${next.name}`, () => openLesson(next.id), 'primary'], all);
+  else if (next?.plays) buttons([`Beat ${next.name}`, () => { renderHome(); window.playRival?.(next.id); }, 'primary'], all);
+  else if (next) buttons([`Next: ${next.name}`, () => openLesson(next.id), 'primary'], ...drill, all);
   else buttons(['Play a game', () => { renderHome(); window.showPlay?.(); }, 'primary'], all);
 }
 document.addEventListener('keydown', (e) => {

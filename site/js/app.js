@@ -3,7 +3,7 @@
 // (engine.js). The "why" coach: why.js explains moves, tips.js picks tip
 // cards. Everything runs in the browser; no accounts, no API keys.
 import { Chess } from '../vendor/chess.js';
-import { update, ensure } from './store.js';
+import { getStore, update, ensure } from './store.js';
 import { matchOpening } from './openings.js';
 import { engine } from './engine.js';
 import { explainMove, gradeMove, isFlagged, flip as flipScore, showLine, netText, GRADE_LABEL, GRADE_MARK } from './why.js';
@@ -12,6 +12,9 @@ import { startTip, repeatTip, recordMistake, findLesson } from './tips.js';
 import * as B3 from './board3d.js';
 import { face, icon, NAME } from './pieces.js';
 import { look, glide, dragging } from './flat.js';
+import { ENGINE_FROM, HIGH, clamp, pickMove, playedLike, newRating, hisTurn, threat, chance, TAG_PATTERN } from './guided.js';
+import { PATTERNS } from './patterns.js';
+import { RIVALS, byId as rivalById, bookMove, liking, lineup } from './rivals.js';
 
 // U+FE0E keeps the pawn a text glyph: some phones otherwise draw it as an emoji.
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -22,7 +25,10 @@ const DIFFICULTY = [
   { label: 'Medium', skill: 5, movetime: 450 },
   { label: 'Hard', skill: 9, movetime: 700 },
   { label: 'Very hard', skill: 16, movetime: 1000 },
+  { label: 'My level', mine: true },
 ];
+const MY_LEVEL = DIFFICULTY.length - 1;
+const CUE_SEARCH = { movetime: 350, multipv: 1 };
 // The coach's time budget, so an explanation shows in about a second on a
 // phone. The player's own position is searched while he thinks (three lines,
 // for the better move); the position after his move gets one quick line.
@@ -39,14 +45,18 @@ const PRACTICE = {
 };
 const START_FEN = new Chess().fen();
 
-ensure({ puzzles: [] });
+ensure({ puzzles: [], guided: { rating: 900, games: 0, last: [] } });
 const toCp = (s) => (!s ? 0 : s.mate != null ? (s.mate > 0 ? 100000 - s.mate : -100000 - s.mate) : s.cp);
 
+function hasWorker() { return engine.supported; }
 const game = new Chess();
+const isOver = () => game.isGameOver() || !!gameEnd;
+const guided = () => mode === 'computer' && !!DIFFICULTY[diffIndex].mine && !practiceMode;
+const myRating = () => getStore().guided.rating;
 let orientation = 'white';
 let mode = 'computer';
 let playerColor = 'w';
-let diffIndex = 1;
+let diffIndex = MY_LEVEL;
 let selected = null;
 let legal = [];
 let thinking = false;
@@ -57,7 +67,17 @@ let engineReqId = 0;
 let evalReqId = 0;
 let reviewMarks = {};
 let reviewItems = [];
-let coachMode = false;
+let coachMode = hasWorker();
+let gameEnd = null; // 'time' or 'resign' when the game stopped before the board says so
+let clockMin = 0; // minutes on your clock, 0 = no clock
+let clockLeft = 0; // tenths of a second
+let myMoves = []; // guided: what the coach thought of each of your moves
+let tookBack = 0;
+let report = null; // guided: what this game says, once it is over
+let rival = null; // the player he picked to beat
+let style = null; // how the opponent plays this game: the rival, or someone he has to recognize
+let quiz = null; // 'who is this?': { r, names, pick }
+let cue = null; // what he threatens, and whether you have a strong move
 let cctOn = false;
 let practiceMode = false;
 let practiceLabel = '';
@@ -83,6 +103,12 @@ const statusEl = document.getElementById('status');
 const openingEl = document.getElementById('opening');
 const cctEl = document.getElementById('cct');
 const whyEl = document.getElementById('why');
+const cueEl = document.getElementById('cue');
+const rivalEl = document.getElementById('rival');
+const clockEl = document.getElementById('clock');
+const selClock = document.getElementById('sel-clock');
+const fieldRating = document.getElementById('field-rating');
+const ratingEl = document.getElementById('my-rating');
 const tipEl = document.getElementById('tipcard');
 const thinkingEl = document.getElementById('thinking');
 const thinkingTextEl = document.getElementById('thinking-text');
@@ -232,7 +258,8 @@ function render() {
 
 function renderStatus() {
   let text;
-  if (game.isCheckmate()) text = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
+  if (gameEnd) text = gameEnd === 'time' ? 'Out of time.' : 'You gave up this one.';
+  else if (game.isCheckmate()) text = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
   else if (game.isStalemate()) text = 'Stalemate. It is a draw.';
   else if (game.isThreefoldRepetition()) text = 'Draw by repetition';
   else if (game.isDrawByFiftyMoves()) text = 'Draw by the 50-move rule';
@@ -246,7 +273,7 @@ function renderStatus() {
   statusEl.textContent = text;
   thinkingEl.classList.toggle('hidden', !thinking);
   if (thinkingTextEl) thinkingTextEl.textContent = engine.isReady() ? 'Computer is thinking…' : 'Loading the engine…';
-  const showCct = cctOn && !game.isGameOver() && (mode === 'passplay' || game.turn() === playerColor);
+  const showCct = cctOn && !isOver() && (mode === 'passplay' || game.turn() === playerColor);
   if (cctEl) cctEl.classList.toggle('hidden', !showCct);
 }
 
@@ -313,27 +340,118 @@ function renderMaterial() {
 const gameoverCardEl = document.getElementById('gameover-card');
 const goEl = UI_NEW && gameoverCardEl ? gameoverCardEl : gameoverEl;
 function renderGameOver() {
-  if (!game.isGameOver() || preview) {
+  if (isOver()) finishGuided();
+  if (!isOver() || preview) {
     goEl.classList.add('hidden');
     goEl.innerHTML = '';
     return;
   }
   let title;
-  if (game.isCheckmate()) title = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
+  if (gameEnd) title = gameEnd === 'time' ? 'Out of time. He wins.' : 'You gave up this one.';
+  else if (game.isCheckmate()) title = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
   else if (game.isStalemate()) title = 'Stalemate. It is a draw.';
   else title = 'Game over. It is a draw.';
   goEl.innerHTML = `
     <div class="go-card">
       <div class="go-title">${title}</div>
+      ${reportHtml()}
       <button id="go-analyze">Review my game</button>
       <button id="go-review" class="primary">Copy for Claude</button>
       <button id="go-new">New game</button>
     </div>`;
   goEl.classList.remove('hidden');
+  goEl.querySelector('[data-turn]')?.addEventListener('click', (e) => { const t = report.turn; showMe({ fen: t.fen, played: t.exp.lines.played, better: t.exp.lines.better, which: 'played', back: e.target }); });
+  goEl.querySelector('[data-next-rival]')?.addEventListener('click', (e) => window.playRival(e.target.dataset.nextRival));
+  goEl.querySelector('[data-drill]')?.addEventListener('click', (e) => window.openDrill?.(e.target.dataset.drill));
   document.getElementById('go-analyze').addEventListener('click', () => { goEl.classList.add('hidden'); analyzeGame(); });
   document.getElementById('go-review').addEventListener('click', copyForReview);
   document.getElementById('go-new').addEventListener('click', newGame);
 }
+
+// ---------- guided games: the report at the end ----------
+// Runs once for each game: the rough rating of this game, the turning point, what to drill, and your new rating.
+function finishGuided() {
+  if (!guided() || report || (!rival && myMoves.length < 5)) return;
+  // His own last move is still with the coach: wait for its grade.
+  if (!gameEnd && coachMode && game.turn() !== playerColor && myMoves[myMoves.length - 1]?.ply !== game.history().length - 1) return;
+  const won = game.isCheckmate() && game.turn() !== playerColor, result = gameEnd ? 0 : game.isCheckmate() ? (won ? 1 : 0) : 0.5, was = myRating(), like = playedLike(myMoves.map((m) => m.loss));
+  let now = was; update((st) => { const g = st.guided; now = g.rating = newRating(was, rival ? rival.rating : was, result, { games: g.games, helped: tookBack > 1 }); g.games += 1; g.last = [...(g.last || []), { like: like?.rating || null, result, at: Date.now() }].slice(-20); });
+  const clear = !!rival && result === 1 && tookBack <= 2; if (clear) update((st) => { (st.guided.beat ||= {})[rival.id] = (st.guided.beat[rival.id] || 0) + 1; });
+  const bad = myMoves.filter((m) => m.loss >= 120), turn = [...bad].sort((a, b) => b.loss - a.loss)[0] || null, tags = {}; for (const m of bad) { const t = TAG_PATTERN[m.exp.tag]; if (t) tags[t] = (tags[t] || 0) + 1; }
+  report = { won: result === 1, clear, took: tookBack, was, now, like, turn, good: myMoves.filter((m) => m.exp.grade === 'best' || m.exp.grade === 'good').length, n: myMoves.length, drill: Object.keys(tags).sort((a, b) => tags[b] - tags[a])[0] || null, times: Object.values(tags).sort((a, b) => b - a)[0] || 0 };
+  showRating();
+}
+function reportHtml() {
+  if (!report) return ''; const { was, now, like, turn, good, n, drill, times } = report, num = (x) => x.toLocaleString('en-US');
+  let foe = ''; if (rival) { const beat = getStore().guided.beat || {}, tier = RIVALS.filter((x) => x.tier === rival.tier), left = tier.filter((x) => !beat[x.id]), next = left[0] || RIVALS.find((x) => !beat[x.id]);
+    foe = report.clear ? `<p><b>You beat ${rival.name}.</b> ${left.length ? `${3 - left.length} of 3 at this level.` : 'That is the whole level.'} ${next ? `<button class="linkish" data-next-rival="${next.id}">Next: ${next.name}</button>` : ''}</p>`
+      : report.won ? `<p><b>You won, but you took back ${report.took} moves.</b> Win it with two or fewer and it counts.</p>` : `<p><b>${rival.name} is still standing.</b> ${esc(rival.beat)}</p>`; }
+  else if (style) foe = `<p><b>He played like ${style.name}.</b> ${esc(style.beat)}</p>`;
+  if (n < 5) return `<div class="go-report">${foe}<p class="go-new-rating">Your level here: ${num(was)} to <b>${num(now)}</b>.</p></div>`;
+  return `<div class="go-report">${foe}
+    <p>${like ? `You played this one like about <b>${num(like.rating)}</b>. That is an estimate from ${n} moves.` : 'Too short to say how well you played.'}</p>
+    <p>${good} of your ${n} moves were good or best.${tookBack ? ` You took back ${tookBack}.` : ''}</p>
+    ${turn ? `<p><b>The turning point: move ${turn.no}, ${esc(turn.exp.san)}.</b> ${esc(turn.exp.headline)} <button class="linkish" data-turn>Show me</button></p>` : '<p><b>No big mistakes.</b></p>'}
+    ${drill ? `<p><b>Work on: ${PATTERNS[drill].name.toLowerCase()}.</b> ${times > 1 ? `It cost you ${times} times in this game.` : PATTERNS[drill].look} <button class="linkish" data-drill="${drill}">Drill it</button></p>` : ''}
+    <p class="go-new-rating">Your level here: ${num(was)} to <b>${num(now)}</b>. ${rival ? '' : 'The next opponent plays at that level.'}</p></div>`;
+}
+
+// ---------- guided games: what to look at before you move ----------
+function renderCue() {
+  const show = cue && !preview && !isOver() && game.turn() === playerColor && !(whyState && whyState.nudge);
+  cueEl.classList.toggle('hidden', !show); if (!show) { cueEl.innerHTML = ''; return; }
+  cueEl.innerHTML = `${cue.threat ? `<div class="cue bad"><p><b>What does he want?</b> ${cue.open.threat ? esc(cue.threat.text) : 'His last move made a threat. Find it.'}</p>${cue.open.threat ? '' : '<button data-cue="threat">Tell me</button>'}</div>` : ''}
+    ${cue.chance ? `<div class="cue good"><p><b>You have a strong move here.</b> ${cue.open.chance ? esc(cue.chance.text) : 'Look at checks, captures, and threats.'}</p>${cue.open.chance ? '' : '<button data-cue="chance">What kind?</button>'}</div>` : ''}`;
+}
+cueEl.addEventListener('click', (e) => { const k = e.target.closest('[data-cue]')?.dataset.cue; if (!k || !cue) return; cue.open[k] = true; if (k === 'threat') { boardArrows = [{ from: cue.threat.from, to: cue.threat.to, kind: 'bad' }]; render(); } renderCue(); });
+async function findCue() {
+  cue = null; renderCue(); if (!guided() || !coachMode || isOver() || game.turn() !== playerColor) return;
+  const fen = game.fen(), id = engineReqId, his = hisTurn(fen); let mine, t = null;
+  try { mine = await analyzeCached(fen, COACH_PRE); if (his && fen === game.fen()) t = await engine.analyze(his, CUE_SEARCH); } catch (_) { return; }
+  if (fen !== game.fen() || id !== engineReqId) return; let a = null, b = null;
+  try { a = t && threat(his, t.lines[0], mine.score); b = chance(fen, mine.lines); } catch (_) {}
+  if (a || b) { cue = { threat: a, chance: b, open: {} }; renderCue(); }
+}
+
+// ---------- your clock ----------
+// It runs only while you are thinking. It stops while the coach talks and while he moves.
+function renderClock() { clockEl.classList.toggle('hidden', !clockMin || mode !== 'computer'); if (!clockMin) return; const t = Math.ceil(clockLeft / 10); clockEl.innerHTML = `<span>Your time</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b>`; clockEl.classList.toggle('low', t <= 60); }
+setInterval(() => {
+  if (!clockMin || mode !== 'computer' || isOver() || thinking || analyzing || coaching || preview || (whyState && whyState.nudge) || game.turn() !== playerColor || game.history().length < 1 || document.hidden || document.getElementById('play-view').classList.contains('hidden')) return;
+  clockLeft -= 1; if (clockLeft % 10 === 0 || clockLeft <= 0) renderClock(); if (clockLeft <= 0) { gameEnd = 'time'; clearSelection(); boardArrows = []; cue = null; renderCue(); render(); }
+}, 100);
+
+function showRating() { if (ratingEl) ratingEl.textContent = myRating().toLocaleString('en-US'); }
+// The computer's move at your level.
+async function levelMove(fen) {
+  const rating = rival ? rival.rating : myRating(), who = style, like = who ? (m, c) => liking(who.like, m, c) : undefined, pause = new Promise((ok) => { setTimeout(ok, 450); });
+  const r = await engine.analyze(fen, { movetime: 300, multipv: 5 }), book = who && bookMove(who, game);
+  // His own opening, unless it would throw the game away.
+  if (book) { const c = new Chess(fen); c.move({ from: book.slice(0, 2), to: book.slice(2, 4), promotion: 'q' }); if (c.isCheckmate()) return book; if (!c.isGameOver()) { const a = await engine.analyze(c.fen(), { movetime: 200, multipv: 1 }); if (toCp(r.score) + toCp(a.score) <= (rating < 1300 ? 170 : 90)) { await pause; return book; } } }
+  // From here up Stockfish plays at the rating, and half the time he takes the move he enjoys if it is about as good.
+  if (rating >= ENGINE_FROM) { const near = r.lines.filter((l) => toCp(r.lines[0].score) - toCp(l.score) <= 35); if (like && near.length > 1 && Math.random() < 0.5) return pickMove(fen, near, HIGH, () => 0.5 + Math.random() / 2, like) || r.best; return engine.bestMove(fen, { elo: rating, movetime: 400 }); }
+  await pause; return pickMove(fen, r.lines, rating, Math.random, like) || r.best;
+}
+
+// ---------- who you are playing ----------
+// A player he picked shows how he plays. Any other guided game has someone he has to recognize.
+function pickStyle() { style = null; quiz = null; if (!guided()) return; if (rival) { style = rival; return; } const near = RIVALS.filter((x) => x.plays === engineColor()).sort((a, b) => Math.abs(a.rating - myRating()) - Math.abs(b.rating - myRating())).slice(0, 4); style = near[Math.floor(Math.random() * near.length)] || null; }
+function renderRival() {
+  const n = game.history().length; let html = '';
+  if (guided() && rival && !isOver()) html = `<details class="foe"${n < 7 ? ' open' : ''}><summary><b>${rival.name}</b><i>${rival.rating.toLocaleString('en-US')}</i></summary><p><b>How he plays.</b> ${esc(rival.how)}</p><p><b>How to beat it.</b> ${esc(rival.beat)}</p><button class="linkish" data-leave>Play someone else</button></details>`;
+  else if (guided() && quiz && !isOver()) html = quiz.pick ? `<div class="foe"><p><b>${quiz.pick === quiz.r.id ? 'Yes.' : 'No.'} He plays like ${quiz.r.name}.</b> ${esc(quiz.r.spot)}</p><p><b>How to beat it.</b> ${esc(quiz.r.beat)}</p><button data-quiz="close">Got it</button></div>` : `<div class="foe"><p><b>What kind of player is this?</b> Look at what he did with his first moves.</p><div class="foe-pick">${quiz.names.map((x) => `<button data-quiz="${x.id}">${KIND[x.like]}</button>`).join('')}</div></div>`;
+  if (rivalEl.dataset.now !== html) { rivalEl.dataset.now = html; rivalEl.innerHTML = html; } rivalEl.classList.toggle('hidden', !html || !!preview);
+}
+const KIND = { queen: 'Early queen', grab: 'Takes everything', f7: 'Rushes f7', trade: 'Trades everything', attack: 'Gives pawns to attack', steady: 'Slow and solid', pin: 'Pins and piles up', counter: 'Hits the center from the side', storm: 'Pawns at your king' };
+rivalEl.addEventListener('click', (e) => { if (e.target.closest('[data-leave]')) { rival = null; applyFreshGame(); return; } const k = e.target.closest('[data-quiz]')?.dataset.quiz; if (!k) return; if (k === 'close') quiz = { ...quiz, off: true }; else quiz.pick = k; if (quiz.off) { quiz = null; asked = true; } renderRival(); });
+let asked = false;
+// After his fifth move, if he really did play his opening.
+function maybeAsk() { if (!guided() || rival || !style || quiz || asked || game.history().length < 9 || game.history().length > 14) return; const his = game.history({ verbose: true }).filter((m) => m.color === engineColor()).map((m) => m.from + m.to); if (his.filter((u) => style.book.includes(u)).length < 3) return; quiz = { r: style, names: lineup(style), pick: null }; }
+window.playRival = (id) => {
+  const r = rivalById(id); if (!r) return; if (!hasEngine) { showTab('play'); return; }
+  if (myMoves.length >= 8 && !isOver() && !window.confirm(`Leave the game you are in and play ${r.name}?`)) { showTab('play'); return; }
+  rival = r; mode = 'computer'; selMode.value = mode; diffIndex = MY_LEVEL; selDiff.value = String(MY_LEVEL); playerColor = r.plays === 'w' ? 'b' : 'w'; selSide.value = playerColor; coachMode = true; if (chkCoach) chkCoach.checked = true; updateSetupVisibility(); showTab('play'); window.scrollTo(0, 0); applyFreshGame();
+};
 
 // ---------- eval bar ----------
 function whiteScore(score, turn) {
@@ -365,7 +483,7 @@ async function updateEval() {
   if (!hasEngine) return;
   // New request id first: it also discards any evaluation still running for an earlier position.
   const id = ++evalReqId;
-  if (game.isGameOver()) {
+  if (isOver()) {
     if (game.isCheckmate()) {
       // The side to move is mated. (A "mate in 0" score is neither side's, so say it directly.)
       const whiteWon = game.turn() === 'b';
@@ -444,9 +562,22 @@ function lessonHtml(exp) {
   const cat = exp.info ? `<span class="why-cat">Mistake type: ${esc(exp.info.category)}</span>` : '';
   return `<div class="why-lesson">${cat}${link}</div>`;
 }
+// "What else": the other good moves in that position, each with its reason.
+function others(fen, played, lines) {
+  if (!lines || lines.length < 2) return null; const top = toCp(lines[0].score), list = [];
+  for (const l of lines.slice(1)) { if (l.pv[0] === played || top - toCp(l.score) > 60) continue; try { const e = explainMove({ fen, move: l.pv[0], pre: [l], post: { pv: l.pv.slice(1), score: flipScore(l.score) } }); list.push({ san: e.san, text: [e.headline, e.why[0]].filter(Boolean).join(' ') }); } catch (_) {} }
+  return { list: list.slice(0, 2), only: top - toCp(lines[1].score) > 150 };
+}
+function elseHtml(st) {
+  if (!st.others || st.nudge) return ''; const { list, only } = st.others;
+  if (list.length) return `<div class="why-else"><b>What else works</b>${list.map((o) => `<p><span class="better-move">${esc(o.san)}.</span> ${esc(o.text)}</p>`).join('')}</div>`;
+  return only ? '<div class="why-else"><b>What else works</b><p>Nothing close. There was only one good move here.</p></div>' : '';
+}
 const hasLines = (exp) => (exp.lines.played && exp.lines.played.length) || (exp.lines.better && exp.lines.better.length > 1);
 
 function renderWhy() {
+  renderCue();
+  renderRival();
   if (preview) return renderStepper();
   const st = whyState;
   if (!st) {
@@ -466,7 +597,7 @@ function renderWhy() {
   if (hasLines(exp)) actions.push('<button data-act="showme">Show me</button>');
   if (st.nudge) actions.push('<button data-act="takeback" class="primary">Take it back</button>', '<button data-act="keep">Keep playing</button>');
   const note = st.tookBack ? '<p class="why-note">Move taken back. The green arrow shows the better move, or find your own.</p>' : '';
-  const body = `<div class="why-body">${whyHtml(exp)}${betterHtml(exp)}${lessonHtml(exp)}${note}</div>`;
+  const body = `<div class="why-body">${whyHtml(exp)}${betterHtml(exp)}${elseHtml(st)}${lessonHtml(exp)}${note}</div>`;
   const acts = actions.length ? `<div class="why-actions">${actions.join('')}</div>` : '';
   // While the computer waits for a decision, the buttons come first so they
   // stay on screen under the board, even on a small phone.
@@ -576,7 +707,7 @@ function renderStepper() {
 
 // ---------- tip card ----------
 function showTip(card) {
-  tipState = card ? { card, moves: 0 } : null;
+  tipState = card && !(card.kind === 'level' && guided()) ? { card, moves: 0 } : null;
   renderTip();
 }
 function renderTip() {
@@ -611,7 +742,7 @@ function noteMistake(tag, gid, ply) {
 // ---------- hint ----------
 async function hint() {
   if (!hasEngine) return flashHint('Engine unavailable.');
-  if (thinking || analyzing || coaching || preview || game.isGameOver()) return;
+  if (thinking || analyzing || coaching || preview || isOver()) return;
   if (mode === 'computer' && game.turn() !== playerColor) return;
   if (whyState && whyState.nudge) return;
   const fen = game.fen();
@@ -633,7 +764,7 @@ function explainHint() {
   try {
     st.exp = explainMove({ fen: st.fen, move: top.pv[0], pre: st.lines, post: { pv: top.pv.slice(1), score: flipScore(top.score) }, hint: true });
   } catch (_) {
-    st.exp = { headline: "This is the engine's top choice.", why: [], lesson: null, info: null };
+    st.exp = { headline: 'This is the strongest move here.', why: [], lesson: null, info: null };
   }
   renderWhy();
 }
@@ -656,7 +787,7 @@ function selectSquare(square) {
 function onSquareClick(square) {
   if (!promotionEl.classList.contains('hidden')) return;
   if (preview || (whyState && whyState.nudge)) return;
-  if (thinking || analyzing || coaching || game.isGameOver()) return;
+  if (thinking || analyzing || coaching || isOver()) return;
   if (selected) {
     const mv = legal.find((m) => m.to === square);
     if (mv) return playMove(mv);
@@ -669,7 +800,7 @@ function onSquareClick(square) {
 }
 
 // Can he lift this piece right now?
-const canLift = (sq) => promotionEl.classList.contains('hidden') && !preview && !(whyState && whyState.nudge) && !thinking && !analyzing && !coaching && !game.isGameOver() && canSelect(sq);
+const canLift = (sq) => promotionEl.classList.contains('hidden') && !preview && !(whyState && whyState.nudge) && !thinking && !analyzing && !coaching && !isOver() && canSelect(sq);
 
 function playMove(mv) {
   if (mv.isPromotion()) {
@@ -716,7 +847,7 @@ async function coachMove(preFen, mv) {
   let post = null;
   try {
     pre = await analyzeCached(preFen, COACH_PRE);
-    if (!game.isGameOver()) post = await analyzeCached(postFen, COACH_POST);
+    if (!isOver()) post = await analyzeCached(postFen, COACH_POST);
   } catch (_) {
     if (reqId === engineReqId) { coaching = false; setWhy(null); maybeEngineMove(); }
     return;
@@ -729,8 +860,10 @@ async function coachMove(preFen, mv) {
   } catch (_) {}
   if (!exp) { setWhy(null); return maybeEngineMove(); }
   if (isFlagged(exp.grade) && exp.tag) noteMistake(exp.tag, gid, ply);
-  const nudge = !game.isGameOver() && exp.loss >= NUDGE_LOSS && (exp.grade === 'mistake' || exp.grade === 'blunder' || (isFlagged(exp.grade) && !!exp.tag));
-  setWhy({ kind: 'coach', exp, fen: preFen, nudge });
+  const nudge = !isOver() && exp.loss >= NUDGE_LOSS && (exp.grade === 'mistake' || exp.grade === 'blunder' || (isFlagged(exp.grade) && !!exp.tag));
+  myMoves = myMoves.filter((m) => m.ply < ply); myMoves.push({ ply, no: Math.floor(ply / 2) + 1, loss: exp.loss || 0, exp, fen: preFen });
+  setWhy({ kind: 'coach', exp, fen: preFen, nudge, others: others(preFen, uciOf(mv), pre.lines) });
+  if (isOver()) renderGameOver();
   if (nudge) {
     // Show how the computer would punish it, and wait for the player's choice.
     const reply = exp.lines.played[1];
@@ -745,7 +878,7 @@ function takeBack() {
   if (!whyState || !whyState.nudge) return;
   endShowMe(false);
   engineReqId++;
-  game.undo();
+  game.undo(); tookBack += 1; myMoves = myMoves.filter((m) => m.ply < game.history().length);
   clearSelection();
   const exp = whyState.exp;
   whyState = { ...whyState, nudge: false, tookBack: true };
@@ -765,7 +898,8 @@ function keepPlaying() {
 }
 
 async function maybeEngineMove() {
-  if (mode !== 'computer' || game.isGameOver() || game.turn() !== engineColor()) return;
+  cue = null; renderCue();
+  if (mode !== 'computer' || isOver() || game.turn() !== engineColor()) return;
   if (!hasEngine) return flashHint('The engine is not available. Switch to Pass & play.');
   thinking = true;
   const reqId = ++engineReqId;
@@ -776,7 +910,7 @@ async function maybeEngineMove() {
   const d = DIFFICULTY[diffIndex];
   let uci;
   try {
-    uci = await engine.bestMove(game.fen(), { skill: d.skill, movetime: d.movetime });
+    uci = d.mine ? await levelMove(game.fen()) : await engine.bestMove(game.fen(), { skill: d.skill, movetime: d.movetime });
   } catch (_) {
     if (reqId === engineReqId) { thinking = false; flashHint('Engine error.'); renderStatus(); }
     return;
@@ -791,6 +925,9 @@ async function maybeEngineMove() {
   boardArrows = [];
   render();
   updateEval();
+  maybeAsk();
+  renderRival();
+  findCue();
 }
 
 function askPromotion(color, cb) {
@@ -989,6 +1126,7 @@ function resetCoach() {
   renderWhy();
 }
 
+function freshGuided() { gameEnd = null; report = null; myMoves = []; tookBack = 0; cue = null; asked = false; clockLeft = clockMin * 600; renderClock(); renderCue(); pickStyle(); renderRival(); }
 async function applyFreshGame() {
   engineReqId++;
   thinking = false;
@@ -996,6 +1134,7 @@ async function applyFreshGame() {
   coaching = false;
   practiceMode = false;
   practiceLabel = '';
+  freshGuided();
   if (selPractice) selPractice.value = '';
   game.reset();
   gameId = newGameId();
@@ -1012,7 +1151,10 @@ async function applyFreshGame() {
 }
 
 function newGame() {
-  if (game.history().length > 0 && !game.isGameOver()) {
+  // A guided game he walks away from is a game he gave up, and it still has something to teach.
+  if (guided() && myMoves.length >= 8 && !isOver() && window.confirm('Give this one up and see your report? It counts as a loss. Cancel keeps you playing.')) { engineReqId++; thinking = false; coaching = false; gameEnd = 'resign'; clearSelection(); boardArrows = []; setWhy(null); cue = null; renderCue(); render(); goEl.scrollIntoView({ block: 'center' }); return; }
+  if (guided() && myMoves.length >= 8 && !isOver()) return;
+  if (game.history().length > 0 && !isOver()) {
     if (!window.confirm('Start a new game? The current game will be cleared.')) return;
   }
   applyFreshGame();
@@ -1028,8 +1170,10 @@ function loadPractice(v) {
   mode = 'computer';
   selMode.value = 'computer';
   try { game.load(p.fen); } catch (_) { return; }
+  freshGuided();
   gameId = newGameId();
   practiceMode = true;
+  rival = null; style = null; renderRival();
   practiceLabel = p.label;
   playerColor = game.turn();
   selSide.value = playerColor;
@@ -1047,12 +1191,14 @@ function loadPractice(v) {
 
 function undo() {
   if (whyState && whyState.nudge) return takeBack();
-  if (thinking || analyzing || coaching || preview || game.history().length === 0) return;
+  if (thinking || analyzing || coaching || preview || game.history().length === 0 || report) return;
   engineReqId++;
+  tookBack += 1; cue = null; renderCue();
   clearReview();
   if (mode === 'computer') {
     game.undo();
     if (game.history().length > 0 && game.turn() !== playerColor) game.undo();
+    myMoves = myMoves.filter((m) => m.ply < game.history().length);
   } else {
     game.undo();
   }
@@ -1071,13 +1217,14 @@ function flip() {
 // ---------- export ----------
 function pad(n) { return String(n).padStart(2, '0'); }
 function resultString() {
+  if (gameEnd) return playerColor === 'w' ? '0-1' : '1-0';
   if (game.isCheckmate()) return game.turn() === 'w' ? '0-1' : '1-0';
-  if (game.isGameOver()) return '1/2-1/2';
+  if (isOver()) return '1/2-1/2';
   return '*';
 }
 function setPgnHeaders() {
   const d = new Date();
-  const sf = `Stockfish (${DIFFICULTY[diffIndex].label})`;
+  const sf = DIFFICULTY[diffIndex].mine ? rival ? `${rival.name} (${rival.rating})` : `Chess Trainer (level ${myRating()})` : `Stockfish (${DIFFICULTY[diffIndex].label})`;
   const white = mode === 'computer' ? (playerColor === 'w' ? 'Player' : sf) : 'Player';
   const black = mode === 'computer' ? (playerColor === 'b' ? 'Player' : sf) : 'Player';
   game.setHeader('Event', 'Chess Trainer');
@@ -1224,12 +1371,14 @@ function updateSetupVisibility() {
   const computer = mode === 'computer';
   fieldSide.style.display = computer ? '' : 'none';
   fieldDiff.style.display = computer ? '' : 'none';
+  document.getElementById('field-clock').style.display = computer ? '' : 'none';
+  fieldRating.style.display = computer && DIFFICULTY[diffIndex].mine ? '' : 'none'; showRating(); renderClock();
 }
 
 selMode.addEventListener('change', () => {
   const v = selMode.value;
   if (v === mode) return;
-  if (game.history().length > 0 && !game.isGameOver() && !window.confirm('Change opponent and start a new game?')) {
+  if (game.history().length > 0 && !isOver() && !window.confirm('Change opponent and start a new game?')) {
     selMode.value = mode;
     return;
   }
@@ -1240,7 +1389,8 @@ selMode.addEventListener('change', () => {
 selSide.addEventListener('change', () => {
   const v = selSide.value;
   if (v === playerColor) return;
-  if (game.history().length > 0 && !game.isGameOver() && !window.confirm('Switch sides and start a new game?')) {
+  rival = null;
+  if (game.history().length > 0 && !isOver() && !window.confirm('Switch sides and start a new game?')) {
     selSide.value = playerColor;
     return;
   }
@@ -1249,13 +1399,18 @@ selSide.addEventListener('change', () => {
 });
 selDiff.addEventListener('change', () => {
   diffIndex = Number(selDiff.value);
-  flashHint('Difficulty: ' + DIFFICULTY[diffIndex].label);
+  if (!DIFFICULTY[diffIndex].mine) rival = null;
+  pickStyle(); renderRival();
+  updateSetupVisibility(); if (guided()) findCue(); else { cue = null; renderCue(); }
+  flashHint(DIFFICULTY[diffIndex].mine ? `He plays at your level, ${myRating().toLocaleString('en-US')}.` : 'Difficulty: ' + DIFFICULTY[diffIndex].label);
 });
+selClock.addEventListener('change', () => { clockMin = Number(selClock.value) || 0; clockLeft = clockMin * 600; renderClock(); flashHint(clockMin ? `${clockMin} minutes. It runs only while you think.` : 'No clock.'); });
+fieldRating.addEventListener('click', (e) => { const by = Number(e.target.closest('[data-by]')?.dataset.by); if (!by) return; update((st) => { st.guided.rating = clamp(st.guided.rating + by); }); showRating(); });
 if (selPractice) {
   selPractice.addEventListener('change', () => {
     const v = selPractice.value;
     if (!v) { applyFreshGame(); return; }
-    if (game.history().length > 0 && !game.isGameOver() && !window.confirm('Load this practice position? The current game will be cleared.')) {
+    if (game.history().length > 0 && !isOver() && !window.confirm('Load this practice position? The current game will be cleared.')) {
       selPractice.value = practiceMode ? v : '';
       return;
     }
@@ -1267,7 +1422,7 @@ if (chkCoach) {
     coachMode = chkCoach.checked;
     if (!coachMode && whyState && whyState.nudge) keepPlaying();
     // Start the coach's look at the current position right away.
-    if (coachMode) updateEval();
+    if (coachMode) { updateEval(); findCue(); } else { cue = null; renderCue(); }
   });
 }
 if (chkCct) chkCct.addEventListener('change', () => { cctOn = chkCct.checked; renderStatus(); });
@@ -1281,7 +1436,7 @@ function saveSettings() {
   try {
     let old = null;
     try { old = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (_) {}
-    const next = mergeSettings(old, { practice: practiceMode, hasEngine, mode, side: playerColor, coach: coachMode, diff: diffIndex, cct: cctOn });
+    const next = mergeSettings(old, { practice: practiceMode, hasEngine, mode, side: playerColor, coach: coachMode, diff: diffIndex, cct: cctOn, clock: clockMin, v: 4 });
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   } catch (_) {}
 }
@@ -1291,16 +1446,20 @@ function restoreSettings() {
   if (!s || typeof s !== 'object') return;
   if (s.mode === 'passplay' || (s.mode === 'computer' && hasEngine)) mode = s.mode;
   if (s.side === 'w' || s.side === 'b') playerColor = s.side;
-  if (Number.isInteger(s.diff) && DIFFICULTY[s.diff]) diffIndex = s.diff;
-  if (hasEngine && typeof s.coach === 'boolean') coachMode = s.coach;
+  // Settings from before guided games: start once at My level with the coach on.
+  if (s.v >= 4 && Number.isInteger(s.diff) && DIFFICULTY[s.diff]) diffIndex = s.diff;
+  if (s.v >= 4 && hasEngine && typeof s.coach === 'boolean') coachMode = s.coach;
+  if ([0, 3, 5, 10, 15].includes(s.clock)) clockMin = s.clock;
   if (typeof s.cct === 'boolean') cctOn = s.cct;
   selMode.value = mode;
   selSide.value = playerColor;
   selDiff.value = String(diffIndex);
+  selClock.value = String(clockMin); clockLeft = clockMin * 600;
   if (chkCoach) chkCoach.checked = coachMode;
   if (chkCct) chkCct.checked = cctOn;
   orientation = mode === 'computer' && playerColor === 'b' ? 'black' : 'white';
 }
+if (chkCoach) chkCoach.checked = coachMode;
 if (UI_NEW) {
   restoreSettings();
   // Runs after each control's own handler, so it saves what was applied.
@@ -1400,7 +1559,7 @@ if (UI_NEW && stripEl) {
   const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   const renderStrip = () => {
     const busy = !thinkingEl.classList.contains('hidden');
-    const over = game.isGameOver();
+    const over = isOver();
     let state = 'you';
     if (busy) state = 'busy';
     else if (over) state = 'over';
@@ -1424,9 +1583,10 @@ if (UI_NEW && stripEl) {
   renderStrip();
 }
 
-// Lessons / Play / Study tabs. The app opens on Lessons (index.html, school.js).
+// Lessons / Drills / Play / Study tabs. The app opens on Lessons (index.html, school.js).
 const TABS = {
   lessons: [document.getElementById('tab-lessons'), document.getElementById('school-view')],
+  drills: [document.getElementById('tab-drills'), document.getElementById('drill-view')],
   play: [document.getElementById('tab-play'), document.getElementById('play-view')],
   learn: [document.getElementById('tab-learn'), document.getElementById('learn-view')],
 };
@@ -1439,6 +1599,7 @@ function showTab(which, lessonKey) {
   // The 3D board stands on whichever board is on the screen.
   if (which === 'play') B3.attach(boardEl.parentElement, { tap: (sq) => boardEl.querySelector(`[data-square="${sq}"]`)?.click() });
   else if (which === 'lessons') window.schoolBoard?.();
+  else if (which === 'drills') window.drillBoard?.();
   else B3.leave();
   if (which === 'learn' && window.learnView) {
     if (lessonKey) window.learnView.openLesson(lessonKey);
@@ -1450,6 +1611,7 @@ window.showPlay = () => {
   showTab('play');
   window.scrollTo(0, 0);
 };
+window.showDrills = () => showTab('drills');
 for (const [name, [tab]] of Object.entries(TABS)) tab.addEventListener('click', () => showTab(name));
 
 if (!hasEngine) {
@@ -1468,4 +1630,6 @@ showTip(startTip());
 render();
 updateEval();
 // A remembered "You play: Black" means the computer opens the game.
-if (UI_NEW && mode === 'computer' && engineColor() === game.turn()) maybeEngineMove();
+pickStyle();
+clockLeft = clockMin * 600; renderClock();
+if (UI_NEW && mode === 'computer' && engineColor() === game.turn()) maybeEngineMove(); else findCue();

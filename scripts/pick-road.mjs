@@ -1,0 +1,19 @@
+// Picks the puzzles for each lesson on the road from site/data/puzzles.txt into site/js/roadset.js.
+//   node scripts/pick-road.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
+import { BANDS } from '../site/js/road.js';
+import { parse, mainPattern } from '../site/js/patterns.js';
+const all = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n');
+const list = all.map((line) => ({ line, p: parse(line) })), used = new Set(), out = {}; let short = 0;
+for (const b of BANDS) for (const l of b.lessons) {
+  if (!l.key) continue; const long = b.to <= 1200 ? 6 : b.to <= 1800 ? 8 : 12;
+  const mate = (p) => p.tags.some((t) => /mate/i.test(t)); // a free piece should win a piece, not end the game
+  const ok = list.filter(({ p }) => !(l.key === 'hangingPiece' && mate(p)) && p.r >= l.lo && p.r <= l.hi && p.tags.includes(l.key) && !used.has(p.id) && p.moves.length <= (l.key === 'hangingPiece' ? 4 : long));
+  // The lesson's own pattern should be the point of the puzzle, so those come first.
+  const own = ok.filter(({ p }) => mainPattern(p) === l.key), from = own.length >= l.n ? own : [...own, ...ok.filter((x) => !own.includes(x))];
+  const got = []; for (let i = 0; i < l.n && from.length; i += 1) { const want = l.lo + ((l.hi - l.lo) * i) / Math.max(1, l.n - 1), pool = from.filter((x) => !got.includes(x)).slice(0, own.length >= l.n ? undefined : Math.max(l.n, own.length)); if (!pool.length) break; got.push(pool.reduce((a, c) => (Math.abs(c.p.r - want) < Math.abs(a.p.r - want) ? c : a))); }
+  got.sort((a, c) => a.p.r - c.p.r); got.forEach((x) => used.add(x.p.id)); out[l.id] = got.map((x) => x.line);
+  if (got.length < l.n) { short += 1; console.log(`${l.id}: only ${got.length} of ${l.n}`); }
+}
+writeFileSync(new URL('../site/js/roadset.js', import.meta.url), `// Picked by scripts/pick-road.mjs. Do not edit by hand.\nexport const SET = ${JSON.stringify(out, null, 1)};\n`);
+console.log(`${Object.keys(out).length} lessons with puzzles, ${used.size} puzzles, ${short} short`);
