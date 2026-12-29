@@ -197,5 +197,71 @@ export const EYES = {
   "r1b2Q1N/ppp3pp/2npk3/4p3/7q/3P3n/PPP3KP/RNB5 w - - 0 16",
   "r1bk2nr/ppppbQ1p/8/4n1B1/3PP3/2N5/PPP4P/R3KB1q w Q - 0 13",
   "rnb2b1r/ppp1qQpp/3k4/5p2/2BPp3/2N5/PPP2PPP/R3K1NR w KQ - 2 11"
+ ],
+ "xfree": [
+  "3r3k/p1R4p/4pN2/8/8/8/b4KPP/2q5 w - - 2 36",
+  "1r5k/7p/6p1/Pp3p2/1qpR1P1P/2B3P1/4r3/5K2 w - - 0 45",
+  "2r3k1/p3bpp1/1p5B/4p3/1P4r1/PQ3n2/5P1R/6RK b - - 0 33",
+  "r4k2/pp1b3Q/3p2P1/4b3/1B4P1/Pq2np1P/8/5R1K w - - 2 34",
+  "4rq1k/pp5r/2p2Np1/8/2pP1n2/5P1R/PPP3P1/2KR4 w - - 0 24",
+  "r1b2r1k/ppp2p1p/3p2pQ/4q3/8/3Pp3/PP2KP1P/6R1 w - - 0 22",
+  "2r1kb1r/3p2p1/p3pB1p/np6/8/8/PPB2PPP/R2bR1K1 w k - 0 20",
+  "r5k1/4qpp1/2Nb1nbp/pr1p4/B7/P3PPP1/1P5P/R1B1R1K1 w - - 0 23",
+  "r1bq1rkn/pp2Bpp1/3p3p/4p2n/3N1P2/2N3R1/PPP1Q1P1/2KR1B2 b - - 0 15"
+ ],
+ "xhismate": [
+  "5rk1/5ppp/3Q4/2NP2b1/8/8/1q6/3KR3 w - - 6 35",
+  "8/pr2p1k1/3pQ1p1/6Pn/7P/1qP5/1P6/1K3R2 w - - 1 31",
+  "r5k1/p3n3/2q1NQ2/2p5/8/2P2n2/1P3PKP/R4R2 b - - 2 25",
+  "r5k1/3R3p/1p2p1p1/p2p4/8/PP1q4/1B4PP/5R1K w - - 0 27",
+  "kr6/1p4r1/NPp2p2/2Pb1p2/3P1P2/6p1/4R2P/R5K1 b - - 0 35",
+  "1kq5/1p1b4/1P2p2p/Q2p2p1/P1r5/2P5/5PPP/2R1R1K1 b - - 0 35",
+  "3r1k2/1p2Nrpp/p3Q3/b1p3N1/8/2q5/P3RPPP/R5K1 b - - 9 28",
+  "r1bk2r1/ppN2p2/4p3/2QpPp2/8/7q/PP4P1/n1B2RK1 w - - 2 20",
+  "r2k1b1r/ppq2ppp/8/1B1p1b2/8/2Q5/PP1N1BPP/2KRR3 b - - 4 18"
+ ],
+ "xhisfork": [
+  "r7/pp2N1pk/1b6/8/4n3/5R2/PPP5/1K6 w - - 6 26",
+  "3r2k1/4p1b1/8/4q3/p2Nr3/8/PP2NQ2/1K1R2B1 b - - 5 34",
+  "5r1k/2q3rP/8/p2Qp3/n1BpP3/1P3P2/2P5/1K5R w - - 0 39",
+  "5r1k/p5pp/1pR5/3Q4/3P4/2P3N1/P1Pq1r1P/5RK1 b - - 2 23",
+  "8/2pk4/Q1p1p1q1/3PPp2/P2P1n2/BP3N2/6rP/2R4K b - - 0 29",
+  "r6r/4bkp1/pq1p3p/1p1n4/4P3/5P2/PPP3PP/R2Q1R1K w - - 0 18",
+  "r3k2r/p4ppp/2nQb3/2B1n3/B7/2P5/PP1K1P1P/RN5q w kq - 2 16",
+  "2rr4/1bq1kp2/p2bpn1Q/1p6/5P2/P1NBR3/1PP3PP/5R1K w - - 3 25",
+  "r4rk1/p1p2ppp/2p2q2/3pN3/4n1P1/P3P2P/1PPB1P2/1R1QK2R b K - 0 17"
+ ],
+ "xsafe": [
+  "kn2Nq2/pp2p3/4B3/8/3b4/8/P5PK/3b4 w - - 0 37",
+  "6k1/4pp2/6pB/pQ1p3q/P3n3/2r5/6PP/5R1K w - - 2 29",
+  "r3r3/pp3pk1/1b6/1P2R1p1/2B5/P1B2P2/2q3P1/5K1R w - - 0 31",
+  "r2q1r2/ppp4Q/5kp1/3Ppb2/1P1b4/P7/6P1/R1B1K2R w KQ - 0 22",
+  "rn3rk1/p1P2pp1/q2b3p/8/1P1Np3/P7/3Q1PP1/2R1NR1K b - - 0 26",
+  "r1b2rk1/pp1n1ppp/4p3/3N3R/2q5/8/PP3PPP/R2Q2K1 w - - 0 16",
+  "1nkr3r/pppq1p2/8/1N1P1p2/1bP5/6p1/PP2BPPN/R4RK1 w - - 0 20",
+  "r1b2r1k/p1q4P/1p1b4/2pp1P2/3Pp1Q1/2PpP1R1/PP1N3P/R5K1 w - - 2 24",
+  "1rb2rk1/p3ppbp/2pp2p1/q7/4nP2/1PNBB2P/P1PQ2P1/R3K2R w KQ - 0 13"
+ ],
+ "xlone": [
+  "8/5pk1/6pp/1P5r/8/6P1/5P2/1R3K2 b - - 0 37",
+  "4b1k1/6P1/p3P2K/1p3r2/3P2Q1/P7/8/8 b - - 1 54",
+  "8/2k3p1/1RP2p1p/1K2p3/1P1r4/5P1P/5P2/8 b - - 0 34",
+  "5b2/1kp5/p4p1N/1p1R2r1/7R/7P/PPP5/1K6 b - - 0 29",
+  "7k/p2q2rp/6r1/4Q3/2PpRp2/3P3P/P4R1K/8 b - - 5 33",
+  "5rk1/1Q4p1/P5b1/2rpp3/4n3/P3P3/6PP/1B3RK1 b - - 0 37",
+  "7k/p1q4p/3p1b2/2pBp1B1/1pP3QP/1P6/P5PK/5r2 w - - 2 31",
+  "r4rk1/pb1p2pp/1p4N1/3p3Q/4nR2/P2q2P1/7P/R6K w - - 2 27",
+  "q3r2k/4p1bp/p4pp1/6r1/2NnQ3/1P3PB1/P4P1P/3R1RK1 b - - 5 31"
+ ],
+ "xpassed": [
+  "2k5/6R1/p7/Pp4P1/1P1P4/2p3K1/8/8 b - - 0 55",
+  "8/8/3p1k1b/1p2p3/2P1K1B1/4p1PP/8/8 w - - 0 41",
+  "5k2/1p3p1Q/5r2/8/P7/3B1pp1/6r1/4RK2 b - - 3 44",
+  "3k4/1r4r1/3P1p1p/4p1p1/8/Qn4PP/5P2/6K1 w - - 1 39",
+  "3r2k1/pp3ppp/8/3R4/q7/2Q5/5PPP/3R2K1 b - - 0 27",
+  "8/3b3k/p1pp3b/1p1Nn3/8/6RP/PP3PPK/4r3 w - - 0 29",
+  "4rr1k/pp3B1p/2p1P1p1/4n3/8/6B1/P1P3PP/5R1K w - - 0 25",
+  "r4rk1/1b4pp/4p1p1/4N3/P1B1nP2/7Q/1P1q3P/2R3K1 w - - 3 33",
+  "4rBQ1/pb1p2pp/n1p5/1qp3P1/3k4/7B/P2K3P/RN4NR b - - 2 31"
  ]
 };

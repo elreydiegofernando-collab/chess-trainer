@@ -4,13 +4,15 @@ import { idea, plan, show, line, pick, lesson, after, book, turned } from './ste
 
 const NAMES = ['The game', 'What to watch', 'Use it yourself'];
 // at: the number of moves played when the big moment comes. lead: how many moves you watch before it. take: how many moves the finish has.
-function famous(id, name, moves, at, take, lead, about, watch, ask, says, ok, again) {
+function famous(id, name, moves, at, take, lead, about, watch, ask, says, ok, again, takes = []) {
   const all = book(moves), now = after(all.slice(0, at)), list = all.slice(at, at + take), side = now.split(' ')[1];
   const q = ask.options.length && Array.isArray(ask.options[0]) ? plan(now, ask.say, ask.options) : pick(now, ask.say, ask.options, ask.right, ask.ok);
   return lesson(id, name, [
     { ...idea(...about), names: NAMES, say: 'A real game. This is what happened.' },
     show(after(all.slice(0, at - lead)), watch, all.slice(at - lead, at), { side }), q,
     line(now, list, says[0], ok, { says }),
+    // What happens if he takes: [his move, the finish, what to say, the end].
+    ...takes.map(([his, finish, say, end]) => line(after([...all.slice(0, at + take), his]), finish, say, end)),
   ], [line(now, list, 'Now from memory. Play the finish.', ok), turned(q, { say: again })], { big: now });
 }
 
@@ -157,5 +159,39 @@ const LIST = [
   ], 'You are White. He threatens mate next to your king.', { say: 'He mates you on the next move. What do you have?', options: ['Another rook check', 'The queen on h6', 'Guard with the rook'], right: 1, ok: 'Queen to h6, with check. King takes and the rook mates on h8. Pawn takes and the other rook mates on f7.' }, [
     'Give the queen. Both ways of taking her lose.', 'And the rook ends it.',
   ], 'Checkmate. He won the title with this move.', 'You are Black, and he mates you next move. What do you have?'),
+  famous('g-gold', 'The queen on g3, 1912', 'd4 e6 e4 d5 Nc3 c5 Nf3 Nc6 exd5 exd5 Be2 Nf6 O-O Be7 Bg5 O-O dxc5 Be6 Nd4 Bxc5 Nxe6 fxe6 Bg4 Qd6 Bh3 Rae8 Qd2 Bb4 Bxf6 Rxf6 Rad1 Qc5 Qe2 Bxc3 bxc3 Qxc3 Rxd5 Nd4 Qh5 Ref8 Re5 Rh6 Qg5 Rxh3 Rc5 Qg3', 45, 1, 8, [
+    'Levitsky against Frank Marshall. The story goes that people threw gold coins on the board after the last move.', 'Marshall is a piece up, and his queen is attacked. He puts her where three things can take her, and all three lose.', 'When your queen is hit, do not only look for safe squares. Look for a threat bigger than his.',
+  ], 'You are Black. He is a piece down and hits your queen with his rook.', { say: 'Your queen is attacked. Where does she go?', options: [
+    ['best', 'c3g3', 'Right in front of his king', 'She wants mate on h2. Three things can take her, and each one loses. He gave up here.'],
+    ['also', 'c3b2', 'Away, somewhere safe', 'You are a piece up and still winning. But he gets to play on.'],
+    ['risky', 'd4e2', 'Check with the knight', 'His king steps aside, and your queen is still attacked. Most of what you won is gone.'],
+  ] }, ['Queen to g3. He can take her three ways.'], 'He gave up on the spot. Play all three captures yourself to see why.', 'You are White this time, and your queen is attacked. Where does she go?', [
+    ['h2g3', ['d4e2'], 'He takes with the h-pawn. Finish it in one move.', 'Checkmate. That pawn was the door, and it just opened.'],
+    ['f2g3', ['d4e2', 'g1h1', 'f8f1'], 'He takes with the f-pawn. Finish it in two.', 'Checkmate. The pawn on f2 was the one covering that line.'],
+    ['g5g3', ['d4e2', 'g1h1', 'e2g3', 'h1g1', 'g3f1'], 'He takes with his queen. Win her back, and more.', 'You have the queen back and a rook with it. You come out a whole piece ahead.'],
+  ]),
+  famous('g-nezh', 'The king that had to walk, 1958', 'd4 Nf6 c4 d6 Nc3 e5 e4 exd4 Qxd4 Nc6 Qd2 g6 b3 Bg7 Bb2 O-O Bd3 Ng4 Nge2 Qh4 Ng3 Nge5 O-O f5 f3 Bh6 Qd1 f4 Nge2 g5 Nd5 g4 g3 fxg3 hxg3 Qh3 f4 Be6 Bc2 Rf7 Kf2 Qh2+ Ke3 Bxd5 cxd5 Nb4 Rh1 Rxf4 Rxh2 Rf3+ Kd4 Bg7 a4 c5+ dxc6 bxc6 Bd3 Nexd3+ Kc4 d5+ exd5 cxd5+ Kb5 Rb8+ Ka5 Nc6+', 47, 19, 8, [
+    'Polugaevsky against Rashid Nezhmetdinov. White\'s king is out in the open, and his rook just hit the black queen.', 'Black does not move her. He takes a pawn with a rook, and the king has to walk all the way up the board.', 'A king in the open with no way back is worth more than a queen. But only if all your pieces can reach him.',
+  ], 'You are Black. His king stands on e3, in front of all his own pieces.', { say: 'His rook attacks your queen. What do you play?', options: ['Move the queen away', 'Give the queen for the rook', 'Leave her there, and take on f4 with the rook'], right: 2, ok: 'Rook takes f4. Every queen move loses here. This one keeps his king out in the open.' }, [
+    'Take the pawn, and let him have the queen.', 'Check. His king has to go up, not back.', 'A quiet move. The bishop looks at him through your knight.', 'Check with a pawn. He has to take.', 'Take back, and close his way out.', 'The knight takes, and the bishop checks from behind it.', 'Pawn check. He goes up again.', 'Take, with check. One more step.', 'The last rook joins.', 'And the knight. He is on your side of the board, and mate is next.',
+  ], 'He gave up here. A queen was not enough for a king that far from home.', 'You are White, with the same attack. His rook hits your queen. What do you play?'),
+  famous('g-aron', 'Leave the rook, open the line, 2013', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 Bd6 O-O O-O Qc2 Bb7 a3 Rc8 Ng5 c5 Nxh7 Ng4 f4 cxd4 exd4 Bc5 Be2 Nde5 Bxg4 Bxd4+ Kh1 Nxg4 Nxf8 f5 Ng6 Qf6 h3 Qxg6 Qe2 Qh5 Qd3 Be3', 29, 17, 8, [
+    'Aronian against Anand, the world champion. White\'s knight on h7 is about to take a rook.', 'Anand does not save the rook. He puts one piece after the other on lines that end at the white king.', 'Count what is attacking, not what is on the board. His pieces are far away, and yours are all there.',
+  ], 'You are Black. His knight is on h7 and hits your rook.', { say: 'Your rook is attacked, and your bishops look at his king. What do you play?', options: [
+    ['best', 'd6c5', 'Give the bishop to open the line', 'If the pawn takes, the queen and the knights come in. His center pawn cannot hold.'],
+    ['also', 'd7f6', 'Bring the last knight over', 'You stay in the game, but his pieces get time to come home.'],
+    ['risky', 'g4h2', 'Knight takes the edge pawn', 'His king just takes it, and nobody follows up. One piece alone is not an attack.'],
+  ] }, [
+    'Hit the center pawn. The rook can wait.', 'And now the other knight, with an open door behind it.', 'Take the pawn, with check.', 'Knight takes. Let him have the rook.', 'Guard your knight. His own knight is far away from his king.', 'Hit the knight. It is not going anywhere.', 'Take it. He has a rook for a bishop, and it does not help him at all.', 'Queen to the line in front of his king.', 'The bishop closes the last way out.',
+  ], 'He gave up. Every line around his king belongs to you, and his rook never moved.', 'You are White, and your rook is attacked. What do you play?'),
+  famous('g-fine', 'Seventeen moves, 1963', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O dxc3 Qb3 Qe7 Nxc3 Nf6 Nd5 Nxd5 exd5 Ne5 Nxe5 Qxe5 Bb2 Qg5 h4 Qxh4 Bxg7 Rg8 Rfe1+ Kd8 Qg3', 26, 7, 8, [
+    'Bobby Fischer against Reuben Fine, one of the best players of his time. It is over in 17 moves.', 'Fischer gives pawns for time. Every move of his hits something, and the other king never leaves the middle.', 'When you gave pawns for speed, never play a slow move. Each one has to ask him a question.',
+  ], 'You are White. Two pawns down, and all your pieces are ready.', { say: 'His queen has to guard g7. What do you play?', options: [
+    ['best', 'h2h4', 'Hit her with a pawn', 'She has to guard g7 and cannot do it from everywhere. If she takes the pawn, she loses the line.'],
+    ['also', 'f1e1', 'Check on the open line first', 'His king steps to the side and can never castle. Strong too, but his queen still guards everything.'],
+    ['risky', 'b2g7', 'Take on g7 right away', 'She takes your bishop, and the attack is over. Pull her away first.'],
+  ] }, ['Pawn at the queen. Take it if you like.', 'She left the line, so now the pawn falls.', 'Check on the open line. His king has to move.', 'Queen to g3. His queen cannot stay and cannot take.'], 'He gave up. Take his queen away in your head and look at f6: that is mate.', 'You are Black, and his queen has to guard g2. What do you play?', [
+    ['h4g3', ['g7f6'], 'He gave up here. If he takes your queen instead, you have mate in one.', 'Checkmate. She was the only one watching that square.'],
+  ]),
 ];
 export const GAMES = [{ name: 'Famous games', about: 'Guess the move that made them famous, then play the finish with your own hands.', open: true, lessons: LIST.map((l) => ({ ...l, fen: l.big })) }];

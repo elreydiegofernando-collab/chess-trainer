@@ -297,6 +297,7 @@ for (const [i, b] of BANDS.entries()) b.lessons.push(...(MORE[i] || []), readThe
 const pz = (line, how) => { const p = parse(line); return { t: 'pz', pz: p, how, fen: p.fen, side: p.fen.split(' ')[1] === 'w' ? 'b' : 'w' }; };
 export const build = (l) => {
   const list = SET[l.id] || [];
+  if (l.mix) return { ...l, steps: [...l.steps, ...list.slice(0, 2).map((x) => pz(x, 'help'))], prove: list.slice(2).map((x) => pz(x, 'prove')) };
   if (l.steps) return { ...l, steps: [...l.steps, ...list.slice(0, Math.floor(list.length / 2)).map((x) => pz(x, 'help'))], prove: [...l.prove, ...list.slice(Math.floor(list.length / 2)).map((x) => pz(x, 'prove'))] };
   const p = PATTERNS[l.key], own = l.idea || [p.look, p.why, p.care];
   return { ...l, steps: [idea(...own), ...list.slice(0, 1).map((x) => pz(x, 'watch')), ...list.slice(1, 4).map((x) => pz(x, 'help'))], prove: list.slice(4).map((x) => pz(x, 'prove')) };

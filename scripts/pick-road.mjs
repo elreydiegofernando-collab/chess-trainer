@@ -6,13 +6,18 @@ import { BANDS } from '../site/js/road.js';
 import { SKILL_BANDS } from '../site/js/skills.js';
 import { parse, mainPattern } from '../site/js/patterns.js';
 import { SET } from '../site/js/roadset.js';
+import { ANY } from '../site/js/anyset.js';
 const all = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n');
 const list = all.map((line) => ({ line, p: parse(line) })), used = new Set(), out = {}; let short = 0;
 const kept = process.argv.includes('--all') ? {} : SET; for (const x of Object.values(kept).flat()) used.add(parse(x).id);
+for (const x of ANY.flat()) if (x.yes) used.add(parse(x.yes).id);
 // The answer turns a pawn into something that is not a queen.
 const small = (p) => /[nrb]$/.test(p.moves.find((m, i) => i % 2 && m.length === 5) || '');
 for (const b of [...BANDS, ...SKILL_BANDS]) for (const l of b.lessons) {
   if (!l.key || !l.n) continue; if (kept[l.id]) { out[l.id] = kept[l.id]; continue; } const long = b.to <= 1200 ? 6 : b.to <= 1800 ? 8 : 12;
+  if (l.mix) { // a checkup: one puzzle for each pattern on its list, a little harder each time
+    out[l.id] = l.mix.map((key, i) => { const want = l.lo + ((l.hi - l.lo) * i) / (l.n - 1), pool = list.filter(({ p }) => !used.has(p.id) && p.r >= l.lo && p.r <= l.hi && mainPattern(p) === key && p.moves.length <= long); const x = pool.reduce((a, c) => (!a || Math.abs(c.p.r - want) < Math.abs(a.p.r - want) ? c : a), null); if (!x) { short += 1; console.log(`${l.id}: no ${key}`); return null; } used.add(x.p.id); return x.line; }).filter(Boolean); continue;
+  }
   const mate = (p) => p.tags.some((t) => /mate/i.test(t)); // a free piece should win a piece, not end the game
   const ok = list.filter(({ p }) => (!l.under || small(p)) && !(l.key === 'hangingPiece' && mate(p)) && p.r >= l.lo && p.r <= l.hi && p.tags.includes(l.key) && !used.has(p.id) && p.moves.length <= (l.key === 'hangingPiece' ? 4 : long));
   // The lesson's own pattern should be the point of the puzzle, so those come first.
