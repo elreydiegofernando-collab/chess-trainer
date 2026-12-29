@@ -3,6 +3,7 @@
 //   node scripts/pick-road.mjs --all   picks them all again
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BANDS } from '../site/js/road.js';
+import { SKILL_BANDS } from '../site/js/skills.js';
 import { parse, mainPattern } from '../site/js/patterns.js';
 import { SET } from '../site/js/roadset.js';
 const all = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n');
@@ -10,7 +11,7 @@ const list = all.map((line) => ({ line, p: parse(line) })), used = new Set(), ou
 const kept = process.argv.includes('--all') ? {} : SET; for (const x of Object.values(kept).flat()) used.add(parse(x).id);
 // The answer turns a pawn into something that is not a queen.
 const small = (p) => /[nrb]$/.test(p.moves.find((m, i) => i % 2 && m.length === 5) || '');
-for (const b of BANDS) for (const l of b.lessons) {
+for (const b of [...BANDS, ...SKILL_BANDS]) for (const l of b.lessons) {
   if (!l.key || !l.n) continue; if (kept[l.id]) { out[l.id] = kept[l.id]; continue; } const long = b.to <= 1200 ? 6 : b.to <= 1800 ? 8 : 12;
   const mate = (p) => p.tags.some((t) => /mate/i.test(t)); // a free piece should win a piece, not end the game
   const ok = list.filter(({ p }) => (!l.under || small(p)) && !(l.key === 'hangingPiece' && mate(p)) && p.r >= l.lo && p.r <= l.hi && p.tags.includes(l.key) && !used.has(p.id) && p.moves.length <= (l.key === 'hangingPiece' ? 4 : long));

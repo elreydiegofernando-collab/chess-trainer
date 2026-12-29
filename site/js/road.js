@@ -295,7 +295,7 @@ for (const [i, b] of BANDS.entries()) b.lessons.push(...(MORE[i] || []), readThe
 
 // Puzzles for a lesson: the first is watched, the next ones are solved with help, the rest prove it.
 const pz = (line, how) => { const p = parse(line); return { t: 'pz', pz: p, how, fen: p.fen, side: p.fen.split(' ')[1] === 'w' ? 'b' : 'w' }; };
-const build = (l) => {
+export const build = (l) => {
   const list = SET[l.id] || [];
   if (l.steps) return { ...l, steps: [...l.steps, ...list.slice(0, Math.floor(list.length / 2)).map((x) => pz(x, 'help'))], prove: [...l.prove, ...list.slice(Math.floor(list.length / 2)).map((x) => pz(x, 'prove'))] };
   const p = PATTERNS[l.key], own = l.idea || [p.look, p.why, p.care];

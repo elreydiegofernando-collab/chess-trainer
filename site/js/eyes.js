@@ -1,0 +1,80 @@
+// "See the board": quick lessons where you tap what is there. No moves, only looking.
+// The answers are worked out from the rules. scripts/pick-eyes.mjs picks the positions, and scripts/test-road.mjs works every answer out again.
+import { load } from './lessons.js';
+import { idea, tap, lesson } from './steps.js';
+import { EYES } from './eyeset.js';
+
+const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 99 }, other = (c) => (c === 'w' ? 'b' : 'w');
+const men = (c) => c.board().flat().filter(Boolean);
+const flip = (fen) => { const f = fen.split(' '); f[1] = other(f[1]); f[3] = '-'; return f.join(' '); };
+const tried = (c, m) => { const x = load(c.fen()); x.move({ from: m.from, to: m.to, promotion: m.promotion }); return x; };
+const once = (list) => [...new Set(list)].sort();
+const kingOf = (c, color) => men(c).find((p) => p.type === 'k' && p.color === color).square;
+
+// Each one takes the position and gives back the squares to tap, or null when the position does not fit.
+const FIND = {
+  // His pieces, not pawns, that nothing of his guards.
+  loose(c) { const him = other(c.turn()); return men(c).filter((p) => p.color === him && !'pk'.includes(p.type) && !c.attackers(p.square, him).length).map((p) => p.square); },
+  // Everything of his that guards one piece of his.
+  guards(c) {
+    const him = other(c.turn()), of = men(c).filter((p) => p.color === him && !'pk'.includes(p.type) && c.attackers(p.square, c.turn()).length).map((p) => p.square);
+    for (const at of of) { const right = c.attackers(at, him), x = load(c.fen()); x.remove(at); x.put({ type: 'n', color: c.turn() }, at); // every guard has to be able to take back for real
+      const real = once(load(flip(x.fen())).moves({ verbose: true }).filter((m) => m.to === at).map((m) => m.from)); if (right.length >= 1 && right.length <= 3 && real.join() === once(right).join()) return { at, right }; } return null;
+  },
+  // Everything of yours that can take one piece of his right now.
+  hit(c) {
+    const by = {}; for (const m of c.moves({ verbose: true })) if (m.captured && m.captured !== 'p') (by[m.to] ??= []).push(m.from);
+    const at = Object.keys(by).sort().find((s) => new Set(by[s]).size > 1); return at ? { at, right: by[at] } : null;
+  },
+  // Your pieces, not pawns, that he can win next if you do nothing.
+  threat(c) {
+    if (c.isCheck()) return null; const x = load(flip(c.fen())); if (x.isCheck()) return null;
+    return x.moves({ verbose: true }).filter((m) => m.captured && m.captured !== 'p').filter((m) => WORTH[m.piece] < WORTH[m.captured] || !tried(x, m).moves({ verbose: true }).some((r) => r.to === m.to)).map((m) => m.to);
+  },
+  // Your pieces that can give check this move.
+  checks(c) { return c.moves({ verbose: true }).filter((m) => tried(c, m).isCheck()).map((m) => m.from); },
+  // The empty squares his king could go to if it were his move.
+  run(c) { if (c.isCheck()) return null; const x = load(flip(c.fen())); if (x.isCheck()) return null; const all = x.moves({ verbose: true }).filter((m) => m.piece === 'k' && !/[kq]/.test(m.flags)); return all.some((m) => m.captured) ? null : all.map((m) => m.to); },
+  // His pieces that are pinned to his king.
+  pinned(c) {
+    const him = other(c.turn()), k = kingOf(c, him); if (c.isAttacked(k, c.turn())) return null;
+    return men(c).filter((p) => p.color === him && p.type !== 'k').filter((p) => { const x = load(c.fen()); x.remove(p.square); return x.isAttacked(k, c.turn()); }).map((p) => p.square);
+  },
+  // The one empty, safe square where your knight hits two big pieces.
+  fork(c) {
+    const him = other(c.turn()), good = c.moves({ verbose: true }).filter((m) => m.piece === 'n').filter((m) => { const x = tried(c, m); const two = men(x).filter((p) => p.color === him && 'kqr'.includes(p.type) && x.attackers(p.square, c.turn()).includes(m.to)); return two.length > 1 && !x.attackers(m.to, him).length; });
+    return good.length === 1 && !good[0].captured ? [good[0].to] : null;
+  },
+  // The one empty square where your queen gives mate.
+  mate(c) { const all = c.moves({ verbose: true }).filter((m) => tried(c, m).isCheckmate()); return all.length === 1 && all[0].piece === 'q' && !all[0].captured ? [all[0].to] : null; },
+};
+export function look(key, fen) { const r = FIND[key](load(fen)); if (!r) return null; const { at = null, right } = Array.isArray(r) ? { right: r } : r, list = once(right); return list.length >= 1 && list.length <= 3 ? { at, right: list } : null; }
+
+const TAP = (n) => ['', 'Tap it.', 'Tap both.', 'Tap all three.'][n], ONE = ['', 'One', 'Two', 'Three'];
+const WORDS = {
+  loose: (n) => [`${ONE[n]} of his pieces ${n > 1 ? 'have' : 'has'} nobody guarding ${n > 1 ? 'them' : 'it'}. ${TAP(n)}`, `Right. Nobody guards ${n > 1 ? 'them' : 'it'}. That is a target.`, 'Something guards that one, or it is a pawn. Follow every line that ends there.'],
+  guards: (n, at) => [`What guards his piece on ${at}? ${TAP(n)}`, `Right. ${n > 1 ? `${ONE[n]} guards. Bring more hitters than that and you win something.` : 'One guard. Take it away and the piece is loose.'}`, 'That one does not guard it. Which of his pieces could take back there?'],
+  hit: (n, at) => [`Which of your men can take on ${at} right now? ${TAP(n)}`, `Right. ${ONE[n]} of yours can take there. Always start with the cheapest one.`, `That one cannot take on ${at}.`],
+  threat: (n) => [`It is your move. What does he win next if you do nothing? ${TAP(n)} (Pawns do not count.)`, `Right. You have to do something about ${n > 1 ? 'them' : 'it'} now.`, 'He cannot win that one. It is guarded, or nothing of his hits it.'],
+  checks: (n) => [`${ONE[n]} of your pieces can give check on this move. ${TAP(n)}`, 'Right. Every turn, find all your checks before you think about anything else.', 'That one has no check. Try every square it can go to.'],
+  run: (n) => [`If it were his move, where could his king go? ${n > 1 ? `${ONE[n]} squares.` : 'One square.'} ${TAP(n)}`, `Right. Only ${['', 'one square', 'two squares', 'three squares'][n]}. Cover ${n > 1 ? 'those' : 'that'} first, and the next check can be mate.`, 'He cannot go there. Something of yours looks at it, or it is too far.'],
+  pinned: (n) => [`${ONE[n]} of his ${n > 1 ? 'men are' : 'men is'} stuck in front of his king and cannot step off the line. ${TAP(n)}`, `Right. ${n > 1 ? 'They are pinned. They cannot guard anything off that line, so do not count them.' : 'It is pinned. It cannot guard anything off that line, so do not count it.'}`, 'That one can move freely. Follow your own lines to his king.'],
+  fork: () => ['Your knight can hit two big pieces at once, and nobody can take it. Tap the square.', 'Right. One jump, two targets.', 'Not there. Look where his king, queen and rooks stand, then count back one jump.'],
+  mate: () => ['Your queen can give mate in one. Tap the square.', 'Right. She is guarded or out of reach, and his king has nowhere left.', 'Not there. He gets out, or he takes her.'],
+};
+const TOPICS = [
+  ['loose', 'Tap his loose pieces', 'His pieces that no other piece of his guards.', 'Almost every trick wins a loose piece. If you see them first, you know where to aim.', 'They change every move. A piece that was safe a moment ago can be loose now.'],
+  ['threat', 'What does he want?', 'His last move. Which of your pieces does he hit now?', 'Most games around 900 are lost because a piece stood there to be taken. This look takes two seconds.', 'Guarded is not always safe. If something cheaper hits it, you still lose.'],
+  ['checks', 'Find every check', 'Each piece of yours, one by one: can it get to a square that hits his king?', 'A check is the one move he has to answer. If you know all of them, you will not miss a win.', 'A check is not a good move just because it is a check. First find them, then choose.'],
+  ['hit', 'Who can take there?', 'One piece of his, and everything of yours that reaches it.', 'You win a fight on a square when you have more hitters than he has guards.', 'A pinned piece does not count, because it cannot take.'],
+  ['guards', 'Who guards it?', 'One piece of his, and everything of his that could take back there.', 'Taking is easy to see. What takes back is what people miss.', 'The king guards too, but only when nothing else of yours hits that square.'],
+  ['run', 'Where can his king go?', 'The squares around his king: his own men, and the squares you hit.', 'Mate is a check plus no way out. Count the ways out first.', 'His own pieces help you. They stand on squares he would like to use.'],
+  ['pinned', 'Stuck in front of his king', 'Your bishops, rooks and queen, and what stands between them and his king.', 'A pinned piece cannot move off the line. It looks like a guard, but it is not one.', 'It can still move along the line, and take the piece that pins it.'],
+  ['fork', 'Tap the fork square', 'Your knight, and two big pieces of his on squares of the same color.', 'A knight hits both, and he can only save one.', 'The square has to be safe. If he can take the knight, there is no fork.'],
+  ['mate', 'Tap the mate square', 'Your queen, and the squares next to his king.', 'Finding the last move fast wins games when the clock is low.', 'She has to be guarded there, or too far away for him to take.'],
+];
+const ask = (key, fen) => { const { at, right } = look(key, fen), [say, ok, no] = WORDS[key](right.length, at); return { ...tap(fen, say, right, ok, no), see: key }; };
+export const SEE = [{ name: 'See the board', about: 'No moves, only looking. Nine boards at a time, about two minutes. The fastest way to stop losing pieces.', lessons: TOPICS.map(([key, name, ...own]) => {
+  const boards = (EYES[key] || []).filter((fen) => look(key, fen)).map((fen) => ask(key, fen)); return { ...lesson(`v-${key}`, name, [idea(...own), ...boards.slice(0, 4)], boards.slice(4)), fen: EYES[key]?.[0] };
+}) }];
+export const TOPIC_KEYS = TOPICS.map((t) => t[0]);
