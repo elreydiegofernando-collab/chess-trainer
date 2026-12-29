@@ -5,7 +5,7 @@ import { idea, plan, line, lesson, go } from './steps.js';
 // start: what is already on the board. mine: the moves, yours first. says: the reason for each of yours.
 function opening(id, name, start, moves, says, think, ok, ask) {
   const fen = go(start), list = moves.split(' '), next = go(`${start} ${moves} ${ask.reply || ''}`);
-  const q = plan(ask.fen || next, ask.say, ask.options), again = line(fen, list, 'Now from memory. Play the same moves.', ok);
+  const q = plan(ask.fen || next, ask.say, ask.options, ask.soft ? { soft: true } : {}), again = line(fen, list, 'Now from memory. Play the same moves.', ok);
   return lesson(id, name, [idea(...think), line(fen, list, says[0], ok, { says }), q], [again, { ...q, say: ask.again || 'Same spot. Which one was it, and why?' }]);
 }
 
@@ -99,6 +99,80 @@ const WHITE = [
       ['also', 'f1e2', 'Break the pin with your bishop', 'Simple. Now the knight can move, and you castle next.'],
       ['risky', 'f3e5', 'Move the pinned knight', 'He takes your queen. The knight was the only thing in the way.'],
     ] }),
+  opening('o-vienna', 'The Vienna', '', 'e2e4 e7e5 b1c3 g8f6 f2f4 d7d5 f4e5 f6e4 g1f3 f8e7 d2d4', [
+    'You are White. King pawn two steps.',
+    'The other knight first. Your f-pawn stays free, and that is the point.',
+    'Now push it. You want his center pawn, and an open line for your rook.',
+    'He hit back in the middle. Take his pawn.',
+    'Knight out. It also stops his queen from checking you on h4.',
+    'Take the middle. Your bishops are free, and you castle next.',
+  ], ['You want to attack early, but with your king still covered.', 'The knight guards your pawn first, so the f-pawn can go without falling for the early checks.', 'Do not push the f-pawn before you looked at the check on h4.'], 'A strong middle and an open line for your rook.', {
+    fen: go('e2e4 e7e5 b1c3 g8f6 f2f4 e5f4'), say: 'This time he took your pawn. What do you play?', options: [
+      ['best', 'e4e5', 'Push at his knight', 'It has no good square but home. You are far ahead, and you win the pawn back later.'],
+      ['also', 'f1c4', 'Bishop out', 'Playable. But the push was stronger, because he has to undo a move.'],
+      ['risky', 'd2d3', 'Guard the pawn', 'Too slow. He keeps the pawn and gets out, and your king side is open for nothing.'],
+    ] }),
+  opening('o-kgambit', 'The King\'s Gambit', '', 'e2e4 e7e5 f2f4 e5f4 g1f3 d7d6 d2d4 g7g5 h2h4 g5g4 f3g1', [
+    'You are White. King pawn two steps.',
+    'Give a pawn to pull his away from the middle.',
+    'Knight out. It stops the queen check on h4, so this move always comes first.',
+    'Now the middle is all yours. That is what you paid for.',
+    'He guards his extra pawn with another one. Break that chain at once.',
+    'Back home. It looks odd, but his pawns are loose now, and you pick them up.',
+  ], ['You want a wild game, and you do not mind being a pawn down.', 'You get the whole middle and an open line to f7. Players who want quiet hate it.', 'Your own king is open too. If you play slowly here, you are just worse.'], 'You have the middle, and his pawns are full of holes.', {
+    fen: go('e2e4 e7e5 f2f4 e5f4'), say: 'He took the pawn. What comes first?', options: [
+      ['best', 'g1f3', 'Knight out', 'No check on h4 any more, and a piece in the game.'],
+      ['also', 'f1c4', 'Bishop at f7', 'Also played for 200 years. He can check you, and your king walks one step. It is fine if you know it.'],
+      ['risky', 'g2g3', 'Get the pawn back at once', 'You open your own king even more, and he brings pieces out with threats.'],
+    ] }),
+  opening('o-qgambit', 'The Queen\'s Gambit', '', 'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3', [
+    'You are White. Queen pawn two steps.',
+    'Offer the side pawn. You want to pull his center pawn away.',
+    'Knight out. One more hit on his center.',
+    'Pin his knight. It was guarding the center.',
+    'Hold your own middle, and let the other bishop out.',
+    'The last knight. Everything is ready, and nothing of yours is weak.',
+  ], ['You want a strong middle and a long, steady press.', 'It is not a real gift. If he takes your pawn and tries to keep it, you win it back with a better game.', 'Do not rush to win the pawn back. Get your pieces out, and it falls by itself.'], 'Everybody has a job, and he has to defend.', {
+    fen: go('d2d4 d7d5 c2c4 d5c4'), say: 'He took your side pawn. What do you play?', options: [
+      ['best', 'g1f3', 'Knight out first', 'No hurry. The pawn cannot run away, and you stop him from hitting back in the middle.'],
+      ['also', 'e2e3', 'Open your bishop at the pawn', 'Simple and good. The bishop takes the pawn next.'],
+      ['risky', 'b2b3', 'Hit the pawn with a pawn', 'He takes that too, or hits your middle. You gave away more than you win back.'],
+    ] }),
+  opening('o-pirc', 'When he puts his bishop on g7', 'e2e4 d7d6', 'd2d4 g8f6 b1c3 g7g6 g1f3 f8g7 f1e2 e8g8 e1g1', [
+    'He plays a small step and gives you the middle. Take it.',
+    'He hits your pawn. Guard it with a knight.',
+    'The other knight. No tricks needed.',
+    'Bishop out, castle next.',
+    'Castle. You have the middle and a safe king.',
+  ], ['He lets you have the whole middle and waits behind it with a bishop on g7.', 'You have more room, so simple moves are enough. He has to find a way to break your middle.', 'Do not push further before your pieces are out. That is the mistake he waits for.'], 'All the space, no weak points.', {
+    fen: go('e2e4 d7d6 d2d4 g8f6'), say: 'He hits your pawn with the knight. What do you play?', options: [
+      ['best', 'b1c3', 'Guard it with a knight', 'A new piece, and your two pawns stay side by side.'],
+      ['also', 'f1d3', 'Guard it with a bishop', 'Fine too. You castle quickly from here.'],
+      ['risky', 'e4e5', 'Push at the knight', 'He takes, the queens come off, and your king cannot castle any more.'],
+    ] }),
+  opening('o-alekhine', 'When his knight attacks first', 'e2e4 g8f6', 'e4e5 f6d5 d2d4 d7d6 g1f3 g7g6 f1c4 d5b6 c4b3', [
+    'He hits your pawn on move one. Push it, and the knight has to run.',
+    'It stands in the middle, but it is alone. Take the space.',
+    'He pokes at your pawn. Bring a knight to hold it.',
+    'Bishop out, and the knight has to move again.',
+    'Step back, and keep looking at f7.',
+  ], ['He answers your king pawn with a knight. He wants you to push too many pawns.', 'His knight moves three times in the first moves. You use those moves to bring pieces out.', 'Two or three pawns forward are enough. After that, pieces.'], 'His knight ran around, and you got the middle.', {
+    fen: go('e2e4 g8f6'), say: 'His knight hits your pawn. What do you play?', options: [
+      ['best', 'e4e5', 'Push', 'The knight has to run, and you gain space with every step it takes.'],
+      ['also', 'b1c3', 'Guard it', 'Calm and good. You go into a normal game.'],
+      ['risky', 'f1c4', 'Bishop out, let him take', 'He takes, and the trick on f7 does not work. You get one pawn back and a bad middle.'],
+    ] }),
+  opening('o-petrov', 'When he copies your knight', 'e2e4 e7e5 g1f3 g8f6', 'f3e5 d7d6 e5f3 f6e4 d2d4 d6d5 f1d3', [
+    'He did not guard his pawn. He hits yours instead. So take it.',
+    'Now he hits your knight. Step back. This is the best square.',
+    'He got his pawn back. Take the middle.',
+    'Bishop out, at his knight. You castle next, and you are a move ahead.',
+  ], ['He answers your knight with the same knight. It is called the Petrov.', 'The pawns come off evenly, but you get your pieces out a little faster.', 'If he takes your pawn too early, there is a trick with your queen. You will see it here.'], 'Even pawns, and you are the faster one.', {
+    fen: go('e2e4 e7e5 g1f3 g8f6 f3e5 f6e4'), say: 'He skipped the small step and took at once. What do you play?', options: [
+      ['best', 'd1e2', 'Queen at the knight', 'If it runs, your knight moves with a check from the queen, and you win a lot.'],
+      ['also', 'd2d4', 'Take the middle', 'You are a little better. But he got away with it.'],
+      ['risky', 'd1f3', 'Queen on the other side', 'It hits the knight too, but there is no king behind it, so there is no trick.'],
+    ] }),
   opening('o-odd', 'When he plays something strange', 'e2e4 a7a5', 'd2d4 a8a6 f1a6', [
     'An edge pawn on move one. He gave you the middle, so take all of it.',
     'His rook came out early. Look at your bishop: the line is open, so take the rook.',
@@ -175,6 +249,96 @@ const BLACK = [
       ['best', 'b8c6', 'Knight out at the wall', 'One more hit on his center pawn, with a new piece.'],
       ['also', 'd8b6', 'Queen at his b-pawn', 'His bishop left home, so that pawn has no guard. He has to do something about it.'],
       ['risky', 'g7g5', 'Chase the bishop', 'He takes the pawn, and there was nobody guarding it.'],
+    ] }),
+  opening('o-sicb', 'The Sicilian with Black', 'e2e4', 'c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g7g6 b1c3 f8g7 c1e3 g8f6', [
+    'You are Black. Hit the middle from the side. No copying.',
+    'Knight out. It fights for the middle.',
+    'Take. A side pawn for a center pawn is a good deal for you.',
+    'Make a home for your bishop.',
+    'Bishop to the long line. It looks all the way to his corner.',
+    'Knight out, and you castle next.',
+  ], ['He plays the king pawn, and you want a real fight, not a copy of his game.', 'You trade a side pawn for his center pawn. Then your rook gets the half open c-line, and your bishop the long line.', 'He is faster in the first ten moves. Castle early, and do not grab pawns.'], 'The dragon bishop is home, and you are ready to castle.', {
+    fen: go('e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4'), say: 'His knight stands in the middle. What do you play?', soft: true, options: [
+      ['best', 'g7g6', 'Get the long line ready', 'Your bishop will look at that knight from g7.'],
+      ['also', 'g8f6', 'Knight out at his pawn', 'Just as good. He has to guard, and you go on.'],
+      ['risky', 'c6d4', 'Trade the knights', 'His queen lands in the middle, and you have no knight left to chase her.'],
+    ] }),
+  opening('o-frb', 'The French with Black', 'e2e4', 'e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3 d8b6 f1e2 c5d4 c3d4 g8e7', [
+    'You are Black. A small step. The next pawn is the one that hits.',
+    'Now hit his center.',
+    'He pushed past. Hit the bottom of his chain, never the top.',
+    'Knight at the same pawn.',
+    'Queen at it too, and at his b-pawn. He is busy now.',
+    'Trade first, so his pawn has no pawn guard left.',
+    'The other knight comes around to f5. That makes four pieces on one pawn.',
+  ], ['He plays the king pawn, and you want a strong wall and a clear plan.', 'You know what to do in every game: hit d4 with everything you have.', 'Your bishop on c8 is locked in. Trade it when you can, or let it out later.'], 'Everything you own looks at d4.', {
+    fen: go('e2e4 e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3 d8b6 f1e2'), say: 'He guards his pawn and wants to castle. What do you play?', options: [
+      ['best', 'c5d4', 'Trade the pawns', 'Now only pieces guard d4, and you have more of them on it.'],
+      ['also', 'g8e7', 'Knight around to f5', 'Same plan, with a little less push behind it.'],
+      ['risky', 'c5c4', 'Push past', 'Nothing hits his chain any more. He is free to attack your king.'],
+    ] }),
+  opening('o-scotchb', 'Against the Scotch', 'e2e4', 'e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5 c1e3 d8f6 c2c3 g8e7', [
+    'You are Black. Meet his pawn in the middle.',
+    'Guard your pawn.',
+    'He opens the middle. Take.',
+    'Bishop out at his knight. Every move hits something.',
+    'Queen out too. Here it is good, because she hits the same knight.',
+    'Now everything stands behind that hit, and you castle next.',
+  ], ['He opens the middle on move three.', 'His knight stands in the middle with little help, so you gain moves by hitting it.', 'Count the hits and guards on d4 after every move. That square is the whole opening.'], 'All your pieces are out, and all of them look at d4.', {
+    fen: go('e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5 d4c6'), say: 'He took your knight. Do you have to take back at once?', options: [
+      ['best', 'd8f6', 'No. Queen out, with mate on f2', 'He has to stop the mate, and then you take the knight.'],
+      ['also', 'b7c6', 'Yes, with the b-pawn', 'Simple and fine. You get an open line for the rook.'],
+      ['risky', 'c5f2', 'Take the pawn with check', 'His king just takes the bishop. A queen check does not win it back.'],
+    ] }),
+  opening('o-kgb', 'Against the King\'s Gambit', 'e2e4', 'e7e5 f2f4 e5f4 g1f3 d7d6 d2d4 g7g5 h2h4 g5g4 f3g1 f8h6', [
+    'You are Black. Meet his pawn in the middle.',
+    'He offers a pawn. Take it. It is good for you.',
+    'A small step. It stops his knight from jumping to e5 later.',
+    'Hold the extra pawn with another one.',
+    'He breaks the chain. Push past, at his knight.',
+    'Bishop up. It guards your pawn, and you are still ahead.',
+  ], ['He throws the f-pawn at you on move two.', 'If you take it and hold it for a while, he has to prove he has something for it.', 'When it gets hot, give the pawn back and get your king safe. You do not have to win on move ten.'], 'A pawn up, and his king is the open one.', {
+    fen: go('e2e4 e7e5 f2f4 e5f4 g1f3'), say: 'His knight stops your queen check. What do you play?', options: [
+      ['best', 'd7d6', 'Small step, stop the knight', 'Next you guard your extra pawn, and his knight has no way in.'],
+      ['also', 'd7d5', 'Give it back in the middle', 'You open lines and get out fast. The safe way to play it.'],
+      ['risky', 'd8h4', 'Check anyway', 'His knight takes your queen. That is why it went there.'],
+    ] }),
+  opening('o-viennab', 'Against the Vienna', 'e2e4', 'e7e5 b1c3 g8f6 f1c4 f6e4 c3e4 d7d5 c4d3 d5e4', [
+    'You are Black. Meet his pawn in the middle.',
+    'Knight out at his pawn.',
+    'He brought the bishop, so here is a trick: take the pawn anyway.',
+    'He took your knight. Now fork his bishop and his knight with a pawn.',
+    'He saved one, you take the other. All even, and you have the middle.',
+  ], ['He brings out his queen side knight first, and then the bishop to c4.', 'One pawn hits two pieces, so the knight you gave comes right back.', 'It only works while his bishop and knight both stand in reach of your d-pawn. Look before you take.'], 'The fork trick. He is not attacking anything any more.', {
+    fen: go('e2e4 e7e5 b1c3 g8f6 f1c4'), say: 'His bishop looks at f7. What do you play?', options: [
+      ['best', 'f6e4', 'Take the pawn', 'If he takes back, your d-pawn forks his bishop and his knight.'],
+      ['also', 'b8c6', 'Knight out', 'Solid. The trick is still there next move.'],
+      ['risky', 'd7d5', 'Push the d-pawn first', 'Wrong order. He just takes it, and you are a pawn down.'],
+    ] }),
+  opening('o-kid', 'The King\'s Indian', 'd2d4', 'g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5', [
+    'You are Black. Knight first. You do not show him your plan.',
+    'Make a home for the bishop.',
+    'Bishop on the long line. He takes the whole middle, and you let him.',
+    'Now stop his pawns from going further.',
+    'Castle. Your king is safe before the fight starts.',
+    'And now hit the middle. This is what you waited for.',
+  ], ['He plays the queen pawn, and you want to win, not only hold.', 'He gets the space and you get a target. When the middle locks, your f-pawn runs at his king.', 'You have to act. If you never hit the middle, he slowly pushes you off the board.'], 'The middle is about to lock, and then you attack his king.', {
+    reply: 'e1g1', say: 'He castled. What do you play?', options: [
+      ['best', 'b8c6', 'Knight at his center', 'He has to decide. If he pushes, the knight goes around to help your attack.'],
+      ['also', 'b8d7', 'Knight behind the pawn', 'Slower and solid. It can go to c5 later.'],
+      ['risky', 'b7b5', 'Hit him on the other side', 'He takes the pawn and has a second one ready. You get nothing for it.'],
+    ] }),
+  opening('o-engb', 'Against the c-pawn', 'c2c4', 'e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2 d5b6', [
+    'You are Black. He left the middle empty, so step in.',
+    'Knight out.',
+    'He wants the long line. Open the middle before he gets there.',
+    'Take back. Your knight stands in the middle.',
+    'His bishop hits it, so step back. The middle is still yours.',
+  ], ['He starts with the c-pawn and keeps his center pawns at home.', 'You take the middle he left you. Now you play the way White usually does.', 'His bishop on g2 is his best piece. Watch what stands on that long line.'], 'You have the middle and free pieces.', {
+    fen: go('c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2'), say: 'Two of his pieces hit your knight. What do you play?', options: [
+      ['best', 'd5b6', 'Step back', 'It keeps an eye on the middle, and nothing is loose.'],
+      ['also', 'd5c3', 'Trade the knights', 'Fine. It gives him a stronger center, but you have no worries.'],
+      ['risky', 'b8c6', 'Bring out the other knight', 'It guards nothing. He takes the first one for free.'],
     ] }),
   lesson('o-traps', 'Four traps to know', [
     idea('He leaves something big for you to take, or he moves the same piece again and again.', 'Traps work on people who grab first and look later. Know the picture once, and you win with it or walk around it.', 'Never play a move only for the trap. It should be a good move even if he sees it.'),

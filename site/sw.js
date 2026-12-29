@@ -34,6 +34,7 @@ const FILES = [
   'js/road.js',
   'js/roadmore.js',
   'js/openlessons.js',
+  'js/games.js',
   'js/steps.js',
   'js/rivals.js',
   'js/roadset.js',

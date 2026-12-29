@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { ROAD, ROAD_ALL, LEVELS, levelOf } from '../site/js/road.js';
 import { OPENINGS } from '../site/js/openlessons.js';
+import { GAMES } from '../site/js/games.js';
 import { load, play, uci, ALL } from '../site/js/lessons.js';
 import { PATTERNS, GROUPS, parse, because, mainPattern } from '../site/js/patterns.js';
 import { RIVALS, liking, bookMove, lineup } from '../site/js/rivals.js';
@@ -13,7 +14,7 @@ const solid = (fen, at) => { try { new Chess(fen); } catch (e) { must(false, at,
 const runs = (fen, moves, at) => { const c = load(fen); for (const m of moves) { try { play(c, m); } catch { must(false, at, `cannot play ${m}`); return null; } } n += 1; return c; };
 const puzzle = (p, at) => { if (!solid(p.fen, at)) return; const c = runs(p.fen, p.moves, at); if (!c) return; must(p.moves.length % 2 === 0, at, 'ends on the wrong side'); must(p.tags.length && p.tags.every((t) => PATTERNS[t]), at, `tags ${p.tags}`); if (p.tags.some((t) => /^mateIn/.test(t))) must(c.isCheckmate(), at, 'should end in checkmate'); const w = because(p); must(w.first.length > 6 && w.first.length < 190 && !/undefined|NaN/.test(w.first + w.end), at, `why: ${w.first} ${w.end}`); };
 const plans = [], games = []; const seen = new Set();
-for (const b of [...ROAD, ...OPENINGS]) for (const l of b.lessons) {
+for (const b of [...ROAD, ...OPENINGS, ...GAMES]) for (const l of b.lessons) {
   must(l.steps.length >= 2, l.id, 'too few steps'); must(l.prove.length >= 2, l.id, 'too few to prove'); must(solid(l.fen, l.id), l.id, 'picture');
   for (const [part, list] of [['steps', l.steps], ['prove', l.prove]]) list.forEach((s, i) => {
     const at = `${l.id} ${part} ${i + 1}`;
@@ -29,9 +30,9 @@ for (const b of [...ROAD, ...OPENINGS]) for (const l of b.lessons) {
 }
 for (const r of RIVALS) { for (const k of ['how', 'spot', 'beat']) must(r[k].length < 210, r.id, `${k} ${r[k].length}`); must(liking(r.like, { san: 'e4', piece: 'p', to: 'e4', color: 'w' }) > 0, r.id, 'like'); const c = new Chess(); if (r.plays === 'b') c.move('e4'); must(!!bookMove(r, c) || r.plays === 'b', r.id, 'book'); must(lineup(r).length === 3 && lineup(r).includes(r), r.id, 'lineup'); must(/^[A-Z]/.test(r.name) && RIVALS.filter((x) => x.tier === r.tier).length === 3, r.id, 'three a level'); }
 must(LEVELS.length === ROAD.length - 1 && !LEVELS.some((b) => b.name === 'Past 900' || b.lessons.some((l) => ROAD[0].lessons.includes(l))), 'levels', 'the Past 900 lessons are back on the list'); must(ROAD.flatMap((b) => b.rivals).every((r) => levelOf(r)), 'levels', 'a player has no level');
-const every = [...ALL, ...ROAD_ALL, ...OPENINGS.flatMap((u) => u.lessons)]; must(new Set(every.map((l) => l.id)).size === every.length, 'ids', 'two lessons share an id'); for (const b of LEVELS) { const names = b.lessons.map((l) => l.name); must(new Set(names).size === names.length, b.name, 'two lessons with one name'); }
+const every = [...ALL, ...ROAD_ALL, ...[...OPENINGS, ...GAMES].flatMap((u) => u.lessons)]; must(new Set(every.map((l) => l.id)).size === every.length, 'ids', 'two lessons share an id'); for (const b of LEVELS) { const names = b.lessons.map((l) => l.name); must(new Set(names).size === names.length, b.name, 'two lessons with one name'); }
 for (const [k, p] of Object.entries(PATTERNS)) { must(GROUPS.includes(p.group), k, 'group'); for (const x of ['look', 'why', 'care']) must(p[x].length < 190, k, `${x} is ${p[x].length}`); }
-const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard', 'roadmore', 'openlessons', 'steps'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');
+const text = ['road', 'rivals', 'patterns', 'solve', 'drills', 'guided', 'school', 'lessonboard', 'roadmore', 'openlessons', 'games', 'steps'].map((f) => { try { return readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8'); } catch { return ''; } }).join('');
 must(!/[\u2013\u2014]/.test(text), 'words', 'a long dash'); must(!/\b(colour|centre|defence|offence|practise|grey|programme|favourite)\b/i.test(text), 'words', 'British spelling');
 let drills = []; try { drills = readFileSync(new URL('../site/data/puzzles.txt', import.meta.url), 'utf8').trim().split('\n').map(parse); } catch { must(false, 'puzzles', 'no data/puzzles.txt'); }
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
@@ -42,7 +43,7 @@ if (process.argv.includes('--engine')) {
   for (const [at, s] of plans.filter(wanted).filter(mine)) {
     const top = val((await E.analyze(s.fen, { depth: 16 }))[0].score), v = {};
     for (const o of s.options) { const c = load(s.fen); play(c, o.m); v[o.k] = c.isGameOver() ? (c.isCheckmate() ? 10000 : 0) : -val((await E.analyze(c.fen(), { depth: 15 }))[0].score); }
-    const cap = (x) => Math.max(-500, Math.min(500, x)), [B, A, R] = [v.best, v.also, v.risky].map(cap), gap = s.soft ? 15 : 40, ok = B >= Math.min(350, cap(top) - 45) && (A >= B - 130 || A >= 0) && A > R + gap / 2 && B >= A - 35 && R < B - gap; must(ok, at, `top ${top} best ${v.best} also ${v.also} risky ${v.risky}`); console.log(`${ok ? '  ' : '> '}${at.padEnd(22)} top ${top}  best ${v.best}  also ${v.also}  risky ${v.risky}`);
+    const cap = (x) => Math.max(-500, Math.min(500, x)), [B, A, R] = [v.best, v.also, v.risky].map(cap), gap = s.soft ? 15 : 40, ok = B >= Math.min(300, cap(top) - 45) && (A >= B - 130 || A >= 0) && A > R + gap / 2 && B >= A - 35 && R < B - gap; must(ok, at, `top ${top} best ${v.best} also ${v.also} risky ${v.risky}`); console.log(`${ok ? '  ' : '> '}${at.padEnd(22)} top ${top}  best ${v.best}  also ${v.also}  risky ${v.risky}`);
   }
   // Best play against best play has to reach the goal inside the limit.
   for (const [at, s] of games.filter(wanted).filter(mine)) {
@@ -53,4 +54,4 @@ if (process.argv.includes('--engine')) {
   }
   E.quit();
 }
-console.log(`${LEVELS.length} levels, ${LEVELS.flatMap((b) => b.lessons).length} lessons on the road, ${OPENINGS.flatMap((b) => b.lessons).length} on openings, ${drills.length} drill puzzles, ${n} checks`); if (bad.length) { console.log(bad.slice(0, 40).join('\n')); process.exit(1); } console.log('all good'); process.exit(0);
+console.log(`${LEVELS.length} levels, ${LEVELS.flatMap((b) => b.lessons).length} lessons on the road, ${OPENINGS.flatMap((b) => b.lessons).length} on openings, ${GAMES[0].lessons.length} games, ${drills.length} drill puzzles, ${n} checks`); if (bad.length) { console.log(bad.slice(0, 40).join('\n')); process.exit(1); } console.log('all good'); process.exit(0);

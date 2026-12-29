@@ -26,3 +26,5 @@ export const lesson = (id, name, steps, prove, more = {}) => ({ id, name, steps,
 // The position after some moves from the start.
 export const after = (moves) => { const c = load('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'); for (const u of moves) play(c, u); return c.fen(); };
 export const go = (text) => after(text.trim().split(/ +/).filter(Boolean));
+// Moves written the way books write them ("Nf3 Nc6"), turned into from-to moves. Starts at the first position.
+export const book = (text) => { const c = load(after([])); return text.trim().split(/\s+/).map((m) => { const r = c.move(m); return r.from + r.to + (r.promotion || ''); }); };
