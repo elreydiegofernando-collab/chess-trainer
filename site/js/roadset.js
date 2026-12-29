@@ -857,6 +857,41 @@ export const SET = {
   "2bT1h|1674|advancedPawn,defensiveMove|8/p2R4/8/PP4p1/8/6bp/4K1k1/8 w - - 0 54|d7a7 h3h2 a7h7 g3h4",
   "uQYIy|1741|bishopEndgame,defensiveMove|4b3/1pk1B3/3pKP2/2pP4/2P5/p7/8/8 b - - 1 46|a3a2 e7d6 c7d8 d6e5"
  ],
+ "a-hook": [
+  "YzfmY|1004|doubleBishopMate,kingsideAttack,mateIn3|5r1k/pp5p/1np2bp1/5p2/4p3/1B2B3/P1P2PPP/3R2K1 b - - 2 28|f8d8 d1d8 f6d8 e3d4 d8f6 d4f6",
+  "ECkCX|1035|doubleCheck,kingsideAttack,mateIn2|r2qbrk1/5ppp/n2p4/pppNb2Q/4P3/PBPP3P/1P4P1/R1B2RK1 b - - 0 18|f7f6 d5f6 g8h8 h5h7",
+  "ZuvaZ|1042|clearance,kingsideAttack,mateIn2,sacrifice|r4r1k/2qnb1pp/p4p2/1p2p3/4P2N/P1P3QP/BP4P1/4RRK1 b - - 1 21|d7b6 h4g6 h7g6 g3h4"
+ ],
+ "a-fian": [
+  "LlkT3|1104|doubleBishopMate,kingsideAttack,mateIn2,sacrifice|r5k1/pbpp2pp/1p2p2n/2bq3Q/6P1/3B1P2/PPP4P/R1B2R1K w - - 3 17|c1h6 d5f3 f1f3 b7f3",
+  "3gd7T|1124|clearance,kingsideAttack,mateIn2,sacrifice|r1b2rk1/p3qpp1/1pp1p2p/3nP3/Pb1PN3/3Q1N2/1PB2PPP/R4RK1 b - - 1 15|d5f4 e4f6 e7f6 d3h7",
+  "dVKvD|1127|kingsideAttack,mateIn2,xRayAttack|2k1r3/ppp2p2/3b1p1p/q2p4/3n3N/1PP4P/P2Q1PP1/RN4K1 w - - 0 18|c3d4 e8e1 d2e1 a5e1"
+ ],
+ "a-roll": [
+  "CAoY3|1105|anastasiaMate,attraction,kingsideAttack,mateIn3,sacrifice|r6r/1b3pk1/pp1Np1p1/2p1N3/5n2/2PP4/PP3PPP/R4RK1 w - - 6 22|d6b7 f4e2 g1h1 h8h2 h1h2 a8h8",
+  "wU7T8|1134|clearance,kingsideAttack,mateIn2,sacrifice|2R2bk1/P4p1p/3pp1p1/1r5n/4P3/2P2P2/3QBqPP/R6K w - - 1 30|a7a8q h5g3 h2g3 b5h5",
+  "RJhuX|1141|discoveredAttack,kingsideAttack,mateIn2|r1bq1r1k/4b2p/p3p1R1/3pPp1N/2pP4/2P1P2Q/3B2PP/1R4K1 b - - 0 25|h7g6 h5f6 h8g7 h3h7"
+ ],
+ "a-wedge": [
+  "drIMU|1203|discoveredAttack,kingsideAttack,xRayAttack|r1b1r3/pp3pkp/3p2p1/2pPn3/7q/2P2P2/PPBQ2PP/RN2R1K1 w - - 1 18|d2f2 e5f3 g2f3 e8e1 f2e1 h4e1",
+  "T1knw|1231|exposedKing,interference,kingsideAttack|r1b2rk1/pp4PR/4p3/4ppq1/3Pn3/2P5/PP2B1PQ/1K6 b - - 2 23|f8d8 h7h8 g8g7 h2h7 g7f6 h8d8",
+  "ZxIJo|1251|doubleBishopMate,kingsideAttack,mateIn2|3r3k/pp4bp/1q1PB1p1/5r2/8/6QP/PP3PPB/1R4K1 b - - 2 23|g7e5 g3e5 f5e5 h2e5"
+ ],
+ "a-long": [
+  "zinr4|1116|exposedKing,skewer|2rr1k2/5P2/p7/Q7/8/1P4R1/P4PK1/3q4 b - - 2 36|d1d5 a5d5 d8d5 g3g8 f8f7 g8c8",
+  "MAqvR|1143|exposedKing,hookMate,mateIn3|5k2/2p2r2/3p1Np1/1qp3Pp/p2n1P2/1P2Q3/P1P5/1K2R3 b - - 7 37|a4b3 e3e8 b5e8 e1e8 f8g7 e8g8",
+  "fz8kZ|1148|exposedKing,kingsideAttack,mateIn3|r5k1/ppp3pp/2n5/4p1Nq/5r1P/3P1pP1/PPP2P2/R2QR2K w - - 1 18|g3f4 h5h4 h1g1 h4g4 g1f1 g4g2"
+ ],
+ "a-mid": [
+  "vzTE4|1024|exposedKing,kingsideAttack,mateIn4,sacrifice|5r1k/1Pp4p/1p1p3r/p2Ppp1q/1P6/P2BPpR1/1BQ2P1P/R6K w - - 3 29|h2h3 h5h3 g3h3 h6h3 h1g1 f8g8 g1f1 h3h1",
+  "bjdWZ|1131|exposedKing,mateIn3|6k1/5p2/p5Bp/2p5/2Pb2P1/1P3Q1K/P3R2P/2q3r1 b - - 0 33|f7g6 e2e8 g8h7 f3f7 d4g7 f7g8",
+  "C57z7|1132|bodenMate,exposedKing,mateIn3|r2qkb1r/1ppb1pp1/pn2pnNp/3p4/3P4/1P1BP2P/PBPN1PP1/R2QK2R b KQkq - 1 10|f7g6 d3g6 e8e7 b2a3 c7c5 a3c5"
+ ],
+ "a-count": [
+  "oMXP0|1002|bodenMate,mateIn2,sacrifice|2kr3r/1p1n1pp1/1qpBpn2/p6p/P1BP4/5Q1P/1PP2PP1/R3R1K1 b - - 0 17|b6d4 f3c6 b7c6 c4a6",
+  "NP1x6|1052|doubleBishopMate,mateIn3,sacrifice|3r3k/1p3B1p/p5p1/5b2/PqPb1B2/7P/6P1/3Q1R1K b - - 1 25|d4f6 d1d8 f6d8 f4e5 d8f6 e5f6",
+  "FWRzF|1318|advancedPawn,sacrifice|4q1k1/pp3p2/5Pp1/7Q/3r3P/8/PP6/K5R1 b - - 0 30|e8d8 g1g6 f7g6 h5g6 g8f8 g6g7 f8e8 f6f7"
+ ],
  "e-pawns": [
   "x38fM|880|pawnEndgame|8/8/4k1P1/p1p1Pp2/2P2K1p/1P6/8/8 w - - 0 46|g6g7 e6f7 g7g8q f7g8",
   "9hERi|909|pawnEndgame|8/2p5/p2p1k2/1p3p1p/2P2K1P/1P3PP1/P7/8 b - - 0 37|b5b4 g3g4 h5g4 f3g4",
@@ -906,6 +941,10 @@ export const SET = {
   "xjyg9|1131|queenEndgame|8/5k1Q/8/4qp2/4p3/8/1PP5/1K6 b - - 0 41|e5g7 h7f5 f7e7 f5e4",
   "LqrjX|1149|advancedPawn,queenEndgame|7k/6p1/7p/8/5PP1/qp2PK1P/8/1Q6 w - - 0 47|f3e2 a3a2 b1a2 b3a2",
   "ZhdS7|1292|queenEndgame|8/Q5kp/1p1p2p1/1Pp5/P1q4P/6P1/5K2/8 b - - 0 40|c4f7 a7f7 g7f7 a4a5 b6a5 b5b6"
+ ],
+ "h-wall": [
+  "9Lke7|1163|rookEndgame|8/3r1k2/2p2p2/1p3K2/1P1P2P1/2P5/8/4R3 w - - 10 50|e1e6 d7d5 e6e5 f6e5",
+  "X2hQO|1430|advancedPawn,rookEndgame|r7/2k3pp/2P2p2/3Pp3/p1K1P3/1p3P2/6PP/2R5 w - - 0 32|c4b4 b3b2 c1b1 a4a3"
  ],
  "n-one": [
   "pRdjT|907|mateIn1|6k1/pp4rp/2p1P2Q/3p4/4qr2/8/PP2N1P1/4R1K1 w - - 0 32|h6f4 e4g2",
@@ -1026,5 +1065,38 @@ export const SET = {
   "o8Zfg|1322|mateIn1,queenEndgame|8/1p3p1p/p5pk/3q4/6PP/1PQ2P2/P5K1/8 b - - 0 34|g6g5 c3f6",
   "yg70S|1383|mateIn1|r1b1k2r/pp4bp/3Q1n2/q1p5/4PP2/2N5/PPP1B3/R3K1NR b KQkq - 0 16|f6e4 e2h5",
   "6j6a6|1440|kingsideAttack,mateIn1|r3br1k/pp6/1qn1p1Q1/3pB1Pn/3P4/2P5/PP1N1PP1/R3K2R b KQ - 2 17|c6e5 h1h5"
+ ],
+ "t-early": [
+  "kvUAP|922|attackingF2F7,mateIn1|r1b1kb1r/qpp2ppp/p1p5/8/4P1n1/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 1 9|h2h3 a7f2",
+  "MfC1e|1191|attackingF2F7|r1b1kr2/4bnp1/pq1p3p/1pp5/P3P1n1/1BPPBQ2/1P1N2PP/R4RK1 b q - 2 18|g4e3 b3f7 f8f7 f3f7"
+ ],
+ "t-see": [
+  "nmegM|952|hangingPiece,intermezzo|r1b1k2r/p2pppbp/6p1/1pPP1q2/4n3/2NBBN1P/5PP1/1R1QK2R w Kkq - 3 18|d3e4 g7c3 e1e2 f5e4",
+  "wbQ0O|984|hangingPiece,skewer|r3kb1r/pp2pppp/2n2n2/8/2QP1B2/2P1PN2/Pq3PPP/RN2K2R w KQkq - 1 11|b1d2 b2a1 e1e2 a1h1",
+  "fyrp8|1193|fork,hangingPiece|r5k1/p3b1pp/1p2p2r/3b1N2/5P2/qP4P1/P2Q3P/2R1R1K1 b - - 0 28|e6f5 d2d5 g8h8 d5a8"
+ ],
+ "t-his": [
+  "msx8z|953|defensiveMove,rookEndgame,zugzwang|8/5k2/2R3p1/6Pp/5P1K/5r2/8/8 w - - 2 66|c6f6 f7g7 f6a6 f3f4",
+  "jlRKa|976|defensiveMove,trappedPiece|r5k1/p4pp1/1p2p2p/3pP3/P1rP2P1/2P1qPKP/1Q6/2R1N3 b - - 2 30|e3g1 e1g2 g1c1 b2c1"
+ ],
+ "t-fork": [
+  "uDfBW|913|advancedPawn,fork,promotion|8/3P2p1/7p/4k3/8/7P/4p1P1/3R2K1 w - - 0 54|d1d2 e2e1q g1h2 e1d2 d7d8q d2d8",
+  "7hmfH|949|fork|2r4k/7p/4N1p1/4qp2/2B2R2/2P3PP/P4RP1/7K w - - 3 32|f2d2 e5e1 h1h2 e1d2",
+  "qv2Sl|990|fork|8/p6p/1pn1k1p1/2pN4/4KPPP/1P6/P3n3/1B6 w - - 9 42|d5e3 e2c3 e4d3 c3b1",
+  "c6sab|1046|defensiveMove,fork|6k1/2p2ppp/p1n5/1p1p1q2/3P4/1B5P/PP3PP1/4Q1K1 b - - 0 21|h7h6 e1e8 g8h7 e8c6 f5b1 g1h2",
+  "rub7c|1091|fork,mateIn2|2k5/pp3q2/3p4/2p5/2P3p1/1Q1PP1P1/PP2K1R1/5r2 w - - 2 30|b3c3 f7f3 e2d2 f3g2",
+  "mN6nN|1158|fork,mateIn2|3rk3/1p3R1p/2n5/p3N3/2P5/P1Q1P2q/1P3P2/3BK3 w - - 1 25|e5c6 h3h1 e1e2 h1d1",
+  "1fvgI|1197|fork|2k1r2r/1p2pQ1p/p1qpp1p1/6P1/2n1PP2/2N5/PPP4P/2KR3R b - - 4 19|c6b6 f7e6 c8b8 e6c4",
+  "n0raY|1234|fork,hangingPiece,mateIn2|2b1r1k1/5rpp/1q6/p5Q1/P1Ppn3/BP1B3P/5PP1/1R2R1K1 b - - 1 32|e4g5 e1e8 f7f8 e8f8"
+ ],
+ "t-two": [
+  "bUQ6E|904|mateIn2,rookEndgame|2r2k2/5pp1/R6p/3pPP2/3n3P/2P1R3/1r6/6K1 w - - 0 33|c3d4 c8c1 e3e1 c1e1",
+  "j6iaU|945|mateIn2,queenEndgame|8/5p2/4p1kp/6p1/pQ1P2P1/P4P2/6PK/3q4 w - - 5 38|h2h3 d1h1 h3g3 h1h4",
+  "hiYBq|987|mateIn2,rookEndgame|8/5R2/6k1/P3p1pp/1P6/5PKP/r7/8 w - - 2 57|f7f8 h5h4 g3g4 a2g2",
+  "zbGpu|999|kingsideAttack,mateIn2|3q2rk/1p3p1p/p3bp2/3p1N2/3P2PQ/1P2P2P/1Pr5/R4RK1 b - - 0 20|d8c7 h4f6 g8g7 f6g7",
+  "jWulp|1104|mateIn2,sacrifice|b3r1k1/p1Q2ppp/8/2p5/8/2N1B3/PPq2PPP/1R4K1 w - - 1 24|e3c5 c2b1 c3b1 e8e1",
+  "M6Y13|1111|mateIn2|r1b4r/pp1n1kpp/1qp5/2b1P1N1/4PBn1/2P5/PP2Q1PP/RN2K2R b KQ - 1 12|f7g8 e2c4 g8f8 c4f7",
+  "anYZH|1156|mateIn2,sacrifice|8/Q7/4pP2/8/1p4q1/4B3/2k1nPK1/8 w - - 5 44|g2f1 g4g1 f1e2 g1d1",
+  "y6ULg|1199|kingsideAttack,mateIn2|r2q1rk1/2p2pp1/p6p/1p2P3/4p2n/2P1PP2/PPB4P/R2QR1K1 w - - 0 19|c2e4 d8g5 g1f1 g5g2"
  ]
 };

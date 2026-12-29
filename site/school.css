@@ -116,7 +116,7 @@ details.sc-unit .sc-tiles { padding: 8px 6px 14px 0; }
 .dr-pats button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; text-align: left; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .dr-pats b { flex: 1; font-size: 16px; font-weight: 600; } .dr-pats em { width: 42px; font-style: normal; font-size: 14.5px; font-weight: 700; text-align: right; color: var(--muted); }
 .dr-bar { width: 64px; height: 7px; border-radius: 4px; background: #2a3448; overflow: hidden; } .dr-bar i { display: block; height: 100%; } .dr-bar .g { background: var(--good); } .dr-bar .m { background: var(--warn); } .dr-bar .r { background: var(--bad); }
-.dr-side { margin-left: auto; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; } .dr-side + .sc-view { margin-left: 8px; }
+.dr-side { margin-left: auto; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; } .dr-side + .sc-view { margin-left: 8px; } .dr-side.low { color: #ff8a7a; }
 .dr-time { height: 8px; margin-bottom: 12px; border-radius: 4px; background: #2a3448; overflow: hidden; } .dr-time i { display: block; height: 100%; background: var(--accent); transition: width 1s linear; } .dr-time i.low { background: var(--bad); }
 .dr-stat { margin: 14px 2px; font-size: 16px; color: var(--muted); }
 

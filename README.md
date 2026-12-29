@@ -63,10 +63,11 @@ but not for home-screen apps.
    position, with a prompt asking it to coach you. **Copy PGN** and **Copy FEN**
    are there for the raw records. If the browser blocks copying, the text appears
    on screen, selected, so you can copy it yourself.
-8. **Lessons tab (opens first):** 251 hands-on lessons on the board: 27 on the basics, 113 in
+8. **Lessons tab (opens first):** 274 hands-on lessons on the board: 27 on the basics, 113 in
    five levels from 900 to 2400 (patterns, plans, endings), 39 on openings and the plan after them, with the
    reason for every move, 20 famous games where you guess the
-   big move, and 52 on one skill at a time (seeing the board, defending, endings, checkmates by name, trades, the clock).
+   big move, and 75 on one skill at a time (seeing the board, defending, attacks by pawn shape, endings to win
+   and to hold, checkmates by name, trades, the clock).
    Watch it, do it, then prove it.
 9. **Study tab:** a 12-level roadmap (each level unlocks when the one before it is
    done), lessons, **Daily review** (spaced repetition of lesson ideas and puzzles),

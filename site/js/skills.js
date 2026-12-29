@@ -3,6 +3,7 @@
 import { mirrorFen, turnFen, mirror, turned, idea, plan, show, line, pick, game, pattern, lesson, go } from './steps.js';
 import { build } from './road.js';
 import { SEE } from './eyes.js';
+import { ATTACKS, HOLDS, CHOICES_MORE, CLOCK_MORE } from './moreskills.js';
 
 // ---------- when he attacks ----------
 const CHECKED = go('e2e4 e7e5 g1f3 d7d6 f1b5');
@@ -201,9 +202,11 @@ const CLOCK = [
 // scripts/pick-road.mjs fills the puzzles of these, the same as for the road.
 export const SKILL_BANDS = [
   { name: 'When he attacks', to: 1200, about: 'Stop his threat, then win. What to look for when it is your king that is in trouble.', lessons: DEFEND },
+  { name: 'Attacks by pawn shape', to: 1500, about: 'Look at the pawns in front of his king. They tell you where to go in, and when not to.', lessons: ATTACKS },
   { name: 'Endings you will get', to: 1200, about: 'The ones that come up again and again after the queens are gone.', lessons: ENDINGS },
+  { name: 'Endings you must hold', to: 1500, about: 'You are behind, and you save half a point anyway. Most players at your level do not know these.', lessons: HOLDS },
   { name: 'Checkmates by name', to: 1200, about: 'Nine pictures. Once you know them, you see them coming, yours and his.', lessons: MATES },
-  { name: 'Trades and choices', to: 1200, about: 'Queens on or off, which rook, and when to go for the pawn ending.', lessons: CHOICES },
-  { name: 'Ten minutes on the clock', to: 1200, about: 'How to win fast games: simple plans, one last look, and the quick finish.', lessons: CLOCK },
+  { name: 'Trades and choices', to: 1200, about: 'Queens on or off, which rook, which pawn takes back, and when to go for the pawn ending.', lessons: [...CHOICES, ...CHOICES_MORE] },
+  { name: 'Ten minutes on the clock', to: 1200, about: 'How to win fast games: see his threat, simple plans, one last look, and the quick finish.', lessons: [...CLOCK, ...CLOCK_MORE] },
 ];
 export const SKILLS = [...SEE, ...SKILL_BANDS.map((b) => ({ ...b, lessons: b.lessons.map((l) => { const x = build(l); return { ...x, fen: x.steps.find((s) => s.fen)?.fen }; }) }))];
